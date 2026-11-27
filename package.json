@@ -1,6 +1,6 @@
 {
   "name": "something",
-  "version": "1.0.6",
+  "version": "1.0.7",
   "private": true,
   "license": "MIT",
   "type": "module",
@@ -17,12 +17,6 @@
   },
   "dependencies": {
     "better-sqlite3": "^11.8.1",
-    "grid-layout-plus": "1.1.1",
-    "naive-ui": "^2.45.3",
-    "pinia": "^2.3.0",
-    "unplugin-vue-components": "^32.1.0",
-    "vue": "^3.5.13",
-    "vue-router": "^4.5.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -30,8 +24,14 @@
     "@vitejs/plugin-vue": "^5.2.1",
     "electron": "^33.4.11",
     "electron-builder": "^26.18.0",
+    "grid-layout-plus": "1.1.1",
+    "naive-ui": "^2.45.3",
+    "pinia": "^2.3.0",
     "typescript": "^6.0.3",
+    "unplugin-vue-components": "^32.1.0",
     "vite": "^6.0.5",
+    "vue": "^3.5.13",
+    "vue-router": "^4.5.0",
     "vue-tsc": "^3.3.14"
   },
   "allowScripts": {
@@ -45,11 +45,18 @@
       "output": "release",
       "buildResources": "build"
     },
+    "electronLanguages": [
+      "zh-CN",
+      "en-US"
+    ],
+    "compression": "maximum",
     "files": [
       "dist/**/*",
       "electron/**/*",
       "migrations/**/*",
-      "package.json"
+      "package.json",
+      "!node_modules/better-sqlite3/deps/**",
+      "!node_modules/better-sqlite3/src/**"
     ],
     "asar": true,
     "asarUnpack": [

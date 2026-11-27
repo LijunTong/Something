@@ -1028,7 +1028,7 @@ function registerIpc() {
     downloadUpdate: async function () {
       const info = await updateSvc.check()
       if (!info.hasUpdate) return { started: false, hasUpdate: false, version: info.latest }
-      if (!info.asset) return { started: false, hasUpdate: true, version: info.latest, noAsset: true }
+      if (!info.asset) return { started: false, hasUpdate: true, version: info.latest, noAsset: true, migrated: !!info.migrated }
       updateSvc.start(info, emitUpdate)
       return { started: true, hasUpdate: true, version: info.latest }
     },

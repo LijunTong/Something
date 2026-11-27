@@ -64,6 +64,21 @@ function isNewer(latest, current) {
   return a.pre > b.pre
 }
 
+// 换代守卫：主版本 >= 2 表示桌面框架已更换（Electron -> Tauri）。
+// 1.x 的更新器不能静默安装这种包：安装器行为、安装目录、卸载方式全变了，
+// 后台无提示跨代安装一旦失败，用户既不知道发生了什么也没有回退手段。
+// 因此只报"有新版本"+ 说明，实际安装交给用户在发布页手动完成。
+const MIGRATION_NOTE = '【需要手动安装】本版更换了桌面框架，安装包从约 83MB 降到约 10MB。'
+  + '为安全起见不再自动下载安装，请点"在 GitHub 查看"手动下载安装包；'
+  + '安装过程会自动卸载旧版，本地数据在 %APPDATA%\\Something，不会丢失。'
+function majorOf(version) {
+  const v = parseVersion(version)
+  return v ? v.nums[0] : 0
+}
+function isGenerationShift(version) {
+  return majorOf(version) >= 2
+}
+
 // 从发布资产里挑 Windows 安装包：优先与版本同名的 Something-Setup-*.exe
 function pickAsset(rel, version) {
   const assets = Array.isArray(rel.assets) ? rel.assets : []
@@ -113,6 +128,7 @@ async function check() {
     current: current,
     latest: null,
     hasUpdate: false,
+    migrated: false,
     url: RELEASES_URL,
     repo: REPO_URL,
     name: null,
@@ -135,8 +151,15 @@ async function check() {
     out.url = rel.html_url || RELEASES_URL
     out.notes = String(rel.body || '').slice(0, 4000)
     out.hasUpdate = isNewer(out.latest, current)
-    out.asset = out.hasUpdate ? pickAsset(rel, out.latest) : null
-    logger.info('update', 'check_ok', { current: current, latest: out.latest, hasUpdate: out.hasUpdate, asset: out.asset && out.asset.name })
+    out.migrated = isGenerationShift(out.latest)
+    if (out.migrated) {
+      // 换代包：只提示有新版本，不给可安装资产，避免静默跨代安装
+      out.asset = null
+      out.notes = MIGRATION_NOTE + (out.notes ? '\n\n' + out.notes : '')
+    } else {
+      out.asset = out.hasUpdate ? pickAsset(rel, out.latest) : null
+    }
+    logger.info('update', 'check_ok', { current: current, latest: out.latest, hasUpdate: out.hasUpdate, migrated: out.migrated, asset: out.asset && out.asset.name })
     return out
   } catch (e) {
     logger.warn('update', 'check_failed', { current: current, message: e && e.message })
@@ -260,6 +283,7 @@ async function downloadAsset(asset, version, onProgress) {
 // 开始下载：同步置为 downloading 并立即推一次状态，后续进度由下载器推送
 function start(info, emit) {
   if (job && (job.state === 'downloading' || job.state === 'ready' || job.state === 'installing')) return status()
+  if (info && info.migrated) throw new Error('该版本需要手动安装，请在发布页下载安装包')
   const asset = info && info.asset
   if (!asset) throw new Error('该版本没有可下载的安装包')
   job = {
@@ -325,6 +349,7 @@ module.exports = {
   __test: {
     resolveEndpoints: resolveEndpoints,
     hostAllowedWith: hostAllowedWith,
+    isGenerationShift: isGenerationShift,
     installCommand: installCommand,
     // 测试用：清掉端点缓存与下载任务，便于在同一进程里依次跑多组场景
     reset: function () { cachedEndpoints = null; job = null }

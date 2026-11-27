@@ -1,0 +1,170 @@
+// 设置域：默认值与合并规则对齐 electron/services/settings.cjs 的 DEFAULTS / readAll / set。
+// 凭据类内部键不进 all()；备份/恢复/导出等重型能力仍在迁移中。
+use crate::db::{self, ApiError};
+use rusqlite::Connection;
+use serde_json::{json, Map, Value};
+
+fn defaults() -> Value {
+    json!({
+        "appearance": { "theme": "浅色", "accent": "#0f766e", "font": "中", "sidebarExpand": true },
+        "notify": {
+            "inApp": true, "desktop": true, "systemOnlyAway": true,
+            "weather": true, "schedule": true, "todo": true,
+            "pomodoro": true, "parcel": false, "mail": true,
+            "dndOn": false, "dndStart": "22:00", "dndEnd": "08:00", "privacy": "summary",
+            "sounds": { "weather": "蜂鸣", "schedule": "蜂鸣", "todo": "蜂鸣", "pomodoro": "蜂鸣", "parcel": "蜂鸣", "mail": "蜂鸣" }
+        },
+        "shortcuts": { "search": "Ctrl+K", "newTodo": "N", "focus": "F" },
+        "window": { "closeToTray": true, "minimizeToTray": false, "launchAtLogin": false },
+        "update": { "ignored": "", "snoozeUntil": 0, "autoCheck": true },
+        "backup": { "auto": true, "path": "", "freq": "每天", "encrypted": false, "passwordSet": false, "keep": 10, "lastAt": null, "lastFile": null },
+        "weather": {
+            "source": "qweather", "host": "", "geoHost": "", "cacheMin": 5, "refreshMin": 5, "authType": "jwt",
+            "offlineCache": true, "alertPush": true, "unit": "C",
+            "apiKeySet": false, "apiKeyHint": "", "jwtSet": false, "jwtMeta": null, "authMode": "none"
+        },
+        "feed": { "defaultInterval": 360, "keepContent": true },
+        "mail": { "autoSyncMin": 15 },
+        "mcp": { "enabled": false, "port": null },
+        "parcel": { "provider": "manual", "autoRefreshMin": 0, "detectCompany": true, "credentials": {} },
+        "modules": { "dashboard": true, "weather": true, "schedule": true, "todo": true, "pomodoro": true, "feed": true, "parcel": true, "mail": true, "notice": true },
+        "home": {
+            "locked": false,
+            "layout": [
+                { "key": "weather", "x": 0, "y": 0, "w": 1, "h": 6 },
+                { "key": "schedule", "x": 1, "y": 0, "w": 2, "h": 6 },
+                { "key": "todo", "x": 0, "y": 6, "w": 1, "h": 6 },
+                { "key": "pomodoro", "x": 1, "y": 6, "w": 1, "h": 7 },
+                { "key": "parcel", "x": 2, "y": 6, "w": 1, "h": 6 },
+                { "key": "feed", "x": 0, "y": 12, "w": 1, "h": 6 },
+                { "key": "mail", "x": 1, "y": 13, "w": 2, "h": 6 },
+                { "key": "notice", "x": 0, "y": 18, "w": 1, "h": 5 }
+            ]
+        },
+        "widgets": { "items": [], "useTransparent": true }
+    })
+}
+
+const INTERNAL_KEYS: &[&str] = &[
+    "weatherKey",
+    "qweatherJwt",
+    "parcelKey_kuaidi100",
+    "parcelKey_kdniao",
+    "parcelKey_juhe",
+    "noticeReadAt",
+    "noticeDerivedRead",
+    "noticeDismissed",
+    "notifyEmitted",
+    "mcpToken",
+];
+
+fn is_internal(key: &str) -> bool {
+    INTERNAL_KEYS.contains(&key)
+}
+
+fn stored(conn: &Connection, key: &str) -> Result<Option<Value>, ApiError> {
+    let Some(row) = db::query_one(conn, "SELECT value FROM app_setting WHERE key = ?", &[json!(key)])? else {
+        return Ok(None);
+    };
+    let raw = row.get("value").cloned().unwrap_or(Value::Null);
+    Ok(Some(match raw {
+        Value::String(s) => serde_json::from_str::<Value>(&s).unwrap_or(Value::String(s)),
+        other => other,
+    }))
+}
+
+fn read_all(conn: &Connection) -> Result<Value, ApiError> {
+    let base = defaults();
+    let mut out: Map<String, Value> = base.as_object().cloned().unwrap_or_default();
+    let rows = db::query(conn, "SELECT key, value FROM app_setting", &[])?;
+    for r in rows {
+        let key = r.get("key").and_then(|v| v.as_str()).unwrap_or_default().to_string();
+        if is_internal(&key) || !out.contains_key(&key) {
+            continue;
+        }
+        let raw = r.get("value").cloned().unwrap_or(Value::Null);
+        let parsed = match raw {
+            Value::String(s) => serde_json::from_str::<Value>(&s).unwrap_or(Value::String(s)),
+            other => other,
+        };
+        let merged = match (out.get(&key), parsed) {
+            (Some(Value::Object(prev)), Value::Object(next)) => {
+                let mut m = prev.clone();
+                for (k, v) in next {
+                    m.insert(k, v);
+                }
+                Value::Object(m)
+            }
+            (_, v) => v,
+        };
+        out.insert(key, merged);
+    }
+    // 历史配置清理：快捷添加与视图切换已经移除。
+    if let Some(Value::Object(sc)) = out.get_mut("shortcuts") {
+        sc.remove("quickAdd");
+        sc.remove("viewSwitch");
+    }
+    Ok(Value::Object(out))
+}
+
+fn write_key(conn: &Connection, key: &str, value: &Value) -> Result<(), ApiError> {
+    db::exec(
+        conn,
+        "INSERT OR REPLACE INTO app_setting (key,value) VALUES (?,?)",
+        &[json!(key), json!(serde_json::to_string(value).unwrap_or_default())],
+    )?;
+    Ok(())
+}
+
+fn set(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
+    let Some(dto) = p.as_object() else {
+        return Err(ApiError::invalid("设置必须是对象"));
+    };
+    db::with_tx(conn, |tx| {
+        let base = defaults();
+        for (k, v) in dto.iter() {
+            if is_internal(k) {
+                continue;
+            }
+            let prev = stored(tx, k)?;
+            let merged = match base.get(k) {
+                Some(Value::Object(_)) => {
+                    let mut m = match prev {
+                        Some(Value::Object(o)) => o,
+                        _ => Map::new(),
+                    };
+                    if let Value::Object(next) = v {
+                        for (kk, vv) in next {
+                            m.insert(kk.clone(), vv.clone());
+                        }
+                    }
+                    Value::Object(m)
+                }
+                _ => v.clone(),
+            };
+            write_key(tx, k, &merged)?;
+        }
+        let keys: Vec<String> = dto.keys().cloned().collect();
+        db::exec(
+            tx,
+            "INSERT INTO operation_log (action, detail, created_at) VALUES (?,?,?)",
+            &[json!("settings.set"), json!(keys.join(",")), json!(db::now_ms())],
+        )?;
+        read_all(tx)
+    })
+}
+
+pub fn handle(conn: &Connection, method: &str, p: &Value) -> Result<Value, ApiError> {
+    match method {
+        "all" => read_all(conn),
+        "get" => {
+            let key = db::s(p, "key").ok_or_else(|| ApiError::invalid("key 必填"))?;
+            match stored(conn, &key)? {
+                Some(v) => Ok(v),
+                None => Ok(defaults().get(&key).cloned().unwrap_or(Value::Null)),
+            }
+        }
+        "set" => set(conn, p),
+        other => Err(ApiError::not_migrated(&format!("settings:{}", other))),
+    }
+}

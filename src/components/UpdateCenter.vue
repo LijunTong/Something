@@ -36,6 +36,8 @@ const busy = computed(() => s.phase === 'downloading' || s.phase === 'installing
 // 卡片宽度跟着内容走：只有更新详情与下载进度需要宽一点，其余状态用窄卡片，别铺成整屏空白
 const cardWidth = computed(() => (s.phase === 'details' || s.phase === 'downloading' ? '480px' : '360px'))
 const hasUpdate = computed(() => !!s.info?.hasUpdate)
+// 换代版本（主版本 >= 2）：主进程不给可安装资产，只能手动到发布页下载
+const migrated = computed(() => !!s.info?.migrated)
 const version = computed(() => s.info?.latest || '')
 const currentVersion = computed(() => s.info?.current || '')
 const notes = computed(() => (s.info?.notes || '').trim())
@@ -67,8 +69,14 @@ function close() {
 
 async function onDownload() {
   const r = await startUpdateDownload()
-  if (r === 'noAsset') message.warning('该版本没有提供 Windows 安装包，可到发布页手动下载')
-  else if (r === 'latest') message.info('当前已是最新版本')
+  if (r === 'noAsset') {
+    if (s.info?.migrated) {
+      message.info('该版本需要手动安装，正在打开发布页')
+      openReleasePage()
+    } else {
+      message.warning('该版本没有提供 Windows 安装包，可到发布页手动下载')
+    }
+  } else if (r === 'latest') message.info('当前已是最新版本')
   else if (r === 'failed') message.error(s.error || '下载失败')
 }
 
@@ -179,18 +187,22 @@ onMounted(async () => {
             <n-tag type="success" size="small">{{ version }}</n-tag>
           </n-descriptions-item>
         </n-descriptions>
+        <n-alert v-if="migrated" type="info" :bordered="false" title="这一版需要手动安装">
+          <span class="upd-muted">桌面框架已更换，安装包从约 83MB 降到约 10MB。为安全起见不再自动下载安装，请点下方按钮到发布页下载；安装时会自动卸载旧版，本地数据不受影响。</span>
+        </n-alert>
         <div v-if="meta" class="upd-meta">{{ meta }}</div>
         <div class="upd-section-title">更新日志</div>
         <n-scrollbar class="upd-notes-box" style="max-height: 220px">
           <div class="upd-notes">{{ notes || '该版本没有填写更新说明。' }}</div>
         </n-scrollbar>
         <div class="upd-actions">
-          <n-button type="primary" :disabled="!s.info?.asset" @click="onDownload">
+          <n-button v-if="migrated" type="primary" @click="openReleasePage()">到发布页下载新版</n-button>
+          <n-button v-else type="primary" :disabled="!s.info?.asset" @click="onDownload">
             {{ s.info?.asset ? '下载并安装' : '无可用安装包' }}
           </n-button>
           <n-button tertiary @click="close">以后再说</n-button>
           <n-button text @click="onIgnore">忽略此版本</n-button>
-          <n-button text type="primary" @click="openReleasePage()">在 GitHub 查看</n-button>
+          <n-button v-if="!migrated" text type="primary" @click="openReleasePage()">在 GitHub 查看</n-button>
         </div>
       </template>
 

@@ -113,17 +113,41 @@ async function run() {
   console.log('[service] electron ' + process.versions.electron + ', app version ' + app.getVersion())
 
   // 1) 正常 release：字段解析、更新判定、资产挑选、更新日志截断
+  //    用 1.x 版本：主版本 >= 2 属于换代包，走下一场景的守卫路径
   await scenario('check: parses latest release', async function () {
-    const fx = await startFixture(['--port', '9930', '--version', '9.9.9', '--size', String(4 * MB), '--chunk-delay', '40'])
+    const fx = await startFixture(['--port', '9930', '--version', '1.9.9', '--size', String(4 * MB), '--chunk-delay', '40'])
     pointAt(fx.base)
     const r = await update.check()
     must(r.current === app.getVersion(), 'current mismatch: ' + r.current)
-    must(r.latest === '9.9.9', 'latest mismatch: ' + r.latest)
+    must(r.latest === '1.9.9', 'latest mismatch: ' + r.latest)
+    must(r.migrated === false, 'migrated should be false for 1.x')
     must(r.hasUpdate === true, 'hasUpdate should be true')
     must(r.asset && r.asset.url === fx.base + '/setup.exe', 'asset url mismatch')
     must(r.asset.size === 4 * MB, 'asset size mismatch: ' + r.asset.size)
     must(r.noRelease === false, 'noRelease should be false')
     must(/新增/.test(r.notes), 'notes should carry release body')
+  })
+
+  // 1b) 换代版本（主版本 >= 2，桌面框架已更换）：只提示，绝不给可安装资产
+  await scenario('check: major version jump disables auto install', async function () {
+    const fx = await startFixture(['--port', '9938', '--version', '2.0.0', '--size', String(4 * MB), '--chunk-delay', '0'])
+    pointAt(fx.base)
+    const r = await update.check()
+    must(r.hasUpdate === true, 'hasUpdate should be true')
+    must(r.migrated === true, 'migrated should be true')
+    must(r.asset === null, 'asset must be null on generation shift, got ' + JSON.stringify(r.asset))
+    must(r.notes.indexOf('【需要手动安装】') === 0, 'notes should lead with migration notice')
+    let threw = ''
+    try { update.start(r, null) } catch (e) { threw = String((e && e.message) || '') }
+    must(threw.indexOf('手动安装') >= 0, 'start() must refuse generation shift, got "' + threw + '"')
+  })
+
+  // 1c) 守卫边界：只有主版本 >= 2 才拦截，1.x 内部升级照旧自动更新
+  await scenario('guard: isGenerationShift boundaries', function () {
+    must(testHooks.isGenerationShift('2.0.0') === true, '2.0.0 should shift')
+    must(testHooks.isGenerationShift('1.9.9') === false, '1.9.9 must stay auto')
+    must(testHooks.isGenerationShift('10.0.0') === true, '10.0.0 should shift')
+    must(testHooks.isGenerationShift('') === false, 'empty must not shift')
   })
 
   // 2) 没有发布：404 要转成 noRelease，而不是抛错

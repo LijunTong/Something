@@ -18,6 +18,8 @@ export interface UpdateCheckResult {
   asset: { name: string; url: string; size: number } | null
   /** 仓库还没有任何正式发布 */
   noRelease: boolean
+  /** 换代版本（主版本 >= 2，桌面框架已更换）：只允许手动到发布页安装 */
+  migrated: boolean
   checkedAt: number
 }
 
@@ -362,7 +364,7 @@ export interface Api {
     /** 自动更新：返回当前下载/安装进度快照，面板重挂载时恢复显示 */
     updateStatus(): Promise<IpcResult<UpdateProgressEvent>>
     /** 自动更新：开始下载最新版安装包；进度通过 onUpdateProgress 推送 */
-    downloadUpdate(): Promise<IpcResult<{ started: boolean; hasUpdate: boolean; version: string | null; noAsset?: boolean }>>
+    downloadUpdate(): Promise<IpcResult<{ started: boolean; hasUpdate: boolean; version: string | null; noAsset?: boolean; migrated?: boolean }>>
     /** 自动更新：启动安装程序并退出应用 */
     installUpdate(): Promise<IpcResult<boolean>>
     chooseDir(dto?: { title?: string; defaultPath?: string }): Promise<IpcResult<{ path: string | null }>>

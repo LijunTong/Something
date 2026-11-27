@@ -1,0 +1,109 @@
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+// 几件事 · Tauri 2 主进程：单窗口 + 托盘 + 单一 IPC 入口。
+mod api;
+mod db;
+mod domains;
+
+use rusqlite::Connection;
+use std::path::PathBuf;
+use std::sync::Mutex;
+use tauri::menu::{Menu, MenuItem};
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tauri::Manager;
+
+pub struct AppState {
+    pub conn: Mutex<Connection>,
+    pub data_dir: PathBuf,
+    pub db_file: PathBuf,
+    pub schema_version: i64,
+}
+
+/// 与 Electron 版 app.getPath('userData') 一致：%APPDATA%\Something。
+fn data_dir() -> PathBuf {
+    match std::env::var("APPDATA") {
+        Ok(p) if !p.is_empty() => PathBuf::from(p).join("Something"),
+        _ => std::env::current_exe()
+            .ok()
+            .and_then(|p| p.parent().map(|d| d.to_path_buf()))
+            .unwrap_or_else(|| PathBuf::from(".")),
+    }
+}
+
+fn show_main(app: &tauri::AppHandle) {
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.show();
+        let _ = w.unminimize();
+        let _ = w.set_focus();
+    }
+}
+
+fn main() {
+    // WebView2 创建环境前把进程设成 Per-Monitor V2 DPI 感知：
+    // 清单里缺 dpiAware 时，Edge 158 的宿主进程会以 E_UNEXPECTED 失败。
+    #[cfg(windows)]
+    unsafe {
+        windows_sys::Win32::UI::HiDpi::SetProcessDpiAwarenessContext(
+            windows_sys::Win32::UI::HiDpi::DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2,
+        );
+    }
+    tauri::Builder::default()
+        .setup(|app| {
+            let dir = data_dir();
+            let db_file = dir.join("toolkit.db");
+            db::backup_if_needed(&db_file);
+            let (conn, applied) = db::open(&db_file)?;
+            let ver = db::schema_version(&conn);
+            eprintln!("[db] file={:?} version={} applied={:?}", db_file, ver, applied);
+            let handle = app.handle().clone();
+            app.manage(AppState {
+                conn: Mutex::new(conn),
+                data_dir: dir,
+                db_file,
+                schema_version: ver,
+            });
+
+            // 托盘：左键显示主窗口，右键出菜单。
+            let show_item = MenuItem::with_id(&handle, "show", "显示主窗口", true, None::<&str>)?;
+            let quit_item = MenuItem::with_id(&handle, "quit", "退出", true, None::<&str>)?;
+            let menu = Menu::with_items(&handle, &[&show_item, &quit_item])?;
+            if let Some(icon) = app.default_window_icon().cloned() {
+                let _ = TrayIconBuilder::with_id("something-tray")
+                    .icon(icon)
+                    .tooltip("几件事")
+                    .menu(&menu)
+                    .show_menu_on_left_click(false)
+                    .on_menu_event(|app, ev| match ev.id().as_ref() {
+                        "show" => show_main(app),
+                        "quit" => app.exit(0),
+                        _ => {}
+                    })
+                    .on_tray_icon_event(|tray, event| {
+                        if let TrayIconEvent::Click {
+                            button: MouseButton::Left,
+                            button_state: MouseButtonState::Up,
+                            ..
+                        } = event
+                        {
+                            show_main(tray.app_handle());
+                        }
+                    })
+                    .build(&handle);
+            }
+
+            // 关闭窗口不退出：隐藏到托盘。
+            if let Some(win) = app.get_webview_window("main") {
+                let w = win.clone();
+                win.on_window_event(move |event| {
+                    if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                        api.prevent_close();
+                        let _ = w.hide();
+                    }
+                });
+            }
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![api::api_call])
+        .run(tauri::generate_context!())
+        .expect("Tauri 应用启动失败");
+}

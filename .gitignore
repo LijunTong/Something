@@ -45,3 +45,6 @@ release/
 
 # UI 审计本地实测产物（截图/探针数据，不入库）
 .critique/
+
+# Rust / Tauri build output
+src-tauri/target/
