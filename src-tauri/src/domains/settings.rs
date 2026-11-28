@@ -158,7 +158,13 @@ pub fn handle(conn: &Connection, method: &str, p: &Value) -> Result<Value, ApiEr
     match method {
         "all" => read_all(conn),
         "get" => {
-            let key = db::s(p, "key").ok_or_else(|| ApiError::invalid("key 必填"))?;
+            // 渲染层两种调用形态都有：settings.get('weather') 与 settings.get({ key })
+            let key = match p {
+                Value::String(s) => s.clone(),
+                other => db::s(other, "key")
+                    .or_else(|| db::s(other, "section"))
+                    .ok_or_else(|| ApiError::invalid("key 必填"))?,
+            };
             match stored(conn, &key)? {
                 Some(v) => Ok(v),
                 None => Ok(defaults().get(&key).cloned().unwrap_or(Value::Null)),

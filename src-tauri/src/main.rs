@@ -20,7 +20,13 @@ pub struct AppState {
 }
 
 /// 与 Electron 版 app.getPath('userData') 一致：%APPDATA%\Something。
+/// 开发/自测时可用 TK_DATA_DIR 指向仓库内 `.data`（与 Electron 未打包时同一目录），不污染用户数据。
 fn data_dir() -> PathBuf {
+    if let Ok(p) = std::env::var("TK_DATA_DIR") {
+        if !p.is_empty() {
+            return PathBuf::from(p);
+        }
+    }
     match std::env::var("APPDATA") {
         Ok(p) if !p.is_empty() => PathBuf::from(p).join("Something"),
         _ => std::env::current_exe()

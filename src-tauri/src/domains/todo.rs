@@ -107,7 +107,7 @@ fn list(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
     Ok(Value::Array(rows))
 }
 
-fn find_list_by_name(conn: &Connection, name: &str) -> Result<Option<Value>, ApiError> {
+pub(crate) fn find_list_by_name(conn: &Connection, name: &str) -> Result<Option<Value>, ApiError> {
     let n = name.trim();
     if n.is_empty() {
         return Ok(None);
@@ -119,7 +119,7 @@ fn find_list_by_name(conn: &Connection, name: &str) -> Result<Option<Value>, Api
     )?)
 }
 
-fn create_list_raw(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
+pub(crate) fn create_list_raw(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
     let name = db::s(p, "name").unwrap_or_default();
     let name = name.trim().to_string();
     if name.is_empty() {
@@ -138,7 +138,7 @@ fn create_list_raw(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
     Ok(db::query_one(conn, "SELECT * FROM todo_list WHERE id = ?", &[json!(id)])?.unwrap_or(Value::Null))
 }
 
-fn create_raw(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
+pub(crate) fn create_raw(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
     let title = db::s(p, "title").ok_or_else(|| ApiError::invalid("title 必填"))?;
     let id = db::uid("todo");
     let t = db::now_ms();
@@ -202,7 +202,7 @@ const FIELD_MAP: &[(&str, &str)] = &[
     ("scheduleId", "schedule_id"),
 ];
 
-fn update_raw(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
+pub(crate) fn update_raw(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
     let id = db::s(p, "id").ok_or_else(|| ApiError::invalid("id 必填"))?;
     let cur = db::query_one(conn, "SELECT * FROM todo WHERE id = ?", &[json!(id)])?
         .ok_or_else(|| ApiError::new("TODO_NOT_FOUND", "待办不存在"))?;
@@ -377,7 +377,7 @@ pub fn handle(conn: &Connection, method: &str, p: &Value) -> Result<Value, ApiEr
 }
 
 /// 绑定的待办结束后顺手收尾番茄钟；失败不影响待办本身。
-fn close_pomodoro_for_task(conn: &Connection, task_id: &str) -> Result<(), ApiError> {
+pub(crate) fn close_pomodoro_for_task(conn: &Connection, task_id: &str) -> Result<(), ApiError> {
     db::exec(
         conn,
         "UPDATE pomodoro_session SET status = '已完成', ended_at = ? WHERE task_id = ? AND ended_at IS NULL",

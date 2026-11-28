@@ -1,8 +1,396 @@
-// notification 域：Tauri 2 迁移中，暂未实现（渲染层 call() 会退到 fallback）。
-use crate::db::ApiError;
+//! 通知领域：对齐 electron/services/notification.cjs。
+//! 真实通知行（notification 表）+ 由日程/待办/快递/邮件派生的今日提醒（纯规则）。
+use crate::db::{self, ApiError};
+use crate::domains::notify_text as nt;
 use rusqlite::Connection;
-use serde_json::Value;
+use serde_json::{json, Value};
 
-pub fn handle(_conn: &Connection, method: &str, _p: &Value) -> Result<Value, ApiError> {
-    Err(ApiError::not_migrated(&format!("notification:{}", method)))
+const HOUR: i64 = 3_600_000;
+
+fn setting_json(conn: &Connection, key: &str) -> Value {
+    match db::query_one(conn, "SELECT value FROM app_setting WHERE key = ?", &[db::arg(Some(key.into()))]) {
+        Ok(Some(row)) => {
+            let raw = row.get("value").and_then(|v| v.as_str()).unwrap_or("").to_string();
+            serde_json::from_str::<Value>(&raw).ok().filter(|v| v.is_object()).unwrap_or(json!({}))
+        }
+        _ => json!({}),
+    }
+}
+
+fn write_setting_json(conn: &Connection, key: &str, v: &Value) -> Result<(), ApiError> {
+    db::exec(
+        conn,
+        "INSERT OR REPLACE INTO app_setting (key,value) VALUES (?,?)",
+        &[db::arg(Some(key.into())), db::arg(Some(v.to_string()))],
+    )?;
+    Ok(())
+}
+
+fn local_offset(conn: &Connection) -> i64 {
+    db::scalar_i64(
+        conn,
+        "SELECT CAST((julianday('now','localtime') - julianday('now')) * 86400000 AS INTEGER)",
+        &[],
+    )
+    .unwrap_or(0)
+}
+
+fn rows(conn: &Connection, limit: i64) -> Result<Vec<Value>, ApiError> {
+    let list = db::query(
+        conn,
+        "SELECT * FROM notification ORDER BY created_at DESC LIMIT ?",
+        &[db::argi(Some(limit))],
+    )?;
+    Ok(list
+        .into_iter()
+        .map(|r| {
+            json!({
+                "id": r.get("id").cloned().unwrap_or(Value::Null),
+                "module": r.get("module").cloned().unwrap_or(Value::Null),
+                "level": r.get("level").cloned().unwrap_or(Value::Null),
+                "title": r.get("title").cloned().unwrap_or(Value::Null),
+                "body": r.get("body").cloned().unwrap_or(Value::Null),
+                "at": r.get("createdAt").cloned().unwrap_or(Value::Null),
+                "read": r.get("read").and_then(|v| v.as_i64()).unwrap_or(0) != 0,
+                "derived": false,
+            })
+        })
+        .collect())
+}
+
+fn opt_str(v: &Value, k: &str) -> Option<String> {
+    v.get(k).and_then(|x| x.as_str()).filter(|s| !s.is_empty()).map(|s| s.to_string())
+}
+
+/// 派生提醒：日程 / 逾期待办 / 待取件快递 / 未读重要邮件。
+fn derived(conn: &Connection) -> Result<Vec<Value>, ApiError> {
+    let t = db::now_ms();
+    let off = local_offset(conn);
+    let mut out: Vec<Value> = Vec::new();
+
+    if let Ok(list) = db::query(
+        conn,
+        "SELECT id, title, start_at, remind_min, place FROM schedule WHERE start_at >= ? AND start_at <= ? ORDER BY start_at ASC LIMIT 5",
+        &[db::argi(Some(t - HOUR)), db::argi(Some(t + 12 * HOUR))],
+    ) {
+        for s in list {
+            let start_at = s.get("startAt").and_then(|v| v.as_i64()).unwrap_or(0);
+            let remind_at = start_at - s.get("remindMin").and_then(|v| v.as_i64()).unwrap_or(0) * 60_000;
+            let title = opt_str(&s, "title").unwrap_or_default();
+            let place = opt_str(&s, "place");
+            let copy = if t >= remind_at {
+                nt::schedule_reminder(&title, start_at, place.as_deref(), t, off)
+            } else {
+                nt::schedule_today(&title, start_at, place.as_deref(), off)
+            };
+            out.push(json!({
+                "id": format!("sch:{}", opt_str(&s, "id").unwrap_or_default()),
+                "module": "schedule",
+                "level": copy.level,
+                "title": copy.title,
+                "body": copy.body,
+                "at": remind_at,
+                "derived": true,
+            }));
+        }
+    }
+
+    if let Ok(list) = db::query(
+        conn,
+        "SELECT id, title, due_at FROM todo WHERE status IN ('未开始','进行中') AND due_at IS NOT NULL AND due_at < ? ORDER BY due_at ASC LIMIT 3",
+        &[db::argi(Some(t))],
+    ) {
+        for x in list {
+            let due_at = x.get("dueAt").and_then(|v| v.as_i64()).unwrap_or(0);
+            let copy = nt::todo_due(&opt_str(&x, "title").unwrap_or_default(), due_at, t, off);
+            out.push(json!({
+                "id": format!("todo:{}", opt_str(&x, "id").unwrap_or_default()),
+                "module": "todo",
+                "level": copy.level,
+                "title": copy.title,
+                "body": copy.body,
+                "at": due_at,
+                "derived": true,
+            }));
+        }
+    }
+
+    if let Ok(list) = db::query(
+        conn,
+        "SELECT id, company, status, pickup_code, station, eta_at, updated_at FROM parcel WHERE archived = 0 AND status = '待取件' LIMIT 3",
+        &[],
+    ) {
+        for p in list {
+            let updated_at = p.get("updatedAt").and_then(|v| v.as_i64()).unwrap_or(0);
+            let copy = nt::parcel(
+                &opt_str(&p, "company").unwrap_or_default(),
+                &opt_str(&p, "status").unwrap_or_default(),
+                opt_str(&p, "pickupCode").as_deref(),
+                opt_str(&p, "station").as_deref(),
+                p.get("etaAt").and_then(|v| v.as_i64()).unwrap_or(0),
+                updated_at,
+                t,
+                off,
+            );
+            out.push(json!({
+                "id": format!("parcel:{}", opt_str(&p, "id").unwrap_or_default()),
+                "module": "parcel",
+                "level": copy.level,
+                "title": copy.title,
+                "body": copy.body,
+                "at": if updated_at > 0 { updated_at } else { t - 60_000 },
+                "derived": true,
+            }));
+        }
+    }
+
+    if let Ok(Some(m)) = db::query_one(
+        conn,
+        "SELECT COUNT(*) AS n, COALESCE(MAX(sent_at),0) AS latest FROM mail WHERE read = 0 AND important = 1",
+        &[],
+    ) {
+        let n = m.get("n").and_then(|v| v.as_i64()).unwrap_or(0);
+        let latest = m.get("latest").and_then(|v| v.as_i64()).unwrap_or(0);
+        if n > 0 {
+            let copy = nt::mail_digest(n, latest, t, off);
+            out.push(json!({
+                "id": "mail:important",
+                "module": "mail",
+                "level": copy.level,
+                "title": copy.title,
+                "body": copy.body,
+                "at": if latest > 0 { latest } else { t - 60_000 },
+                "derived": true,
+            }));
+        }
+    }
+
+    let read_map = setting_json(conn, "noticeDerivedRead");
+    let dismissed = setting_json(conn, "noticeDismissed");
+    Ok(out
+        .into_iter()
+        .filter(|i| {
+            let id = i.get("id").and_then(|v| v.as_str()).unwrap_or("");
+            !dismissed.get(id).map(|v| !v.is_null()).unwrap_or(false)
+        })
+        .map(|mut i| {
+            let id = i.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
+            let read = read_map.get(&id).map(|v| !v.is_null()).unwrap_or(false);
+            i["read"] = json!(read);
+            i
+        })
+        .collect())
+}
+
+fn ids_of(list: &[Value]) -> Vec<String> {
+    list.iter()
+        .map(|r| r.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string())
+        .collect()
+}
+
+/// 真实行 + 派生提醒，同 id 前缀只保留一条，按时间倒序。
+fn unified(conn: &Connection) -> Result<Vec<Value>, ApiError> {
+    let real = rows(conn, 200)?;
+    let real_ids = ids_of(&real);
+    let mut merged = real;
+    for d in derived(conn)? {
+        let base = d.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
+        let dup = real_ids.iter().any(|rid| *rid == base || rid.starts_with(&(base.clone() + ":")));
+        if !dup {
+            merged.push(d);
+        }
+    }
+    merged.sort_by_key(|i| -(i.get("at").and_then(|v| v.as_i64()).unwrap_or(0)));
+    Ok(merged)
+}
+
+fn today(conn: &Connection) -> Result<Vec<Value>, ApiError> {
+    unified(conn)
+}
+
+fn unread_count(conn: &Connection) -> Result<i64, ApiError> {
+    Ok(today(conn)?
+        .iter()
+        .filter(|i| !i.get("read").and_then(|v| v.as_bool()).unwrap_or(false))
+        .count() as i64)
+}
+
+fn mark_all_read(conn: &Connection) -> Result<Value, ApiError> {
+    db::with_tx(conn, |c| {
+        let t = db::now_ms();
+        db::exec(c, "UPDATE notification SET read = 1 WHERE read = 0", &[])?;
+        let mut map = serde_json::Map::new();
+        for i in derived(c)? {
+            let id = i.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
+            map.insert(id, json!(t));
+        }
+        write_setting_json(c, "noticeDerivedRead", &Value::Object(map.clone()))?;
+        db::exec(
+            c,
+            "INSERT INTO operation_log (action, detail, created_at) VALUES (?,?,?)",
+            &[db::arg(Some("notification.readAll".into())), db::arg(Some(map.len().to_string())), db::argi(Some(t))],
+        )?;
+        Ok(json!(unread_count(c)?))
+    })
+}
+
+fn create(conn: &Connection, dto: &Value) -> Result<Value, ApiError> {
+    db::with_tx(conn, |c| {
+        let id = match dto.get("id").and_then(|v| v.as_str()) {
+            Some(s) if !s.is_empty() => s.to_string(),
+            _ => db::uid("ntf"),
+        };
+        let t = db::now_ms();
+        db::exec(
+            c,
+            "INSERT OR REPLACE INTO notification (id,module,level,title,body,created_at,read) VALUES (?,?,?,?,?,?,?)",
+            &[
+                db::arg(Some(id.clone())),
+                db::arg(Some(dto.get("module").and_then(|v| v.as_str()).unwrap_or("system").to_string())),
+                db::arg(Some(dto.get("level").and_then(|v| v.as_str()).unwrap_or("normal").to_string())),
+                db::arg(Some(dto.get("title").and_then(|v| v.as_str()).unwrap_or("").to_string())),
+                match dto.get("body") {
+                    Some(Value::String(s)) => db::arg(Some(s.clone())),
+                    _ => Value::Null,
+                },
+                db::argi(Some(t)),
+                db::argi(Some(0)),
+            ],
+        )?;
+        Ok(json!(id))
+    })
+}
+
+fn remove(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
+    let id = opt_str(p, "id").or_else(|| p.as_str().map(|s| s.to_string())).unwrap_or_default();
+    db::with_tx(conn, |c| {
+        db::exec(c, "DELETE FROM notification WHERE id = ?", &[db::arg(Some(id.clone()))])?;
+        Ok(json!(true))
+    })
+}
+
+fn list(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
+    let module = opt_str(p, "module").unwrap_or_default();
+    let limit = p.get("limit").and_then(|v| v.as_i64()).unwrap_or(60).clamp(1, 200);
+    let offset = p.get("offset").and_then(|v| v.as_i64()).unwrap_or(0).max(0);
+    let only_unread = p.get("onlyUnread").and_then(|v| v.as_bool()).unwrap_or(false);
+    let mut all = unified(conn)?;
+    if !module.is_empty() {
+        all.retain(|i| i.get("module").and_then(|v| v.as_str()) == Some(module.as_str()));
+    }
+    if only_unread {
+        all.retain(|i| !i.get("read").and_then(|v| v.as_bool()).unwrap_or(false));
+    }
+    let total = all.len() as i64;
+    let items: Vec<Value> = all.into_iter().skip(offset as usize).take(limit as usize).collect();
+    Ok(json!({
+        "items": items,
+        "total": total,
+        "offset": offset,
+        "limit": limit,
+        "hasMore": offset + limit < total,
+    }))
+}
+
+fn counts(conn: &Connection) -> Result<Value, ApiError> {
+    let all = unified(conn)?;
+    let mut by_module = serde_json::Map::new();
+    let mut unread = 0i64;
+    for i in &all {
+        let m = i.get("module").and_then(|v| v.as_str()).unwrap_or("system").to_string();
+        let n = by_module.get(&m).and_then(|v| v.as_i64()).unwrap_or(0);
+        by_module.insert(m, json!(n + 1));
+        if !i.get("read").and_then(|v| v.as_bool()).unwrap_or(false) {
+            unread += 1;
+        }
+    }
+    Ok(json!({ "total": all.len() as i64, "unread": unread, "byModule": Value::Object(by_module) }))
+}
+
+fn mark_read(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
+    let key = opt_str(p, "id").or_else(|| p.as_str().map(|s| s.to_string())).unwrap_or_default();
+    if key.is_empty() {
+        return Ok(json!(false));
+    }
+    db::with_tx(conn, |c| {
+        if db::query_one(c, "SELECT id FROM notification WHERE id = ?", &[db::arg(Some(key.clone()))])?.is_some() {
+            let n = db::exec(c, "UPDATE notification SET read = 1 WHERE id = ?", &[db::arg(Some(key.clone()))])?;
+            return Ok(json!(n > 0));
+        }
+        let exists = derived(c)?.iter().any(|i| i.get("id").and_then(|v| v.as_str()) == Some(key.as_str()));
+        if !exists {
+            return Ok(json!(false));
+        }
+        let mut map = setting_json(c, "noticeDerivedRead");
+        map[&key] = json!(db::now_ms());
+        write_setting_json(c, "noticeDerivedRead", &map)?;
+        Ok(json!(true))
+    })
+}
+
+fn clear_read(conn: &Connection) -> Result<Value, ApiError> {
+    db::with_tx(conn, |c| {
+        let t = db::now_ms();
+        let current = derived(c)?;
+        let read_derived: Vec<String> = current
+            .iter()
+            .filter(|i| i.get("read").and_then(|v| v.as_bool()).unwrap_or(false))
+            .map(|i| i.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string())
+            .collect();
+        let changes = db::exec(c, "DELETE FROM notification WHERE read = 1", &[])? as i64;
+        let mut dismissed = setting_json(c, "noticeDismissed");
+        for id in &read_derived {
+            dismissed[id] = json!(t);
+        }
+        let mut alive = serde_json::Map::new();
+        for i in &current {
+            let id = i.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
+            if let Some(v) = dismissed.get(&id) {
+                if !v.is_null() {
+                    alive.insert(id, v.clone());
+                }
+            }
+        }
+        write_setting_json(c, "noticeDismissed", &Value::Object(alive))?;
+        db::exec(c, "DELETE FROM app_setting WHERE key = 'noticeDerivedRead'", &[])?;
+        db::exec(
+            c,
+            "INSERT INTO operation_log (action, detail, created_at) VALUES (?,?,?)",
+            &[
+                db::arg(Some("notification.clearRead".into())),
+                db::arg(Some(format!("{}+{}", changes, read_derived.len()))),
+                db::argi(Some(t)),
+            ],
+        )?;
+        Ok(json!(changes + read_derived.len() as i64))
+    })
+}
+
+fn detail(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
+    let key = opt_str(p, "id").or_else(|| p.as_str().map(|s| s.to_string())).unwrap_or_default();
+    if key.is_empty() {
+        return Ok(Value::Null);
+    }
+    Ok(unified(conn)?
+        .into_iter()
+        .find(|i| i.get("id").and_then(|v| v.as_str()) == Some(key.as_str()))
+        .unwrap_or(Value::Null))
+}
+
+pub fn handle(conn: &Connection, method: &str, p: &Value) -> Result<Value, ApiError> {
+    match method {
+        "today" => Ok(Value::Array(today(conn)?)),
+        "unreadCount" => Ok(json!(unread_count(conn)?)),
+        "markAllRead" => mark_all_read(conn),
+        "create" => create(conn, p),
+        "remove" => remove(conn, p),
+        "list" => list(conn, p),
+        "counts" => counts(conn),
+        "markRead" => mark_read(conn, p),
+        "clearRead" => clear_read(conn),
+        "get" => detail(conn, p),
+        // 事件推送引擎（系统通知/去重/免打扰）尚未移植，先返回 ok 兜住调用
+        "push" | "test" => Ok(json!({ "shown": false, "reason": "NOT_MIGRATED" })),
+        other => Err(ApiError::not_migrated(&format!("notification:{}", other))),
+    }
 }
