@@ -275,12 +275,14 @@ fn main() {
             // 开机启动拉起时不弹窗口，直接待在托盘；手动启动也不在这里 show：
             // 这一刻 WebView 还没画出 index.html，先 show 会让用户看到一整块纯色底（窗口底色），
             // 像闪了一下。改由页面在首帧骨架画完后调用 boot_ready 命令显示窗口；
-            // 下面留一个兜底，页面脚本因资源错误没跑起来时 1.5 秒后照样显示。
+            // 下面留一个兜底，页面脚本因资源错误没跑起来时照样显示。
+            // 兜底不能太短：dev 下首次编译依赖后 index.html 首帧要 3 秒左右才画出来，
+            // 1.5 秒就 show 会正好卡在「纯色底」那一段，就是用户说的闪一下。
             if !std::env::args().any(|a| a == "--autostart") {
                 match app.get_webview_window("main") {
                     Some(win) => {
                         std::thread::spawn(move || {
-                            std::thread::sleep(std::time::Duration::from_millis(1500));
+                            std::thread::sleep(std::time::Duration::from_millis(6000));
                             if !win.is_visible().unwrap_or(false) {
                                 let _ = win.show();
                                 let _ = win.set_focus();
