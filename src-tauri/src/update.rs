@@ -1,0 +1,457 @@
+// 版本检查与自动更新（对齐 electron/services/update.cjs）。
+// 发布来源固定为 GitHub 的 latest release；下载走 https 白名单，安装器以 /S 静默启动。
+use serde_json::{json, Value};
+use std::io::{Read, Write};
+use std::path::PathBuf;
+use std::sync::Mutex;
+use std::time::Duration;
+
+use crate::db::ApiError;
+
+const OWNER_REPO: &str = "LijunTong/Something";
+const REPO_URL: &str = "https://github.com/LijunTong/Something";
+const RELEASES_URL: &str = "https://github.com/LijunTong/Something/releases";
+const LATEST_API: &str = "https://api.github.com/repos/LijunTong/Something/releases/latest";
+const MIN_ASSET_BYTES: u64 = 1024 * 1024;
+
+/// 换代包提示：与 Electron 1.0.7 的守卫文案一致，避免静默跨代安装。
+const MIGRATION_NOTE: &str = "【需要手动安装】本版更换了桌面框架，安装包从约 83MB 降到约 10MB。为安全起见不再自动下载安装，请点\"在 GitHub 查看\"手动下载安装包；安装过程会自动卸载旧版，本地数据在 %APPDATA%\\Something，不会丢失。";
+
+#[derive(Clone)]
+struct Job {
+    state: String,
+    version: Option<String>,
+    percent: u32,
+    received: u64,
+    total: u64,
+    message: Option<String>,
+    file: Option<String>,
+}
+
+static JOB: Mutex<Job> = Mutex::new(Job {
+    state: String::new(),
+    version: None,
+    percent: 0,
+    received: 0,
+    total: 0,
+    message: None,
+    file: None,
+});
+
+fn job_idle() -> Job {
+    Job {
+        state: "idle".into(),
+        version: None,
+        percent: 0,
+        received: 0,
+        total: 0,
+        message: None,
+        file: None,
+    }
+}
+
+pub fn status() -> Value {
+    let job = match JOB.lock() {
+        Ok(j) => j.clone(),
+        Err(_) => job_idle(),
+    };
+    let state = if job.state.is_empty() { "idle".to_string() } else { job.state.clone() };
+    let mut out = json!({
+        "state": state,
+        "version": job.version,
+        "percent": job.percent,
+        "received": job.received,
+        "total": job.total
+    });
+    if let Some(m) = job.message {
+        out["message"] = json!(m);
+    }
+    if let Some(f) = job.file {
+        out["file"] = json!(f);
+    }
+    out
+}
+
+fn set_job(job: Job) {
+    if let Ok(mut slot) = JOB.lock() {
+        *slot = job;
+    }
+}
+
+fn emit(app: &tauri::AppHandle, payload: &Value) {
+    use tauri::Emitter;
+    let _ = app.emit("update-progress", payload.clone());
+}
+
+/// 版本号归一：'v1.0.0' / '1.0.0-beta.1' → (数值段, 预发布标记)。
+fn parse_version(v: &str) -> Option<(Vec<i64>, String)> {
+    let text = v.trim().trim_start_matches(['v', 'V']);
+    if text.is_empty() {
+        return None;
+    }
+    let (core, pre) = match text.find('-') {
+        Some(i) => (&text[..i], text[i + 1..].to_string()),
+        None => (text, String::new()),
+    };
+    let mut nums = Vec::new();
+    for seg in core.split('.') {
+        let digits: String = seg.chars().take_while(|c| c.is_ascii_digit()).collect();
+        nums.push(digits.parse::<i64>().unwrap_or(0));
+    }
+    if nums.is_empty() {
+        return None;
+    }
+    Some((nums, pre))
+}
+
+pub fn is_newer(latest: &str, current: &str) -> bool {
+    let (l, lp) = match parse_version(latest) {
+        Some(v) => v,
+        None => return false,
+    };
+    let (c, cp) = match parse_version(current) {
+        Some(v) => v,
+        None => return false,
+    };
+    let n = l.len().max(c.len());
+    for i in 0..n {
+        let a = *l.get(i).unwrap_or(&0);
+        let b = *c.get(i).unwrap_or(&0);
+        if a != b {
+            return a > b;
+        }
+    }
+    // 同版本时：稳定版 > 预发布版
+    lp.is_empty() && !cp.is_empty()
+}
+
+/// 主版本 ≥ 2 视为换代包（Electron → Tauri）。
+pub fn is_generation_shift(version: &str) -> bool {
+    parse_version(version).map(|(nums, _)| nums.first().copied().unwrap_or(0) >= 2).unwrap_or(false)
+}
+
+fn pick_asset(rel: &Value, version: &str) -> Option<Value> {
+    let assets = rel.get("assets").and_then(|v| v.as_array())?;
+    let mut best: Option<(i64, &Value)> = None;
+    for a in assets {
+        let name = a.get("name").and_then(|v| v.as_str()).unwrap_or("");
+        if !name.to_ascii_lowercase().ends_with(".exe") {
+            continue;
+        }
+        let mut score = 0i64;
+        let expected = format!("Something-Setup-{}.exe", version);
+        if name == expected {
+            score += 100;
+        }
+        if name.contains("Something-Setup") {
+            score += 20;
+        }
+        if name.contains("x64") {
+            score += 5;
+        }
+        if best.as_ref().map(|(s, _)| score > *s).unwrap_or(true) {
+            best = Some((score, a));
+        }
+    }
+    best.map(|(_, a)| {
+        json!({
+            "name": a.get("name").cloned().unwrap_or(Value::Null),
+            "size": a.get("size").cloned().unwrap_or(Value::Null),
+            "url": a.get("browser_download_url").cloned().unwrap_or(Value::Null)
+        })
+    })
+}
+
+fn fetch_latest(current: &str) -> Result<Option<Value>, ApiError> {
+    let ua = format!("Something/{}", current);
+    let resp = crate::net::get(
+        LATEST_API,
+        &[("User-Agent", ua.as_str()), ("Accept", "application/vnd.github+json")],
+        8000,
+    )?;
+    if resp.status == 404 {
+        return Ok(None);
+    }
+    if !(200..300).contains(&resp.status) {
+        return Err(ApiError::new(
+            &format!("HTTP_{}", resp.status),
+            &format!("GitHub 返回 HTTP {}", resp.status),
+        ));
+    }
+    let json: Value = serde_json::from_str(&resp.body)
+        .map_err(|_| ApiError::new("BAD_JSON", "GitHub 返回的不是 JSON"))?;
+    Ok(Some(json))
+}
+
+pub fn check(current: &str) -> Result<Value, ApiError> {
+    let mut out = json!({
+        "current": current,
+        "latest": Value::Null,
+        "hasUpdate": false,
+        "migrated": false,
+        "url": RELEASES_URL,
+        "repo": REPO_URL,
+        "name": Value::Null,
+        "publishedAt": Value::Null,
+        "notes": "",
+        "asset": Value::Null,
+        "noRelease": false,
+        "checkedAt": crate::util::now_ms()
+    });
+    let rel = match fetch_latest(current)? {
+        Some(r) => r,
+        None => {
+            out["noRelease"] = json!(true);
+            return Ok(out);
+        }
+    };
+    let tag = rel.get("tag_name").and_then(|v| v.as_str()).unwrap_or("");
+    let latest = tag.trim_start_matches(['v', 'V']).to_string();
+    out["latest"] = json!(latest);
+    out["name"] = json!(rel.get("name").and_then(|v| v.as_str()).unwrap_or(tag));
+    out["publishedAt"] = rel.get("published_at").cloned().unwrap_or(Value::Null);
+    out["url"] = json!(rel.get("html_url").and_then(|v| v.as_str()).unwrap_or(RELEASES_URL));
+    let body: String = rel
+        .get("body")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .chars()
+        .take(4000)
+        .collect();
+    let has_update = is_newer(&latest, current);
+    out["hasUpdate"] = json!(has_update);
+    let migrated = is_generation_shift(&latest);
+    out["migrated"] = json!(migrated);
+    if migrated {
+        // 换代包：只提示有新版本，不给可安装资产
+        out["asset"] = Value::Null;
+        out["notes"] = json!(if body.is_empty() {
+            MIGRATION_NOTE.to_string()
+        } else {
+            format!("{}\n\n{}", MIGRATION_NOTE, body)
+        });
+    } else {
+        out["notes"] = json!(body);
+        out["asset"] = if has_update {
+            pick_asset(&rel, &latest).unwrap_or(Value::Null)
+        } else {
+            Value::Null
+        };
+    }
+    Ok(out)
+}
+
+fn safe_version(v: &str) -> String {
+    let cleaned: String = v.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '.' || *c == '-').collect();
+    if cleaned.is_empty() {
+        "latest".into()
+    } else {
+        cleaned
+    }
+}
+
+fn update_dir() -> PathBuf {
+    let base = std::env::temp_dir();
+    base.join("something-update")
+}
+
+fn host_allowed(url: &str) -> bool {
+    let allowed = [
+        "github.com",
+        "objects.githubusercontent.com",
+        "release-assets.githubusercontent.com",
+        "api.github.com",
+    ];
+    let stripped = url
+        .trim_start_matches("https://")
+        .trim_start_matches("http://");
+    let host = stripped.split('/').next().unwrap_or("").split(':').next().unwrap_or("");
+    url.starts_with("https://") && allowed.iter().any(|h| host == *h || host.ends_with(&format!(".{}", h)))
+}
+
+/// 下载安装包到临时目录，进度通过 update-progress 事件推给前端。
+pub fn download(app: tauri::AppHandle, version: &str, url: &str) -> Result<Value, ApiError> {
+    if !host_allowed(url) {
+        return Err(ApiError::new("HOST_REJECTED", "安装包地址不在允许的下载域内"));
+    }
+    {
+        let current = JOB.lock().map(|j| j.clone()).unwrap_or_else(|_| job_idle());
+        if current.state == "downloading" {
+            return Err(ApiError::new("BUSY", "已有下载任务在进行"));
+        }
+    }
+    let dir = update_dir();
+    std::fs::create_dir_all(&dir).ok();
+    let file = dir.join(format!("Something-Setup-{}.exe", safe_version(version)));
+    let version = version.to_string();
+    let version_for_job = version.clone();
+    let url = url.to_string();
+    let target = file.clone();
+    let app2 = app.clone();
+
+    set_job(Job {
+        state: "downloading".into(),
+        version: Some(version.clone()),
+        percent: 0,
+        received: 0,
+        total: 0,
+        message: None,
+        file: None,
+    });
+    emit(&app, &status());
+
+    std::thread::spawn(move || {
+        let result = do_download(&app2, &url, &target);
+        match result {
+            Ok(total) => {
+                let mut job = job_idle();
+                job.state = "done".into();
+                job.version = Some(version);
+                job.percent = 100;
+                job.received = total;
+                job.total = total;
+                job.file = Some(target.to_string_lossy().to_string());
+                set_job(job);
+                emit(&app2, &status());
+            }
+            Err(e) => {
+                let mut job = job_idle();
+                job.state = "failed".into();
+                job.version = Some(version);
+                job.message = Some(e.message);
+                set_job(job);
+                emit(&app2, &status());
+            }
+        }
+    });
+
+    Ok(json!({ "started": true, "state": "downloading", "version": version_for_job }))
+}
+
+fn do_download(app: &tauri::AppHandle, url: &str, target: &PathBuf) -> Result<u64, ApiError> {
+    let resp = ureq::AgentBuilder::new()
+        .timeout(Duration::from_millis(30_000))
+        .build()
+        .get(url)
+        .set("User-Agent", "Something/update")
+        .set("Accept", "application/octet-stream")
+        .call()
+        .map_err(|e| ApiError::new("NETWORK", &format!("下载失败：{}", e)))?;
+    let total: u64 = resp
+        .header("content-length")
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(0);
+    if total > 0 && total < MIN_ASSET_BYTES {
+        return Err(ApiError::new("ASSET_TOO_SMALL", "安装包体积异常，已中止下载"));
+    }
+    let mut reader = resp.into_reader();
+    let mut file = std::fs::File::create(target)
+        .map_err(|e| ApiError::new("IO_ERROR", &format!("无法写入安装包：{}", e)))?;
+    let mut buf = vec![0u8; 64 * 1024];
+    let mut received: u64 = 0;
+    let mut last_emit = 0u64;
+    loop {
+        let n = reader
+            .read(&mut buf)
+            .map_err(|e| ApiError::new("NETWORK", &format!("下载中断：{}", e)))?;
+        if n == 0 {
+            break;
+        }
+        file.write_all(&buf[..n])
+            .map_err(|e| ApiError::new("IO_ERROR", &format!("写入安装包失败：{}", e)))?;
+        received += n as u64;
+        let percent = if total > 0 { ((received * 100) / total) as u32 } else { 0 };
+        if received - last_emit > 256 * 1024 || percent >= 100 {
+            last_emit = received;
+            if let Ok(mut job) = JOB.lock() {
+                job.percent = percent;
+                job.received = received;
+                job.total = total;
+            }
+            emit(app, &status());
+        }
+    }
+    file.flush().ok();
+    // 校验 MZ 头，避免把错误页当安装包
+    let mut head = [0u8; 2];
+    if let Ok(mut f) = std::fs::File::open(target) {
+        if f.read_exact(&mut head).is_ok() && &head != b"MZ" {
+            return Err(ApiError::new("BAD_ASSET", "下载内容不是可执行文件"));
+        }
+    }
+    Ok(received)
+}
+
+/// 静默启动下载好的安装包（NSIS /S），随后退出当前进程由安装器接管。
+pub fn install() -> Result<Value, ApiError> {
+    let file = {
+        let job = JOB.lock().map(|j| j.clone()).unwrap_or_else(|_| job_idle());
+        if job.state != "done" {
+            return Err(ApiError::new("NOT_READY", "没有已下载完成的安装包"));
+        }
+        job.file.ok_or_else(|| ApiError::new("NOT_READY", "没有已下载完成的安装包"))?
+    };
+    let path = PathBuf::from(&file);
+    if !path.exists() {
+        return Err(ApiError::new("FILE_MISSING", "安装包文件不存在，请重新下载"));
+    }
+    std::process::Command::new(&path)
+        .args(["/S", "--updated", "--force-run"])
+        .spawn()
+        .map_err(|e| ApiError::new("SPAWN_FAILED", &format!("无法启动安装包：{}", e)))?;
+    Ok(json!({ "started": true, "file": file }))
+}
+
+/// 忽略某个版本 / 暂缓提醒：写进 settings.update。
+pub fn snooze(conn: &rusqlite::Connection, version: &str, until: i64) -> Result<Value, ApiError> {
+    let mut cfg = crate::net::setting_json(conn, "update");
+    cfg["snoozeUntil"] = json!(until);
+    cfg["ignored"] = json!(version);
+    crate::db::exec(
+        conn,
+        "INSERT OR REPLACE INTO app_setting (key, value, updated_at) VALUES ('update', ?, ?)",
+        &[crate::db::arg(Some(cfg.to_string())), crate::db::argi(Some(crate::util::now_ms()))],
+    )?;
+    Ok(cfg)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn version_compare() {
+        assert!(is_newer("1.0.6", "1.0.5"));
+        assert!(is_newer("2.0.0", "1.9.9"));
+        assert!(!is_newer("1.0.5", "1.0.6"));
+        assert!(!is_newer("1.0.6", "1.0.6"));
+        assert!(is_newer("v1.2.0", "1.1.9"));
+        assert!(is_newer("1.0.0", "1.0.0-beta.1"));
+        assert!(!is_newer("", "1.0.0"));
+    }
+
+    #[test]
+    fn generation_shift() {
+        assert!(is_generation_shift("2.0.0"));
+        assert!(is_generation_shift("v10.0.0"));
+        assert!(!is_generation_shift("1.9.9"));
+        assert!(!is_generation_shift(""));
+    }
+
+    #[test]
+    fn asset_pick_and_host_guard() {
+        let rel = serde_json::json!({
+            "assets": [
+                { "name": "Something-Setup-2.0.0.exe", "size": 4311815, "browser_download_url": "https://github.com/x/y/releases/download/v2.0.0/Something-Setup-2.0.0.exe" },
+                { "name": "something_2.0.0_x64-setup.exe", "size": 4227697, "browser_download_url": "https://github.com/x/y/releases/download/v2.0.0/a.exe" },
+                { "name": "notes.txt", "size": 10, "browser_download_url": "https://github.com/x/y/releases/download/v2.0.0/notes.txt" }
+            ]
+        });
+        let picked = pick_asset(&rel, "2.0.0").expect("应挑到 exe");
+        assert_eq!(picked["name"], serde_json::json!("Something-Setup-2.0.0.exe"));
+        assert!(host_allowed("https://github.com/x/y/releases/download/v2.0.0/a.exe"));
+        assert!(host_allowed("https://objects.githubusercontent.com/abc"));
+        assert!(!host_allowed("http://github.com/a.exe"));
+        assert!(!host_allowed("https://evil.example.com/a.exe"));
+    }
+}

@@ -145,21 +145,84 @@ fn snapshot_view(city: &Value, data: &Value, fetched_at: i64, from_cache: bool, 
     })
 }
 
+/// 写一份完整快照到天气缓存（7 类 kind 各一行）。
+fn write_cache(conn: &Connection, city_id: &str, snapshot: &Value) -> Result<(), ApiError> {
+    let at = db::now_ms();
+    for kind in KINDS.iter() {
+        let payload = snapshot.get(*kind).cloned().unwrap_or(Value::Null);
+        db::exec(
+            conn,
+            "INSERT OR REPLACE INTO weather_cache (city_id, kind, payload, fetched_at) VALUES (?, ?, ?, ?)",
+            &[
+                db::arg(Some(city_id.to_string())),
+                db::arg(Some((*kind).to_string())),
+                db::arg(Some(payload.to_string())),
+                db::argi(Some(at)),
+            ],
+        )?;
+    }
+    Ok(())
+}
+
 fn fetch(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
     let city_id = p.get("cityId").and_then(|v| v.as_str()).unwrap_or("").to_string();
+    let force = p.get("force").and_then(|v| v.as_bool()).unwrap_or(false);
     let city = city_row(conn, &city_id)?.ok_or_else(|| ApiError::new("CITY_NOT_FOUND", "城市不存在"))?;
-    match read_cache(conn, &city_id)? {
-        Some((data, fetched_at)) => Ok(snapshot_view(
-            &city,
-            &data,
-            fetched_at,
-            true,
-            Some("Tauri 版暂未接入和风天气在线取数，展示上次缓存".into()),
-        )),
-        None => Err(ApiError::new(
-            "WEATHER_OFFLINE",
-            "Tauri 版暂未接入和风天气在线取数，且本地没有缓存",
-        )),
+
+    let cfg = crate::qweather::config(conn);
+    if !force {
+        if let Some((_, fetched_at)) = read_cache(conn, &city_id)? {
+            let ttl = cfg.cache_min * 60_000;
+            if db::now_ms() - fetched_at < ttl {
+                let (data, at) = read_cache(conn, &city_id)?.unwrap();
+                return Ok(snapshot_view(&city, &data, at, true, None));
+            }
+        }
+    }
+
+    // 城市还没定位过：先走 GeoAPI 拿 LocationID 与经纬度并回写
+    let mut resolved = city.clone();
+    let qid = resolved.get("qweatherId").and_then(|v| v.as_str()).unwrap_or("").to_string();
+    if qid.is_empty() {
+        let name = resolved.get("name").and_then(|v| v.as_str()).unwrap_or("").to_string();
+        let geo = crate::qweather::lookup_city(conn, &name)?;
+        db::exec(
+            conn,
+            "UPDATE weather_city SET qweather_id = ?, lat = ?, lon = ?, adm1 = ?, adm2 = ?, updated_at = ?, name = ? WHERE id = ?",
+            &[
+                db::arg(geo.get("id").and_then(|v| v.as_str()).map(|s| s.to_string())),
+                geo.get("lat").map(|v| db::arg(Some(v.to_string()))).unwrap_or(db::arg(None)),
+                geo.get("lon").map(|v| db::arg(Some(v.to_string()))).unwrap_or(db::arg(None)),
+                db::arg(geo.get("adm1").and_then(|v| v.as_str()).map(|s| s.to_string())),
+                db::arg(geo.get("adm2").and_then(|v| v.as_str()).map(|s| s.to_string())),
+                db::argi(Some(db::now_ms())),
+                db::arg(geo.get("name").and_then(|v| v.as_str()).map(|s| s.to_string())),
+                db::arg(Some(city_id.clone())),
+            ],
+        )?;
+        resolved["qweatherId"] = geo.get("id").cloned().unwrap_or(Value::Null);
+        resolved["lat"] = geo.get("lat").cloned().unwrap_or(Value::Null);
+        resolved["lon"] = geo.get("lon").cloned().unwrap_or(Value::Null);
+    }
+
+    match crate::qweather::fetch_weather_conn(conn, &resolved) {
+        Ok(mut data) => {
+            let fetched_at = db::now_ms();
+            data["meta"] = json!({
+                "source": "qweather",
+                "updateTime": data.get("updateTime").cloned().unwrap_or_else(|| json!("")),
+                "fetchedAt": fetched_at
+            });
+            write_cache(conn, &city_id, &data)?;
+            Ok(snapshot_view(&resolved, &data, fetched_at, false, None))
+        }
+        Err(err) => {
+            // 在线取数失败：有缓存就降级展示，并把原因带回去
+            if let Some((data, at)) = read_cache(conn, &city_id)? {
+                return Ok(snapshot_view(&city, &data, at, true, Some(err.message.clone())));
+            }
+            Err(err)
+        }
     }
 }
 
@@ -195,10 +258,23 @@ pub fn handle(conn: &Connection, method: &str, p: &Value) -> Result<Value, ApiEr
         "setHome" => set_home(conn, p),
         "fetch" => fetch(conn, p),
         "cache" => cache_status(conn, p),
-        "searchCities" | "relocate" => Err(ApiError::new(
-            "NOT_MIGRATED",
-            &format!("weather:{} 需要和风天气在线接口，尚未迁移", method),
-        )),
+        "searchCities" => {
+            let keyword = p.get("keyword").and_then(|v| v.as_str()).unwrap_or("");
+            crate::qweather::search_cities(conn, keyword)
+        }
+        // relocate：按经纬度找最近城市（前端定位用），走 GeoAPI 的城市搜索
+        "relocate" => {
+            let keyword = p
+                .get("name")
+                .or_else(|| p.get("keyword"))
+                .and_then(|v| v.as_str())
+                .unwrap_or("北京");
+            crate::qweather::lookup_city(conn, keyword)
+        }
+        "test" => {
+            let name = p.get("city").and_then(|v| v.as_str()).unwrap_or("北京");
+            Ok(crate::qweather::test(conn, name))
+        }
         other => Err(ApiError::not_migrated(&format!("weather:{}", other))),
     }
 }

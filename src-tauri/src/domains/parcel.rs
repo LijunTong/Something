@@ -1,6 +1,7 @@
 //! 快递领域：单号登记、公司识别、轨迹与归档（对齐 electron/services/parcel.cjs 的本地部分）。
-//! refresh / refreshAll / testProvider 依赖物流 HTTP 接口，尚未移植。
+//! refresh / refreshAll / testProvider 走 parcel_api 的真实物流接口（快递100 / 快递鸟 / 聚合数据）。
 use crate::db::{self, ApiError};
+use crate::parcel_api;
 use rusqlite::Connection;
 use serde_json::{json, Value};
 
@@ -74,6 +75,505 @@ fn provider_config(conn: &Connection) -> (String, i64, bool) {
     let auto = raw.get("autoRefreshMin").and_then(|v| v.as_i64()).unwrap_or(0);
     let detect = raw.get("detectCompany").and_then(|v| v.as_bool()).unwrap_or(true);
     (provider, auto, detect)
+}
+
+/// 本机相对 UTC 的偏移（分钟，东八区为 +480），口径同 schedule / notification。
+fn local_offset_min(conn: &Connection) -> i64 {
+    db::scalar_i64(
+        conn,
+        "SELECT CAST(ROUND((julianday('now','localtime') - julianday('now')) * 1440.0) AS INTEGER)",
+        &[],
+    )
+    .unwrap_or(0)
+}
+
+/// 行里的文本列（NULL 视作空串，与 JS 的 String(x || '') 同义）。
+fn text_of(row: &Value, key: &str) -> String {
+    row.get(key)
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string()
+}
+
+/// 非空字符串：空串按缺省处理（对应 JS 的 `x || fallback`）。
+fn non_empty(v: Option<&Value>) -> Option<String> {
+    v.and_then(|x| x.as_str())
+        .filter(|s| !s.is_empty())
+        .map(|s| s.to_string())
+}
+
+/// 数字列的文本形式，用于拼判重键（JS 里数字隐式转字符串）。
+fn num_text(v: Option<&Value>) -> String {
+    match v {
+        Some(Value::Number(n)) => n.to_string(),
+        Some(Value::String(s)) => s.clone(),
+        _ => String::new(),
+    }
+}
+
+/// 读取某个数据源的凭据对象：app_setting 里存的是 {"plain":"<凭据 JSON>"}。
+fn read_credential(conn: &Connection, provider: &str) -> Value {
+    let key = match parcel_api::credential_key(provider) {
+        Some(k) => k,
+        None => return json!({}),
+    };
+    let raw = match setting_value(conn, key) {
+        Some(v) => v.as_str().unwrap_or("").to_string(),
+        None => return json!({}),
+    };
+    let plain = parcel_api::unpack_secret(&raw);
+    if plain.trim().is_empty() {
+        return json!({});
+    }
+    match serde_json::from_str::<Value>(&plain) {
+        Ok(v @ Value::Object(_)) => v,
+        _ => json!({}),
+    }
+}
+
+/// 必填凭据是否齐全；不齐就返回给用户的结构化提示（不打接口、不编造轨迹）。
+fn missing_credential(provider: &str, credential: &Value) -> Option<String> {
+    let filled = |k: &str| {
+        credential
+            .get(k)
+            .map(|v| match v {
+                Value::String(s) => !s.trim().is_empty(),
+                Value::Null => false,
+                _ => true,
+            })
+            .unwrap_or(false)
+    };
+    let (label, fields) = match provider {
+        "kuaidi100" => ("快递100", "Customer 编码与授权 Key"),
+        "kdniao" => ("快递鸟", "EBusinessID 与 AppKey"),
+        "juhe" => ("聚合数据", "API Key"),
+        _ => return Some(format!("未配置物流数据源，无法查询轨迹")),
+    };
+    let ok = match provider {
+        "kuaidi100" => filled("customer") && filled("key"),
+        "kdniao" => filled("ebusinessId") && filled("appKey"),
+        "juhe" => filled("key"),
+        _ => false,
+    };
+    if ok {
+        None
+    } else {
+        Some(format!(
+            "还没有配置{}的凭据：到「数据源」里填写{}后再刷新",
+            label, fields
+        ))
+    }
+}
+
+/// 刷新入参兼容旧版：直接给 id，或 {id, company, phoneTail}。
+fn normalize_refresh(p: &Value) -> (String, Option<String>, Option<String>) {
+    if let Some(id) = p.as_str() {
+        return (id.to_string(), None, None);
+    }
+    (
+        p.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string(),
+        non_empty(p.get("company")),
+        non_empty(p.get("phoneTail")),
+    )
+}
+
+/// 把一次查询结果落库（对齐 parcel.cjs 的 applyResult）：按 (node_time, description) 判重插入轨迹，
+/// 状态只前进不后退，取件码/取件点新值优先，最后回写整行。返回 (新增条数, 状态是否变化)。
+fn apply_result(
+    conn: &Connection,
+    row: &Value,
+    provider: &str,
+    courier_code: Option<&str>,
+    phone_tail: &str,
+    result: &Value,
+) -> Result<(i64, bool), ApiError> {
+    let id = text_of(row, "id");
+    let now = db::now_ms();
+    let mut seen: Vec<String> = Vec::new();
+    for t in db::query(
+        conn,
+        "SELECT node_time, description FROM parcel_track WHERE parcel_id = ?",
+        &[db::arg(Some(id.clone()))],
+    )? {
+        seen.push(format!(
+            "{}|{}",
+            num_text(t.get("nodeTime")),
+            t.get("description").and_then(|v| v.as_str()).unwrap_or("")
+        ));
+    }
+
+    let empty: Vec<Value> = Vec::new();
+    let traces = result
+        .get("traces")
+        .and_then(|v| v.as_array())
+        .unwrap_or(&empty);
+    let mut added = 0i64;
+    for trace in traces {
+        let node_time = trace.get("nodeTime").and_then(|v| v.as_i64()).unwrap_or(0);
+        let description = trace
+            .get("description")
+            .and_then(|v| v.as_str())
+            .unwrap_or("");
+        let key = format!("{}|{}", node_time, description);
+        if seen.iter().any(|k| k == &key) {
+            continue;
+        }
+        seen.push(key);
+        db::exec(
+            conn,
+            "INSERT INTO parcel_track (id, parcel_id, node_time, description, location) VALUES (?, ?, ?, ?, ?)",
+            &[
+                db::arg(Some(db::uid("track"))),
+                db::arg(Some(id.clone())),
+                db::argi(Some(node_time)),
+                db::arg(Some(description.to_string())),
+                db::arg(non_empty(trace.get("location"))),
+            ],
+        )?;
+        added += 1;
+    }
+
+    let prev_raw = text_of(row, "status");
+    let prev_status = if prev_raw.is_empty() {
+        "在途".to_string()
+    } else {
+        prev_raw
+    };
+    let next_raw = text_of(result, "status");
+    let next_status = if next_raw.is_empty() {
+        prev_status.clone()
+    } else {
+        next_raw
+    };
+    let status = if parcel_api::status_rank(&next_status) >= parcel_api::status_rank(&prev_status) {
+        next_status
+    } else {
+        prev_status.clone()
+    };
+    let status_changed = status != prev_status;
+    let pickup_code = non_empty(result.get("pickupCode")).or_else(|| non_empty(row.get("pickupCode")));
+    let station = non_empty(result.get("station")).or_else(|| non_empty(row.get("station")));
+    let updated_at = if added > 0 || status_changed {
+        now
+    } else {
+        row.get("updatedAt").and_then(|v| v.as_i64()).unwrap_or(now)
+    };
+
+    db::exec(
+        conn,
+        "UPDATE parcel SET status = ?, pickup_code = ?, station = ?, provider = ?, courier_code = ?, \
+         phone_tail = ?, provider_state = ?, last_sync_at = ?, last_error = NULL, updated_at = ? WHERE id = ?",
+        &[
+            db::arg(Some(status)),
+            db::arg(pickup_code),
+            db::arg(station),
+            db::arg(Some(provider.to_string())),
+            db::arg(courier_code.map(|s| s.to_string())),
+            db::arg(non_empty(Some(&Value::String(phone_tail.to_string())))),
+            db::arg(non_empty(result.get("state"))),
+            db::argi(Some(now)),
+            db::argi(Some(updated_at)),
+            db::arg(Some(id)),
+        ],
+    )?;
+    Ok((added, status_changed))
+}
+
+/// 查询失败时只记错误，不覆盖已有轨迹与状态（对齐 saveFailure）。
+fn save_failure(conn: &Connection, id: &str, provider: &str, code: &str, message: &str) {
+    let detail = format!(
+        "{}|{}",
+        if code.is_empty() { "PROVIDER_ERROR" } else { code },
+        if message.is_empty() { "查询失败" } else { message }
+    );
+    let _ = db::exec(
+        conn,
+        "UPDATE parcel SET provider = ?, last_sync_at = ?, last_error = ? WHERE id = ?",
+        &[
+            db::arg(Some(provider.to_string())),
+            db::argi(Some(db::now_ms())),
+            db::arg(Some(detail)),
+            db::arg(Some(id.to_string())),
+        ],
+    );
+}
+
+/// 刷新单个包裹：失败不抛错，错误放在 error 字段里返回（只影响这一个包裹）。
+fn refresh(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
+    let (id, picked_company, picked_phone) = normalize_refresh(p);
+    let (provider, _, _) = provider_config(conn);
+    let mut row = match db::query_one(
+        conn,
+        "SELECT * FROM parcel WHERE id = ?",
+        &[db::arg(Some(id.clone()))],
+    )? {
+        Some(r) => r,
+        None => {
+            return Ok(json!({
+                "parcel": Value::Null,
+                "provider": provider,
+                "added": 0,
+                "statusChanged": false,
+                "error": { "code": "PARCEL_NOT_FOUND", "message": "包裹不存在，可能已被删除" }
+            }))
+        }
+    };
+
+    // 入参里的公司/手机尾号优先，缺省沿用库里的值
+    let company = picked_company.unwrap_or_else(|| text_of(&row, "company"));
+    let phone_tail = picked_phone.unwrap_or_else(|| text_of(&row, "phoneTail"));
+    let courier = code_for(&provider, &company);
+    let courier_now = courier.clone().unwrap_or_default();
+    if company != text_of(&row, "company")
+        || phone_tail != text_of(&row, "phoneTail")
+        || courier_now != text_of(&row, "courierCode")
+    {
+        db::with_tx(conn, |c| {
+            db::exec(
+                c,
+                "UPDATE parcel SET company = ?, phone_tail = ?, courier_code = ?, provider = ? WHERE id = ?",
+                &[
+                    db::arg(Some(company.clone())),
+                    db::arg(non_empty(Some(&Value::String(phone_tail.clone())))),
+                    db::arg(courier.clone()),
+                    db::arg(Some(provider.clone())),
+                    db::arg(Some(id.clone())),
+                ],
+            )?;
+            Ok(())
+        })?;
+        row = match db::query_one(
+            conn,
+            "SELECT * FROM parcel WHERE id = ?",
+            &[db::arg(Some(id.clone()))],
+        )? {
+            Some(r) => r,
+            None => row,
+        };
+    }
+
+    if provider == "manual" {
+        let message = "当前是手动维护模式：到「数据源」里选择快递接口后即可自动查询轨迹";
+        save_failure(conn, &id, &provider, "PARCEL_NO_PROVIDER", message);
+        let parcel = detail(conn, &id)?;
+        return Ok(json!({
+            "parcel": parcel,
+            "provider": provider,
+            "added": 0,
+            "statusChanged": false,
+            "error": { "code": "PARCEL_NO_PROVIDER", "message": message }
+        }));
+    }
+    if !parcel_api::is_known(&provider) {
+        let message = format!("未知的物流数据源：{}", provider);
+        save_failure(conn, &id, &provider, "PROVIDER_ERROR", &message);
+        let parcel = detail(conn, &id)?;
+        return Ok(json!({
+            "parcel": parcel,
+            "provider": provider,
+            "added": 0,
+            "statusChanged": false,
+            "error": { "code": "PROVIDER_ERROR", "message": message }
+        }));
+    }
+
+    let credential = read_credential(conn, &provider);
+    if let Some(message) = missing_credential(&provider, &credential) {
+        save_failure(conn, &id, &provider, "PARCEL_NO_KEY", &message);
+        let parcel = detail(conn, &id)?;
+        return Ok(json!({
+            "parcel": parcel,
+            "provider": provider,
+            "added": 0,
+            "statusChanged": false,
+            "error": { "code": "PARCEL_NO_KEY", "message": message }
+        }));
+    }
+
+    let input = parcel_api::QueryInput {
+        provider: provider.clone(),
+        no: text_of(&row, "trackingNo"),
+        code: courier_now,
+        phone: phone_tail.clone(),
+        credential,
+        tz_offset_min: local_offset_min(conn),
+    };
+    match parcel_api::query(&input) {
+        Ok(result) => {
+            let (added, status_changed) =
+                db::with_tx(conn, |c| apply_result(c, &row, &provider, courier.as_deref(), &phone_tail, &result))?;
+            let parcel = detail(conn, &id)?;
+            Ok(json!({
+                "parcel": parcel,
+                "provider": provider,
+                "added": added,
+                "statusChanged": status_changed,
+                "error": Value::Null
+            }))
+        }
+        Err(err) => {
+            save_failure(conn, &id, &provider, &err.code, &err.message);
+            let parcel = detail(conn, &id)?;
+            Ok(json!({
+                "parcel": parcel,
+                "provider": provider,
+                "added": 0,
+                "statusChanged": false,
+                "error": { "code": err.code, "message": err.message }
+            }))
+        }
+    }
+}
+
+/// 批量刷新：默认跳过已签收，force 时全部；逐个串行（HTTP 期间 db 锁已被外层持有），
+/// 汇总返回 {total, added, changed, failed, provider, errors}，不整体抛错。
+fn refresh_all(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
+    let force = p.get("force").and_then(|v| v.as_bool()).unwrap_or(false);
+    let rows = db::query(conn, "SELECT id, status FROM parcel WHERE archived = 0", &[])?;
+    let targets: Vec<Value> = rows
+        .into_iter()
+        .filter(|r| force || text_of(r, "status") != "已签收")
+        .collect();
+    let (provider, _, _) = provider_config(conn);
+    if targets.is_empty() {
+        return Ok(json!({
+            "total": 0,
+            "added": 0,
+            "changed": 0,
+            "failed": 0,
+            "provider": provider,
+            "errors": []
+        }));
+    }
+
+    let mut added = 0i64;
+    let mut changed = 0i64;
+    let mut failed = 0i64;
+    let mut errors: Vec<String> = Vec::new();
+    for target in &targets {
+        let id = text_of(target, "id");
+        let one = refresh(conn, &json!(id))?;
+        added += one.get("added").and_then(|v| v.as_i64()).unwrap_or(0);
+        if one
+            .get("statusChanged")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false)
+        {
+            changed += 1;
+        }
+        if let Some(err) = one.get("error").filter(|v| !v.is_null()) {
+            failed += 1;
+            let message = err
+                .get("message")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
+            if errors.len() < 3 && !errors.iter().any(|e| e == &message) {
+                errors.push(message);
+            }
+        }
+    }
+    Ok(json!({
+        "total": targets.len() as i64,
+        "added": added,
+        "changed": changed,
+        "failed": failed,
+        "provider": provider,
+        "errors": errors
+    }))
+}
+
+/// 试连数据源：不写库，只回报能否拿到轨迹。
+fn test_provider(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
+    let (active, _, _) = provider_config(conn);
+    let provider = non_empty(p.get("provider")).unwrap_or(active);
+    if !parcel_api::is_known(&provider) {
+        return Ok(json!({
+            "ok": false,
+            "code": "PROVIDER_ERROR",
+            "message": format!("未知的数据源：{}", provider)
+        }));
+    }
+    if provider == "manual" {
+        return Ok(json!({
+            "ok": false,
+            "code": "PARCEL_NO_PROVIDER",
+            "message": "手动维护模式不调用任何接口"
+        }));
+    }
+    let no = p.get("no").and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
+    if no.is_empty() {
+        return Ok(json!({
+            "ok": false,
+            "code": "TRACKING_NOT_FOUND",
+            "message": "填一个真实的快递单号再测试，否则无法验证签名与返回格式"
+        }));
+    }
+
+    // 面板上手填的值覆盖已存凭据
+    let mut credential = read_credential(conn, &provider);
+    if let (Some(Value::Object(extra)), Value::Object(base)) = (p.get("values"), &mut credential) {
+        for (k, v) in extra {
+            base.insert(k.clone(), v.clone());
+        }
+    }
+    if let Some(message) = missing_credential(&provider, &credential) {
+        return Ok(json!({
+            "ok": false,
+            "code": "PARCEL_NO_KEY",
+            "message": message
+        }));
+    }
+
+    let company = p
+        .get("company")
+        .and_then(|v| v.as_str())
+        .filter(|s| find_company(s).is_some())
+        .map(|s| s.to_string())
+        .unwrap_or_else(|| detect_company(&no));
+    let input = parcel_api::QueryInput {
+        provider: provider.clone(),
+        no: no.clone(),
+        code: code_for(&provider, &company).unwrap_or_default(),
+        phone: p
+            .get("phoneTail")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string(),
+        credential,
+        tz_offset_min: local_offset_min(conn),
+    };
+    match parcel_api::query(&input) {
+        Ok(result) => {
+            let count = result
+                .get("traces")
+                .and_then(|v| v.as_array())
+                .map(|a| a.len())
+                .unwrap_or(0);
+            let status = text_of(&result, "status");
+            Ok(json!({
+                "ok": true,
+                "code": "OK",
+                "message": format!("接口已连通，返回 {} 条轨迹（识别状态：{}）", count, status),
+                "company": company,
+                "status": status,
+                "traces": count as i64
+            }))
+        }
+        Err(err) => {
+            let code = if err.code.is_empty() {
+                "PROVIDER_ERROR".to_string()
+            } else {
+                err.code
+            };
+            let message = if err.message.is_empty() {
+                "测试失败".to_string()
+            } else {
+                err.message
+            };
+            Ok(json!({ "ok": false, "code": code, "message": message }))
+        }
+    }
 }
 
 fn list(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
@@ -271,10 +771,9 @@ pub fn handle(conn: &Connection, method: &str, p: &Value) -> Result<Value, ApiEr
             let no = p.get("no").and_then(|v| v.as_str()).unwrap_or("");
             Ok(json!(detect_company(no)))
         }
-        "refresh" | "refreshAll" | "testProvider" => Err(ApiError::new(
-            "NOT_MIGRATED",
-            "Tauri 版暂未接入物流查询接口（refresh/refreshAll/testProvider）",
-        )),
+        "refresh" => refresh(conn, p),
+        "refreshAll" => refresh_all(conn, p),
+        "testProvider" => test_provider(conn, p),
         other => Err(ApiError::not_migrated(&format!("parcel:{}", other))),
     }
 }

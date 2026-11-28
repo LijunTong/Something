@@ -15,6 +15,11 @@ tauri = { version = "2", features = ["tray-icon"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 rusqlite = { version = "0.32", features = ["bundled"] }
+# 在线能力：HTTP（和风天气 / RSS / 物流 / GitHub）、TLS 直连（IMAP/SMTP）、JWT 签名、Base64
+ureq = { version = "2", features = ["tls", "json"] }
+native-tls = "0.2"
+base64 = "0.22"
+ed25519-dalek = { version = "2", features = ["pkcs8", "pem"] }
 
 [profile.release]
 codegen-units = 1

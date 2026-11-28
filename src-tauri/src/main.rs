@@ -4,7 +4,14 @@
 mod api;
 mod db;
 mod domains;
+mod mail_net;
 mod mcp_server;
+mod net;
+mod parcel_api;
+mod rss;
+mod update;
+mod util;
+mod qweather;
 
 use rusqlite::Connection;
 use std::path::PathBuf;

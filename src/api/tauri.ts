@@ -16,6 +16,13 @@ type Internals = { invoke: (cmd: string, args?: unknown) => Promise<unknown> }
 /** 订阅型方法（Electron 里靠 ipcRenderer.on），Tauri 版暂无事件推送，返回空取消函数。 */
 const SUBSCRIPTION_PREFIX = /^(on|subscribe|watch|listen)/
 
+/** preload 顶层订阅名 → Tauri 事件名（其余造空函数，避免调用方报错）。 */
+const TOP_EVENTS: Record<string, string> = {
+  onUpdateProgress: 'update-progress',
+  onDataChanged: 'data-changed',
+  onNavigate: 'navigate',
+}
+
 function internals(): Internals | null {
   const g = window as unknown as { __TAURI_INTERNALS__?: Internals }
   const it = g.__TAURI_INTERNALS__
@@ -59,6 +66,34 @@ function domainProxy(domain: string): Record<string, (p?: unknown) => Promise<En
   ) as Record<string, (p?: unknown) => Promise<Envelope>>
 }
 
+/**
+ * 订阅 Tauri 事件（不引 @tauri-apps/api：直接调用内部 invoke）。
+ * 返回取消函数；eventId 还没回来时调用取消，会在拿到后补一次 unlisten。
+ */
+function listen(event: string, cb: (payload: unknown) => void): () => void {
+  const it = internals()
+  if (!it) return () => undefined
+  let eventId: number | null = null
+  let dropped = false
+  const g = window as unknown as { __TAURI_INTERNALS__?: Internals & { transformCallback?: (cb: (p: unknown) => void) => number } }
+  const t = g.__TAURI_INTERNALS__
+  const handler = typeof t?.transformCallback === 'function' ? t.transformCallback((payload) => cb(payload)) : 0
+  it.invoke('plugin:event|listen', { event, target: { kind: 'Any' }, handler })
+    .then((id) => {
+      eventId = typeof id === 'number' ? id : null
+      if (dropped && eventId != null) {
+        void it.invoke('plugin:event|unlisten', { event, eventId })
+      }
+    })
+    .catch(() => undefined)
+  return () => {
+    dropped = true
+    if (eventId != null) {
+      void it.invoke('plugin:event|unlisten', { event, eventId })
+    }
+  }
+}
+
 export function isTauri(): boolean {
   return internals() !== null
 }
@@ -74,8 +109,12 @@ export function installTauriBridge(): void {
       get(_target, domain) {
         const key = String(domain)
         if (key === 'then' || key === 'toJSON') return undefined
-        // preload 顶层的 onXxx(cb) 是事件订阅；Tauri 暂无事件通道，返回空取消函数。
-        if (/^on[A-Z]/.test(key)) return () => () => undefined
+        // preload 顶层的 onXxx(cb) 是事件订阅：有对应事件的走真监听，其余返回空取消函数。
+        if (/^on[A-Z]/.test(key)) {
+          const event = TOP_EVENTS[key]
+          if (!event) return () => () => undefined
+          return (cb: (payload: unknown) => void) => listen(event, cb)
+        }
         let d = domains.get(key)
         if (!d) {
           d = domainProxy(key)

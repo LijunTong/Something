@@ -332,6 +332,172 @@ fn remove_items(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
     })
 }
 
+
+/// 抓取订阅源并落库（对齐 electron/services/feed.cjs 的 refresh）。
+/// 单个源失败只记账，不影响其他源；guid 幂等、content_hash 变化才更新。
+fn refresh(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
+    let source_id = p.get("sourceId").and_then(|v| v.as_str()).unwrap_or("").to_string();
+    let sources = if source_id.is_empty() {
+        db::query(conn, "SELECT * FROM feed_source WHERE enabled = 1", &[])?
+    } else {
+        db::query(conn, "SELECT * FROM feed_source WHERE id = ?", &[db::arg(Some(source_id.clone()))])?
+    };
+    if sources.is_empty() {
+        return Err(ApiError::new("SOURCE_NOT_FOUND", "没有可刷新的订阅源"));
+    }
+
+    let mut added = 0i64;
+    let mut updated = 0i64;
+    let mut skipped = 0i64;
+    let mut deleted = 0i64;
+    let mut failed = 0i64;
+    let mut errors: Vec<Value> = Vec::new();
+
+    for source in &sources {
+        let sid = source.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
+        let url = source.get("url").and_then(|v| v.as_str()).unwrap_or("").to_string();
+        let etag = source.get("etag").and_then(|v| v.as_str()).map(|s| s.to_string());
+        let last_fetch = source.get("lastFetchAt").and_then(|v| v.as_i64());
+        let fetched = match crate::rss::fetch_feed(&url, etag.as_deref(), last_fetch) {
+            Ok(v) => v,
+            Err(e) => {
+                failed += 1;
+                errors.push(json!({ "sourceId": sid, "url": url, "message": e.message }));
+                continue;
+            }
+        };
+        if fetched.not_modified {
+            skipped += 1;
+            db::exec(
+                conn,
+                "UPDATE feed_source SET last_fetch_at = ?, etag = ? WHERE id = ?",
+                &[
+                    db::argi(Some(db::now_ms())),
+                    db::arg(fetched.etag.clone()),
+                    db::arg(Some(sid.clone())),
+                ],
+            )?;
+            continue;
+        }
+        let head = fetched.xml.trim_start().to_ascii_lowercase();
+        if head.starts_with("<html") || head.starts_with("<!doctype html") {
+            failed += 1;
+            errors.push(json!({ "sourceId": sid, "url": url, "message": "RETURNED_HTML" }));
+            continue;
+        }
+        let items = crate::rss::parse_items(&fetched.xml, db::now_ms());
+        let mut seen: Vec<String> = Vec::new();
+        for item in items {
+            let guid = crate::util::sha1_hex(item.key.as_bytes());
+            if seen.contains(&guid) {
+                continue;
+            }
+            seen.push(guid.clone());
+            let hash_src = if !item.html.is_empty() {
+                item.html.clone()
+            } else if let Some(c) = item.content.clone() {
+                c
+            } else {
+                item.title.clone()
+            };
+            let content_hash = crate::util::sha1_hex(hash_src.as_bytes());
+            let existing = db::query_one(
+                conn,
+                "SELECT id, link, content_hash, full_fetch_ok, length(content) AS content_len FROM feed_item WHERE source_id = ? AND guid = ?",
+                &[db::arg(Some(sid.clone())), db::arg(Some(guid.clone()))],
+            )?;
+            match existing {
+                None => {
+                    let tomb = db::query_one(
+                        conn,
+                        "SELECT 1 AS hit FROM feed_deleted WHERE source_id = ? AND guid = ?",
+                        &[db::arg(Some(sid.clone())), db::arg(Some(guid.clone()))],
+                    )?;
+                    if tomb.is_some() {
+                        deleted += 1;
+                        continue;
+                    }
+                    db::exec(
+                        conn,
+                        "INSERT INTO feed_item (id,source_id,guid,title,link,author,summary,content,content_html,published_at,read,starred,read_later,content_hash) VALUES (?,?,?,?,?,?,?,?,?,?,0,0,0,?)",
+                        &[
+                            db::arg(Some(db::uid("item"))),
+                            db::arg(Some(sid.clone())),
+                            db::arg(Some(guid.clone())),
+                            db::arg(Some(item.title.clone())),
+                            db::arg(item.link.clone()),
+                            db::arg(item.author.clone()),
+                            db::arg(item.summary.clone()),
+                            db::arg(item.content.clone()),
+                            db::arg(Some(item.html.clone())),
+                            db::argi(Some(item.published_at)),
+                            db::arg(Some(content_hash.clone())),
+                        ],
+                    )?;
+                    added += 1;
+                }
+                Some(hit) => {
+                    let old_hash = hit.get("contentHash").and_then(|v| v.as_str()).unwrap_or("");
+                    if old_hash != content_hash {
+                        let id = hit.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
+                        let old_link = hit.get("link").and_then(|v| v.as_str()).unwrap_or("");
+                        let full_ok = hit.get("fullFetchOk").and_then(|v| v.as_i64()).unwrap_or(0) == 1;
+                        let old_len = hit.get("contentLen").and_then(|v| v.as_i64()).unwrap_or(0);
+                        let new_len = item.content.as_deref().unwrap_or("").chars().count() as i64;
+                        let keep_full = full_ok && old_link == item.link.as_deref().unwrap_or("") && new_len < old_len;
+                        if keep_full {
+                            db::exec(
+                                conn,
+                                "UPDATE feed_item SET title = ?, link = ?, author = ?, summary = ?, published_at = ?, content_hash = ? WHERE id = ?",
+                                &[
+                                    db::arg(Some(item.title.clone())),
+                                    db::arg(item.link.clone()),
+                                    db::arg(item.author.clone()),
+                                    db::arg(item.summary.clone()),
+                                    db::argi(Some(item.published_at)),
+                                    db::arg(Some(content_hash.clone())),
+                                    db::arg(Some(id.clone())),
+                                ],
+                            )?;
+                        } else {
+                            db::exec(
+                                conn,
+                                "UPDATE feed_item SET title = ?, link = ?, author = ?, summary = ?, content = ?, content_html = ?, published_at = ?, content_hash = ?, full_fetch_at = NULL, full_fetch_ok = 0 WHERE id = ?",
+                                &[
+                                    db::arg(Some(item.title.clone())),
+                                    db::arg(item.link.clone()),
+                                    db::arg(item.author.clone()),
+                                    db::arg(item.summary.clone()),
+                                    db::arg(item.content.clone()),
+                                    db::arg(Some(item.html.clone())),
+                                    db::argi(Some(item.published_at)),
+                                    db::arg(Some(content_hash.clone())),
+                                    db::arg(Some(id.clone())),
+                                ],
+                            )?;
+                        }
+                        updated += 1;
+                    }
+                }
+            }
+        }
+        db::exec(
+            conn,
+            "UPDATE feed_source SET last_fetch_at = ?, etag = ? WHERE id = ?",
+            &[
+                db::argi(Some(db::now_ms())),
+                db::arg(fetched.etag.clone()),
+                db::arg(Some(sid.clone())),
+            ],
+        )?;
+    }
+
+    Ok(json!({
+        "added": added, "updated": updated, "skipped": skipped,
+        "deleted": deleted, "failed": failed, "errors": errors
+    }))
+}
+
 pub fn handle(conn: &Connection, method: &str, p: &Value) -> Result<Value, ApiError> {
     match method {
         "groups" => groups(conn),
@@ -350,7 +516,7 @@ pub fn handle(conn: &Connection, method: &str, p: &Value) -> Result<Value, ApiEr
         "removeItems" => remove_items(conn, p),
         "toggleStar" => toggle_flag(conn, p, "starred"),
         "toggleLater" => toggle_flag(conn, p, "read_later"),
-        "refresh" => Err(ApiError::new("NOT_MIGRATED", "Tauri 版暂未接入 RSS 抓取（refresh）")),
+        "refresh" => refresh(conn, p),
         "importOPML" | "exportOPML" => Err(ApiError::new("NOT_MIGRATED", "Tauri 版暂未支持 OPML 导入导出")),
         other => Err(ApiError::not_migrated(&format!("feed:{}", other))),
     }

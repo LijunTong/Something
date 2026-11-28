@@ -35,22 +35,23 @@ pub fn handle(app: &tauri::AppHandle, state: &crate::AppState, method: &str, p: 
             Ok(json!(true))
         }
         "chooseDir" => Err(ApiError::not_migrated("system:chooseDir")),
-        "checkUpdate" => Ok(json!({
-            "current": app.package_info().version.to_string(),
-            "latest": app.package_info().version.to_string(),
-            "hasUpdate": false,
-            "migrated": false,
-            "url": "https://github.com/LijunTong/Something/releases",
-            "repo": "LijunTong/Something",
-            "name": "",
-            "publishedAt": "",
-            "notes": "",
-            "asset": null,
-            "noRelease": false,
-            "checkedAt": db::now_ms(),
-        })),
-        "updateStatus" => Ok(json!({ "state": "idle", "percent": 0 })),
-        "downloadUpdate" | "installUpdate" => Err(ApiError::not_migrated(&format!("system:{}", method))),
+        "checkUpdate" => {
+            let current = app.package_info().version.to_string();
+            crate::update::check(&current)
+        }
+        "updateStatus" => Ok(crate::update::status()),
+        "downloadUpdate" => {
+            let version = db::s(p, "version").unwrap_or_else(|| app.package_info().version.to_string());
+            let url = db::s(p, "url").ok_or_else(|| ApiError::invalid("url 必填"))?;
+            crate::update::download(app.clone(), &version, &url)
+        }
+        "installUpdate" => crate::update::install(),
+        "snoozeUpdate" => {
+            let version = db::s(p, "version").unwrap_or_default();
+            let until = p.get("until").and_then(|v| v.as_i64()).unwrap_or(0);
+            let conn = state.conn.lock().map_err(|_| ApiError::new("DB_BUSY", "数据库连接被占用"))?;
+            crate::update::snooze(&conn, &version, until)
+        }
         "setLaunchAtLogin" => Err(ApiError::not_migrated("system:setLaunchAtLogin")),
         "loginItemEnabled" => Ok(json!(false)),
         "trayInfo" => Ok(json!({ "enabled": true, "tip": "几件事" })),
