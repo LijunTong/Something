@@ -1,7 +1,5 @@
-/* 首页仪表盘：只写布局与卡片内部排版。
-   颜色、圆角、边框、阴影全部来自 src/theme/naive.ts 的主题变量与 Naive UI 组件；
-   这里出现的字号取自 tokens.css 的设计令牌，属于「首页 8 张卡片内部布局」这一产品独占视觉
-   （AGENTS.md 1.2），不涉及任何硬编码色值。 */
+/* 首页仪表盘：只写首页网格本身的布局；卡片内部排版在 src/styles/cards.css，
+   桌面挂件窗口 import 的是同一份 cards.css。 */
 
 /* 单位网格：坐标与宽高由 grid-layout-plus 计算（行高 40px、间距 16px、列数 3/2/1）。
    库的 margin 同时作用在容器外侧，用负 margin 抵掉，卡片仍与页面栅格对齐。 */
@@ -27,7 +25,6 @@
 .home-grid .vgl-item > .n-card .n-empty { flex: 1 1 auto; justify-content: center; }
 
 /* 卡片内的变化不外溢：数据刷新只重排本卡，不牵动整页滚动高度 */
-.hc-card { contain: layout style; }
 
 /* 卡片标题区是拖动把手（drag-allow-from 见 Home.vue）；锁定时恢复默认光标，
    并禁掉文字选中：否则在锁定的卡片上拖动会选区并带着页面一起滚动 */
@@ -41,96 +38,12 @@
 .home-grid .vgl-item:focus-within .vgl-item__resizer { opacity: 1; }
 .home-grid.is-locked .vgl-item__resizer { opacity: 0; }
 
-/* 列表行标题统一单行省略。换行会改变行高 → 卡片长高 → 整行卡片与页面滚动高度一起跳。 */
-.hc-todo-text strong,
-.hc-notice-main strong,
-.hc-mail-main strong { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-/* 通用卡片头 */
-/* 卡片头部：标题区与右上角操作区（原有入口 + 卡片菜单） */
-.hc-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.hc-head-actions { display: flex; align-items: center; gap: 6px; }
-/* 卡片菜单容器：标题右侧的「桌面」标记与菜单按钮排在一行，点它不触发卡片拖动 */
-.hc-menu-wrap { display: inline-flex; align-items: center; gap: 6px; }
-.hc-pin-tag { cursor: pointer; }
-/* 元信息档（四档层级里的 Meta）：时间/来源/计数一律 12px + --muted。
-   颜色取 App.vue 注入的主题变量，深浅色与强调色切换自动跟随；
-   同时压掉 <small> 默认的 0.833em（会算出 11.67px 这种非令牌字号）。 */
-.hc-muted { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--muted); font-size: var(--fs-11); }
-/* 卡片内状态：圆点 + 12px 文字（审计 P1）。状态色只由 6px 圆点承担，
-   文字回落到 Meta 档，避免每行一个 n-tag 把标题压成次要信息；
-   n-tag 只保留在筛选/多值语境。颜色全部取 App.vue 注入的主题变量（AGENTS 2.3）。 */
-.hc-status { display: inline-flex; align-items: center; gap: 5px; flex: none; color: var(--muted); font-size: var(--fs-11); line-height: 1.4; white-space: nowrap; }
-.hc-dot { width: 6px; height: 6px; border-radius: 50%; flex: none; background: var(--muted-2); }
-.hc-dot.is-ok { background: var(--ok); }
-.hc-dot.is-warn { background: var(--accent); }
-.hc-dot.is-info { background: var(--primary); }
-.hc-dot.is-empty { background: var(--border-strong); }
-.hc-clickable { cursor: pointer; }
-.hc-ico { width: 16px; height: 16px; flex: none; }
-
-/* 天气卡 */
-.hc-wx-chips { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 10px; }
-.hc-wx-main { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
-.hc-wx-icon { width: 46px; height: 46px; flex: none; }
-.hc-wx-temp { font-size: 34px; line-height: 1; font-weight: 650; letter-spacing: -0.04em; }
-.hc-wx-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 9px 0; }
-.hc-wx-facts > div { display: flex; flex-direction: column; }
-.hc-rain { display: flex; align-items: flex-end; gap: 12px; height: 30px; margin-top: 8px; }
-.hc-rain i { display: block; width: 8px; }
-
-/* 可点击行：cursor 属交互提示，不是外观（颜色/边框/字号仍走主题） */
-.hc-row-link { cursor: pointer; }
-
-/* 日程卡：时间轴交给 n-timeline，这里只管行内排布 */
-.hc-tl-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-
-/* 待办卡 */
-.hc-todo-item { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; gap: 9px; min-height: 38px; }
-.hc-todo-text { display: flex; flex-direction: column; min-width: 0; }
-
-/* 番茄钟卡 */
-/* 拨盘：环与文字分别占一个盒子的同一位置，文字用 flex 居中量取，避免 grid 基线下数字上下偏 */
-/* 字号写在自绘文本上：这是产品独占的卡片视觉（AGENTS 1.2），Naive 主题变量管不到自绘文本 */
-.hc-dial { position: relative; width: 84px; height: 84px; margin: 4px auto 0; }
-.hc-dial-ring { display: block; flex: none; }
-.hc-dial-text { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; text-align: center; }
-.hc-dial-text strong { font-size: 18px; line-height: 1; font-variant-numeric: tabular-nums; }
-.hc-dial-sub { font-size: 10px; line-height: 1; text-align: center; }
-/* 绑定任务与圆环之间留 10px：之前紧贴圆底，看着像压在环上 */
-.hc-bound { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 100%; margin-top: 10px; padding: 0 10px; text-align: center; }
-.hc-timer-row { display: grid; grid-template-columns: minmax(0, 168px); justify-content: center; gap: 8px; margin-top: 10px; }
-.hc-tomatoes { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; row-gap: 4px; flex-wrap: wrap; }
-.hc-tomatoes > span { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
 .hc-tomato-dots { display: inline-flex; align-items: center; gap: 3px; }
 
-/* 番茄钟内容区：高度由网格给，内容再挤也不出滚动条，整块垂直居中 */
-.home-grid .vgl-item > .n-card.hc-card-pomodoro > .n-card-content {
-  overflow: hidden;
-  justify-content: center;
-}
 
-/* 信息流卡 */
-.hc-feed-item { padding: 6px 0; }
-.hc-feed-row { display: flex; align-items: center; gap: 8px; }
-/* 标题省略交给 n-ellipsis 组件，这里只负责占满剩余宽度 */
-.hc-feed-title { flex: 1; min-width: 0; }
-
-/* 邮件卡 */
-/* 三轨定宽：正文吃剩余宽度，状态与时间各有固定列，时间右缘才能对齐成一条轨 */
-.hc-mail-row { display: grid; grid-template-columns: minmax(0, 1fr) 48px 44px; align-items: center; gap: 9px; min-height: 42px; }
-.hc-mail-row > .hc-status { justify-content: flex-end; }
-.hc-mail-main { display: flex; flex-direction: column; min-width: 0; }
-.hc-mail-time { text-align: right; font-variant-numeric: tabular-nums; }
-
-/* 通知卡 */
-.hc-notice-row { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 8px; align-items: start; padding: 6px 0; }
-.hc-notice-main { display: flex; flex-direction: column; min-width: 0; }
 
 /* 列数断点在 src/composables/useHomeLayout.ts（1180/860），由 Home.vue 写入 --home-cols，
    保证「显示列数」与「计算缩放步长/实际宽度」只有一个来源。 */
-/* 卡片弹窗里的文章正文：只约束宽度与滚动，排版交给浏览器默认（外观仍由主题控制） */
-.hc-article { max-height: 420px; overflow: auto; }
-.hc-article img { max-width: 100%; height: auto; }
 
 /* 卡片内容区滚动条：默认隐形，鼠标悬浮到卡片上才显形。
    破例说明（AGENTS.md 2.2 / 2.4）：滚动条没有对应主题变量，原生滚动条只能按

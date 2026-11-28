@@ -185,7 +185,10 @@ pub(crate) fn create_raw(conn: &Connection, p: &Value) -> Result<Value, ApiError
             )?;
         }
     }
-    get_one(conn, &id)
+    let row = get_one(conn, &id)?;
+    // 已和项目任务关联的待办（转待办时创建）要把标题/状态同步过去。
+    crate::domains::project::sync_from_todo(conn, &id)?;
+    Ok(row)
 }
 
 const FIELD_MAP: &[(&str, &str)] = &[
@@ -235,6 +238,7 @@ pub(crate) fn update_raw(conn: &Connection, p: &Value) -> Result<Value, ApiError
     args.push(json!(db::now_ms()));
     args.push(json!(id));
     db::exec(conn, &format!("UPDATE todo SET {} WHERE id = ?", fields.join(", ")), &args)?;
+    crate::domains::project::sync_from_todo(conn, &id)?;
     get_one(conn, &id)
 }
 

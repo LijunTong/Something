@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { NDropdown, NEmpty, NTag, type DropdownOption } from 'naive-ui'
+import { NEmpty, NTag } from 'naive-ui'
 import { cardView, isCardKey } from '@/composables/useCardViews'
 import { provideWidgetContext, type WidgetContext } from '@/lib/widgetContext'
 import { call, hasBridge } from '@/lib/ipc'
@@ -9,6 +9,9 @@ import { useSettings } from '@/composables/useSettings'
 import { triggerHomeRefresh } from '@/composables/useHomeRefresh'
 import type { WidgetBoundsResult, WidgetItem, WidgetListResult } from '@/types/api'
 import '@/styles/widget.css'
+// 卡片内部排版（圆环/状态点/脚注/列表行）与首页共用同一份：挂件窗口原来只载入
+// widget.css，卡片组件的 .hc-* 排版全部缺失，字号与分隔跟着塌掉（见 cards.css 注释）
+import '@/styles/cards.css'
 
 /**
  * 桌面挂件窗口的渲染入口。
@@ -33,9 +36,6 @@ const dragging = ref(false)
 /** 正在拖右下角/边缩放：这段时间给整窗铺一层不透明底，压掉透明窗口改尺寸时的黑边 */
 const sizing = ref(false)
 let sizeTimer = 0
-const menuShow = ref(false)
-const menuX = ref(0)
-const menuY = ref(0)
 
 /** useTransparent=false：透明窗口合成异常时，整窗铺一层 surface 兜底 */
 const opaque = computed(() => settings.value.widgets?.useTransparent === false)
@@ -52,6 +52,7 @@ const CARD_PATH: Record<string, string> = {
   weather: '/weather',
   schedule: '/schedule',
   todo: '/todo',
+  project: '/projects',
   pomodoro: '/pomodoro',
   feed: '/feed',
   mail: '/mail',
@@ -305,7 +306,6 @@ async function applyPatch(patch: { alwaysOnTop?: boolean; locked?: boolean }) {
 }
 
 async function closeWidget() {
-  menuShow.value = false
   // 主进程会直接销毁这个窗口，invoke 的返回值不一定能回来，所以不依赖它
   await call(() => window.api.widget.remove({ id: widgetId.value }), false)
 }
@@ -321,82 +321,8 @@ async function openInApp(path: string) {
 }
 
 async function resetSize() {
-  menuShow.value = false
   const r = winRect.value
   scheduleRect({ x: r.x, y: r.y, w: DEFAULT_W, h: DEFAULT_H })
-}
-
-/* ---------- 右键菜单 ---------- */
-
-const menuOptions = computed<DropdownOption[]>(() => [
-  {
-    key: 'top',
-    label: item.value?.alwaysOnTop ? '取消总在最前' : '总在最前'
-  },
-  {
-    key: 'lock',
-    label: locked.value ? '解锁位置与大小' : '锁定位置与大小'
-  },
-  { key: 'size', label: '恢复默认大小' },
-  { key: 'refresh', label: '刷新数据' },
-  { key: 'd1', type: 'divider' },
-  {
-    key: 'open',
-    label: '在仪表盘打开',
-    disabled: !CARD_PATH[card.value]
-  },
-  { key: 'd2', type: 'divider' },
-  { key: 'close', label: '收回桌面卡片' }
-])
-
-function onContextMenu(e: MouseEvent) {
-  e.preventDefault()
-  menuX.value = e.clientX
-  menuY.value = e.clientY
-  menuShow.value = true
-}
-
-/**
- * 点菜单以外的任何地方都收起：manual 触发的 n-dropdown 不接管 click-outside，
- * 不自己兜一层的话菜单会一直挂在那里。菜单本身被 teleport 到 body，按选择器放行。
- */
-function onDocPointerDown(e: PointerEvent) {
-  if (!menuShow.value) return
-  const t = e.target as HTMLElement | null
-  if (t && typeof t.closest === 'function' && t.closest('.n-dropdown-menu, .v-binder-follower-container, .n-popover')) return
-  menuShow.value = false
-}
-
-/** 窗口失焦（点了别的应用）也要收起，别留一个悬空的菜单 */
-function onWindowBlur() {
-  menuShow.value = false
-}
-
-watch(menuShow, (on) => {
-  if (on) {
-    document.addEventListener('pointerdown', onDocPointerDown, true)
-    window.addEventListener('blur', onWindowBlur)
-  } else {
-    document.removeEventListener('pointerdown', onDocPointerDown, true)
-    window.removeEventListener('blur', onWindowBlur)
-  }
-})
-
-function onMenuSelect(key: string) {
-  if (key === 'top') void applyPatch({ alwaysOnTop: !(item.value?.alwaysOnTop === true) })
-  if (key === 'lock') {
-    void applyPatch({ locked: !locked.value }).then(() => {
-      flashHint(locked.value ? '已锁定：位置和大小都不会被误动' : '已解锁：可以拖动和改大小')
-    })
-  }
-  if (key === 'size') {
-    if (locked.value) flashHint('先解锁再改大小')
-    else void resetSize()
-  }
-  if (key === 'refresh') { if (isCardKey(card.value)) triggerHomeRefresh(card.value) }
-  if (key === 'open') void openInApp(CARD_PATH[card.value])
-  if (key === 'close') void closeWidget()
-  menuShow.value = false
 }
 
 /* ---------- 给卡片组件的上行上下文 ---------- */
@@ -414,6 +340,22 @@ const ctx = reactive<WidgetContext>({
   },
   openInApp: (path: string) => {
     void openInApp(path)
+  },
+  openCardInApp: (key: string) => {
+    const to = CARD_PATH[key]
+    if (to) void openInApp(to)
+  },
+  toggleLock: () => {
+    void applyPatch({ locked: !locked.value }).then(() => {
+      flashHint(locked.value ? '已锁定：位置和大小都不会被误动' : '已解锁：可以拖动和改大小')
+    })
+  },
+  resetSize: () => {
+    if (locked.value) {
+      flashHint('先解锁再改大小')
+      return
+    }
+    void resetSize()
   }
 })
 provideWidgetContext(ctx)
@@ -458,8 +400,6 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   document.documentElement.classList.remove('is-widget')
-  document.removeEventListener('pointerdown', onDocPointerDown, true)
-  window.removeEventListener('blur', onWindowBlur)
   if (removeGuard) removeGuard()
   if (unsubscribe) unsubscribe()
   if (rectFrame) cancelAnimationFrame(rectFrame)
@@ -476,7 +416,6 @@ onBeforeUnmount(() => {
     @pointermove="onShellPointerMove"
     @pointerup="onShellPointerUp"
     @pointercancel="onShellPointerUp"
-    @contextmenu="onContextMenu"
   >
     <div class="widget-body">
       <component :is="cardView(card)" v-if="cardOk" />
@@ -500,15 +439,5 @@ onBeforeUnmount(() => {
       <span class="widget-handle widget-handle-sw" @pointerdown="onHandleDown($event, 'sw')" @pointermove="onHandleMove" @pointerup="onHandleUp" @pointercancel="onHandleUp" />
     </template>
 
-    <n-dropdown
-      trigger="manual"
-      placement="bottom-start"
-      :show="menuShow"
-      :x="menuX"
-      :y="menuY"
-      :options="menuOptions"
-      @select="onMenuSelect"
-      @clickoutside="menuShow = false"
-    />
   </div>
 </template>

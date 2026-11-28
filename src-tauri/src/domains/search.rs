@@ -165,6 +165,28 @@ fn query(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
         .collect();
     groups.push(json!({ "module": "weather", "label": "城市", "items": items }));
 
+    let projects = db::query(
+        conn,
+        "SELECT id, name, description, status FROM project WHERE name LIKE ? ESCAPE '\\' OR COALESCE(description,'') LIKE ? ESCAPE '\\' \
+         ORDER BY archived_at IS NOT NULL, updated_at DESC LIMIT ?",
+        &[arg(), arg(), db::argi(Some(LIMIT))],
+    )?;
+    let items: Vec<Value> = projects
+        .into_iter()
+        .map(|r| {
+            let id = str_of(&r, "id");
+            let desc = str_of(&r, "description");
+            let brief: String = desc.chars().take(24).collect();
+            json!({
+                "id": id,
+                "title": r.get("name").cloned().unwrap_or(Value::Null),
+                "meta": join_meta(&[str_of(&r, "status"), brief]),
+                "target": format!("/projects?project={}", id)
+            })
+        })
+        .collect();
+    groups.push(json!({ "module": "project", "label": "项目", "items": items }));
+
     let kept: Vec<Value> = groups
         .into_iter()
         .filter(|g| g.get("items").and_then(|v| v.as_array()).map(|a| !a.is_empty()).unwrap_or(false))

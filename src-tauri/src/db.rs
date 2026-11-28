@@ -1,7 +1,7 @@
 // SQLite 连接、迁移与行/参数转换。
 //
 // 与 Electron 版保持同一套约定：
-// - 库文件仍是 %APPDATA%\Something\toolkit.db，schema 由 migrations/ 顺序决定（当前 16 个）；
+// - 库文件仍是 %APPDATA%\Something\toolkit.db，schema 由 migrations/ 顺序决定（当前 17 个）；
 // - 列名统一转驼峰返回，名下划线在渲染层是 camelCase；
 // - 0/1 的布尔列按 Electron 版的字段表还原成 true/false。
 use rusqlite::types::{Value as SqValue, ValueRef};
@@ -26,6 +26,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../../migrations/014_sync_tombstone.sql"),
     include_str!("../../migrations/015_drop_parcel.sql"),
     include_str!("../../migrations/016_drop_parcel_rest.sql"),
+    include_str!("../../migrations/017_project.sql"),
 ];
 
 pub const SCHEMA_VERSION: i64 = MIGRATIONS.len() as i64;
@@ -47,6 +48,7 @@ const MIGRATION_NAMES: &[&str] = &[
     "014_sync_tombstone.sql",
     "015_drop_parcel.sql",
     "016_drop_parcel_rest.sql",
+    "017_project.sql",
 ];
 
 /// 统一错误：主进程返回 {ok:false,error:{code,message}}，渲染层按 code 分支。

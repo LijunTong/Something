@@ -10,7 +10,7 @@ use tauri::{AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, WebviewUr
 
 use crate::db::ApiError;
 
-pub const CARD_KEYS: [&str; 7] = ["weather", "schedule", "todo", "pomodoro", "feed", "mail", "notice"];
+pub const CARD_KEYS: [&str; 8] = ["weather", "schedule", "todo", "project", "pomodoro", "feed", "mail", "notice"];
 pub const MAX_WIDGETS: usize = 6;
 const DEFAULT_W: f64 = 360.0;
 const DEFAULT_H: f64 = 340.0;

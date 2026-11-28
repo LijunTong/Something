@@ -11,6 +11,7 @@ import { CARD_SIZE, GAP_PX, MAX_H, ROW_PX, useHomeLayout } from '@/composables/u
 import { triggerHomeRefresh } from '@/composables/useHomeRefresh'
 import CardSettingsPanel from '@/components/home/CardSettingsPanel.vue'
 import '@/styles/home.css'
+import '@/styles/cards.css'
 
 const message = useMessage()
 /** 卡片显隐与卡片菜单读同一份设置（见 useHomeCards） */

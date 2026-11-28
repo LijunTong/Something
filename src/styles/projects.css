@@ -1,0 +1,92 @@
+/* 项目页（看板 + 项目网格 + 详情面板）与任务抽屉的布局。
+   AGENTS.md 二：这里只写布局属性（display/grid/flex/gap/尺寸/间距/溢出/定位），
+   颜色、边框、圆角、字号一律走 Naive UI 主题变量或 App.vue 注入的 --* 令牌。 */
+
+/* ---------- 看板 ---------- */
+.board-wrap { display: flex; flex-direction: column; gap: 12px; }
+.board-bar { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+/* 右侧快速添加：输入框吃剩余宽度，项目下拉与按钮各占定宽，避免下拉被压成一个小方块 */
+.board-quick { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.board-quick > :first-child { width: 220px; }
+.board-quick-project { width: 132px; }
+.board-filter { width: 168px; }
+.board-switch { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-12); color: var(--muted); }
+.board-quick { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.board-quick > :first-child { width: 220px; }
+.board-quick-project { width: 140px; }
+
+/* 四列等宽，列本身可滚动：列高随内容但不撑破页面，任务多时列内滚动 */
+.board-cols { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; align-items: stretch; }
+/* 四列同高：列高跟页面走，任务多的列在列内滚动，避免四列参差成楼梯 */
+.board-col { display: flex; flex-direction: column; gap: 8px; min-width: 0; height: calc(100vh - 330px); min-height: 300px; padding: 10px; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--surface); }
+/* 拖拽悬停：只改边框颜色，不改尺寸，避免列宽跳动 */
+.board-col.is-over { border-color: var(--primary); }
+.board-col-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.board-col-title { font-size: var(--fs-12); color: var(--muted); }
+.board-card { display: flex; flex-direction: column; gap: 4px; padding: 9px 10px; border: 1px solid var(--border); border-radius: var(--radius-btn); background: var(--surface); cursor: grab; }
+.board-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; min-width: 0; }
+.board-card-head > :last-child { flex: none; }
+.board-card-meta { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.board-card-project { flex: 1; min-width: 0; }
+.board-card-flags { display: flex; align-items: center; gap: 4px; }
+.board-card.is-dragging { opacity: 0.5; }
+.board-card-title { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: var(--fs-13); cursor: pointer; }
+.board-due { font-size: var(--fs-11); color: var(--muted); font-variant-numeric: tabular-nums; }
+/* 逾期用警示色，完成列里的历史时间不再标红 */
+.board-due.is-overdue { color: var(--accent); }
+
+/* ---------- 项目页骨架 ---------- */
+.proj-tabs { display: flex; flex-direction: column; min-height: 0; }
+.proj-split { display: block; }
+/* 选中项目后左右分栏：网格吃剩余宽度，详情面板固定宽度，窄屏退回上下叠放 */
+.proj-split.has-detail { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 440px); gap: 16px; align-items: start; }
+.proj-split-main { min-width: 0; }
+.proj-split-side { min-width: 0; position: sticky; top: 0; }
+@media (max-width: 1180px) {
+  .proj-split.has-detail { grid-template-columns: minmax(0, 1fr); }
+  .proj-split-side { position: static; }
+  .board-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* 项目网格 */
+.proj-grid-wrap { display: flex; flex-direction: column; gap: 12px; }
+.proj-grid-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.proj-card-body { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 14px; align-items: center; cursor: pointer; }
+/* 进度环：n-progress type="circle" 没有 size 属性（height 只对 line 生效），
+   按番茄钟卡同款做法给外层固定尺寸 + 自叠一层百分比文字 */
+.proj-ring { position: relative; width: 76px; height: 76px; flex: none; }
+.proj-ring-graph { display: block; }
+.proj-ring-text { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+.proj-meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.proj-tags { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 2px; }
+.proj-card-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.proj-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* 项目色块：颜色来自用户设置，用内联 style 绑 background（本文件不写颜色字面量） */
+.proj-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--border-strong); }
+.proj-card.is-archived { opacity: 0.7; }
+
+/* ---------- 详情面板 ---------- */
+.proj-panel-wrap { display: flex; flex-direction: column; gap: 12px; }
+.proj-panel-head, .proj-tasks { display: block; }
+.proj-panel-title { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.proj-panel-actions { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.proj-panel-toolbar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+.proj-panel-actions { display: flex; align-items: center; gap: 2px; margin-left: auto; }
+.proj-panel-body { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 14px; align-items: start; }
+.proj-panel-ring { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.proj-panel-desc { min-width: 0; }
+.proj-quick { width: 220px; }
+
+/* 任务分组与行：标题吃剩余宽度，标记与操作各占定宽，行高密度与待办页接近 */
+.proj-task-group { display: flex; flex-direction: column; gap: 2px; margin-top: 8px; }
+.proj-task-group-head { display: flex; align-items: center; gap: 6px; padding: 2px 0; }
+.proj-task-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px; min-height: 32px; padding: 0 2px; }
+.proj-task-title { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; cursor: pointer; }
+.proj-task-flags { display: flex; align-items: center; gap: 6px; }
+.proj-task-ops { display: flex; align-items: center; gap: 2px; }
+
+/* ---------- 表单与抽屉 ---------- */
+.proj-form-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.proj-modal { width: 560px; }
+.proj-modal-foot, .proj-drawer-foot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.proj-drawer-num { width: 140px; }

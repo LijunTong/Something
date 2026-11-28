@@ -256,8 +256,10 @@ fn range(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
 }
 // ---------------- 日程写操作 ----------------
 
-fn create(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
-    db::with_tx(conn, |tx| {
+/// 真正插入日程的部分：不开事务，供项目域「转日程」在外层事务里直接调用。
+pub(crate) fn create_raw(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
+    let tx = conn;
+    {
         let t = db::now_ms();
         let id = db::uid("sch");
         // 没指定分组就落到默认分组：表单预选之外再兜一层，避免出现不属于任何分组的日程。
@@ -292,6 +294,18 @@ fn create(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
             ],
         )?;
         Ok(get_one(tx, &id)?.unwrap_or(Value::Null))
+    }
+}
+
+fn create(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
+    db::with_tx(conn, |tx| {
+        let row = create_raw(tx, p)?;
+        let id = row.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
+        if !id.is_empty() {
+            // 日程时间就是任务的截止时间：建完立刻回写，避免先空白一段时间。
+            crate::domains::project::sync_schedule_time(tx, &id)?;
+        }
+        Ok(row)
     })
 }
 
@@ -335,12 +349,15 @@ fn update_raw(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
         &format!("UPDATE schedule SET {} WHERE id = ?", sets.join(", ")),
         &args,
     )?;
+    crate::domains::project::sync_schedule_time(conn, &id)?;
     Ok(get_one(conn, &id)?.unwrap_or(Value::Null))
 }
 
 fn remove(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
     let id = id_of(p).ok_or_else(|| ApiError::invalid("schedule:remove 缺少 id"))?;
     db::with_tx(conn, |tx| {
+        // 先解绑再删：删完就查不到 schedule_id 了，待办与项目任务要保留但失去关联。
+        crate::domains::project::unlink_schedule(tx, &id)?;
         db::exec(tx, "DELETE FROM schedule WHERE id = ?", &[json!(id)])?;
         Ok(json!(true))
     })

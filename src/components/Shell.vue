@@ -21,6 +21,7 @@ const navAll = [
   { path: '/weather', label: '天气', icon: 'i-sun' },
   { path: '/schedule', label: '日程', icon: 'i-cal' },
   { path: '/todo', label: '待办', icon: 'i-check', badge: 'todo' },
+  { path: '/projects', label: '项目', icon: 'i-folder' },
   { path: '/pomodoro', label: '番茄钟', icon: 'i-timer' },
   { path: '/feed', label: '信息流', icon: 'i-rss', badge: 'feed' },
   { path: '/mail', label: '邮件', icon: 'i-mail' }

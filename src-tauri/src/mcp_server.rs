@@ -158,6 +158,17 @@ fn tools() -> Value {
             "title": "列出项目计划",
             "description": "列出本机所有已接入的项目计划：projectKey、清单名、标题、revision、最近写入时间与完成进度。用于确认项目是否已存在，避免重复建清单。",
             "inputSchema": { "type": "object", "properties": {} }
+        },
+        {
+            "name": "project_list",
+            "title": "列出项目",
+            "description": "只读列出应用「项目」页的项目：id、名称、状态、任务总数/已完成数与进度百分比。需要得知用户当前在建项目时用它；创建与修改请走应用界面。",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "includeArchived": { "type": "boolean", "description": "是否包含已归档项目，默认 false" }
+                }
+            }
         }
     ])
 }
@@ -186,6 +197,7 @@ fn call_tool(conn: &Connection, name: &str, args: &Value) -> (String, bool, Valu
         "project_plan_read" => ("readPlan", args.clone()),
         "project_plan_item_update" => ("updatePlanItem", args.clone()),
         "project_plan_list" => ("listPlans", json!({})),
+        "project_list" => ("list", args.clone()),
         other => return (format!("METHOD_NOT_FOUND: 未知工具 {}", other), true, Value::Null),
     };
     match crate::domains::project::handle(conn, method, &params) {

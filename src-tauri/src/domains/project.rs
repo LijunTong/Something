@@ -1,6 +1,7 @@
 //! 项目计划：把 Agent 提交的计划幂等写进「清单 + 待办 + 子任务」
 //! （对齐 electron/services/project.cjs）。项目 = todo_list；计划条目 = todo(source_type='plan')。
 use crate::db::{self, ApiError};
+use crate::domains::schedule;
 use crate::domains::todo;
 use rusqlite::Connection;
 use serde_json::{json, Value};
@@ -863,13 +864,858 @@ fn list_plans(conn: &Connection) -> Result<Value, ApiError> {
     Ok(Value::Array(out))
 }
 
+// ===================== 项目与项目任务（对齐 WorkStation） =====================
+// 项目 = project 表；项目任务 = project_task 表，可选地关联一条待办（todo_id）与一条日程（schedule_id）。
+// 同步与主写入放在同一个事务里完成：最后写入方为准，不做跨事务补偿。
+
+const PROJECT_STATUS: [&str; 4] = ["规划中", "进行中", "暂停", "已完成"];
+const TASK_STATUS: [&str; 5] = ["待办", "进行中", "已阻塞", "已完成", "已取消"];
+
+fn pick_one(v: Option<&Value>, allowed: &[&str], default: &str, label: &str) -> Result<String, ApiError> {
+    let raw = s_of(v);
+    if raw.is_empty() {
+        return Ok(default.to_string());
+    }
+    if !allowed.contains(&raw.as_str()) {
+        return Err(ApiError::invalid(format!("{}只能是 {}", label, allowed.join(" / "))));
+    }
+    Ok(raw)
+}
+
+/// 项目进度：auto = 已完成 ÷（总数 − 已取消）四舍五入；manual 取用户设定（0-100）。
+fn progress_of(total: i64, done: i64, canceled: i64, mode: &str, manual: Option<i64>) -> i64 {
+    if mode == "manual" {
+        return manual.unwrap_or(0).clamp(0, 100);
+    }
+    let denom = total - canceled;
+    if denom <= 0 {
+        return 0;
+    }
+    ((done as f64) * 100.0 / (denom as f64)).round() as i64
+}
+
+#[derive(Default, Clone)]
+struct Counts {
+    total: i64,
+    todo: i64,
+    doing: i64,
+    blocked: i64,
+    done: i64,
+    canceled: i64,
+}
+
+fn counts_of(conn: &Connection, only: Option<&str>) -> Result<std::collections::HashMap<String, Counts>, ApiError> {
+    let rows = match only {
+        Some(id) => db::query(
+            conn,
+            "SELECT project_id, status, COUNT(*) AS n FROM project_task WHERE project_id = ? GROUP BY project_id, status",
+            &[json!(id)],
+        )?,
+        None => db::query(conn, "SELECT project_id, status, COUNT(*) AS n FROM project_task GROUP BY project_id, status", &[])?,
+    };
+    let mut out: std::collections::HashMap<String, Counts> = std::collections::HashMap::new();
+    for row in rows {
+        let pid = row.get("projectId").and_then(|v| v.as_str()).unwrap_or("").to_string();
+        let n = row.get("n").and_then(|v| v.as_i64()).unwrap_or(0);
+        let status = row.get("status").and_then(|v| v.as_str()).unwrap_or("");
+        let entry = out.entry(pid).or_default();
+        entry.total += n;
+        match status {
+            "待办" => entry.todo += n,
+            "进行中" => entry.doing += n,
+            "已阻塞" => entry.blocked += n,
+            "已完成" => entry.done += n,
+            "已取消" => entry.canceled += n,
+            _ => {}
+        }
+    }
+    Ok(out)
+}
+
+fn with_counts(row: &Value, c: &Counts) -> Value {
+    let mode = row.get("progressMode").and_then(|v| v.as_str()).unwrap_or("auto");
+    let manual = row.get("progressManual").and_then(|v| v.as_i64());
+    let mut obj = row.as_object().cloned().unwrap_or_default();
+    obj.insert("taskCount".to_string(), json!(c.total));
+    obj.insert("todoCount".to_string(), json!(c.todo));
+    obj.insert("doingCount".to_string(), json!(c.doing));
+    obj.insert("blockedCount".to_string(), json!(c.blocked));
+    obj.insert("doneCount".to_string(), json!(c.done));
+    obj.insert("canceledCount".to_string(), json!(c.canceled));
+    obj.insert("progress".to_string(), json!(progress_of(c.total, c.done, c.canceled, mode, manual)));
+    Value::Object(obj)
+}
+
+fn list_projects(conn: &Connection, include_archived: bool) -> Result<Value, ApiError> {
+    let rows = db::query(
+        conn,
+        "SELECT * FROM project WHERE (? = 1 OR archived_at IS NULL) \
+         ORDER BY archived_at IS NOT NULL, sort ASC, created_at DESC",
+        &[json!(if include_archived { 1 } else { 0 })],
+    )?;
+    let counts = counts_of(conn, None)?;
+    let zero = Counts::default();
+    let items: Vec<Value> = rows
+        .iter()
+        .map(|row| {
+            let id = row.get("id").and_then(|v| v.as_str()).unwrap_or("");
+            with_counts(row, counts.get(id).unwrap_or(&zero))
+        })
+        .collect();
+    Ok(json!({ "items": items }))
+}
+
+fn tasks_of(conn: &Connection, project_id: &str) -> Result<Vec<Value>, ApiError> {
+    let rows = db::query(
+        conn,
+        "SELECT t.*, p.name AS project_name, p.color AS project_color \
+         FROM project_task t JOIN project p ON p.id = t.project_id \
+         WHERE t.project_id = ? ORDER BY t.sort ASC, t.created_at DESC",
+        &[json!(project_id)],
+    )?;
+    Ok(rows)
+}
+
+fn get_project(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
+    let id = s_of(p.get("id"));
+    let row = db::query_one(conn, "SELECT * FROM project WHERE id = ?", &[json!(id.clone())])?
+        .ok_or_else(|| ApiError::not_found("项目"))?;
+    let mut counts = counts_of(conn, Some(&id))?;
+    let c = counts.remove(&id).unwrap_or_default();
+    let mut out = with_counts(&row, &c);
+    let tasks = tasks_of(conn, &id)?;
+    // 近 7 天专注分钟：项目任务转成待办后，番茄钟按 todo.id 记账。
+    let since = db::now_ms() - 7 * 86_400_000;
+    let focus = db::scalar_i64(
+        conn,
+        "SELECT COALESCE(SUM(ps.actual_min), 0) FROM pomodoro_session ps \
+         JOIN project_task pt ON pt.todo_id = ps.task_id \
+         WHERE pt.project_id = ? AND ps.started_at >= ?",
+        &[json!(id), json!(since)],
+    )
+    .unwrap_or(0);
+    if let Some(obj) = out.as_object_mut() {
+        obj.insert("tasks".to_string(), json!(tasks));
+        obj.insert("focusMinutes".to_string(), json!(focus));
+    }
+    Ok(out)
+}
+
+fn create_project(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
+    let name = s_of(p.get("name"));
+    if name.is_empty() {
+        return Err(ApiError::invalid("项目名不能为空"));
+    }
+    let status = pick_one(p.get("status"), &PROJECT_STATUS, "规划中", "项目状态")?;
+    let priority = pick_one(p.get("priority"), &PRIORITY, "中", "优先级")?;
+    let mode = if s_of(p.get("progressMode")) == "manual" { "manual" } else { "auto" };
+    let manual = db::i64v(p, "progressManual").unwrap_or(0).clamp(0, 100);
+    let t = db::now_ms();
+    let id = db::uid("proj");
+    db::exec(
+        conn,
+        "INSERT INTO project (id,name,description,status,priority,color,progress_mode,progress_manual,\
+         start_date,due_date,repo_path,sort,archived_at,created_at,updated_at) \
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,NULL,?,?)",
+        &[
+            json!(id.clone()),
+            json!(name),
+            json!(s_of(p.get("description"))),
+            json!(status),
+            json!(priority),
+            db::arg(db::s(p, "color")),
+            json!(mode),
+            json!(manual),
+            db::arg(db::s(p, "startDate")),
+            db::arg(db::s(p, "dueDate")),
+            db::arg(db::s(p, "repoPath")),
+            json!(db::i64v(p, "sort").unwrap_or(0)),
+            json!(t),
+            json!(t),
+        ],
+    )?;
+    get_project(conn, &json!({ "id": id }))
+}
+
+const PROJECT_FIELDS: &[(&str, &str)] = &[
+    ("name", "name"),
+    ("description", "description"),
+    ("status", "status"),
+    ("priority", "priority"),
+    ("color", "color"),
+    ("progressMode", "progress_mode"),
+    ("progressManual", "progress_manual"),
+    ("startDate", "start_date"),
+    ("dueDate", "due_date"),
+    ("repoPath", "repo_path"),
+    ("sort", "sort"),
+];
+
+fn update_project(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
+    let id = s_of(p.get("id"));
+    if db::scalar_i64(conn, "SELECT COUNT(*) FROM project WHERE id = ?", &[json!(id.clone())])? == 0 {
+        return Err(ApiError::not_found("项目"));
+    }
+    if has(p, "status") {
+        pick_one(p.get("status"), &PROJECT_STATUS, "规划中", "项目状态")?;
+    }
+    if has(p, "priority") {
+        pick_one(p.get("priority"), &PRIORITY, "中", "优先级")?;
+    }
+    if has(p, "progressMode") {
+        let mode = s_of(p.get("progressMode"));
+        if mode != "auto" && mode != "manual" {
+            return Err(ApiError::invalid("进度模式只能是 auto 或 manual"));
+        }
+    }
+    let mut sets: Vec<String> = Vec::new();
+    let mut args: Vec<Value> = Vec::new();
+    for (key, col) in PROJECT_FIELDS.iter() {
+        if !has(p, key) {
+            continue;
+        }
+        let mut value = p.get(*key).cloned().unwrap_or(Value::Null);
+        if *key == "progressManual" {
+            value = json!(db::i64v(p, "progressManual").unwrap_or(0).clamp(0, 100));
+        }
+        if *key == "name" && s_of(Some(&value)).is_empty() {
+            return Err(ApiError::invalid("项目名不能为空"));
+        }
+        sets.push(format!("{} = ?", col));
+        args.push(value);
+    }
+    if sets.is_empty() {
+        return get_project(conn, p);
+    }
+    sets.push("updated_at = ?".to_string());
+    args.push(json!(db::now_ms()));
+    args.push(json!(id));
+    db::exec(conn, &format!("UPDATE project SET {} WHERE id = ?", sets.join(", ")), &args)?;
+    get_project(conn, p)
+}
+
+fn set_archived(conn: &Connection, p: &Value, archived: bool) -> Result<Value, ApiError> {
+    let id = s_of(p.get("id"));
+    let t = db::now_ms();
+    let n = db::exec(
+        conn,
+        "UPDATE project SET archived_at = ?, updated_at = ? WHERE id = ?",
+        &[if archived { json!(t) } else { Value::Null }, json!(t), json!(id.clone())],
+    )?;
+    if n == 0 {
+        return Err(ApiError::not_found("项目"));
+    }
+    Ok(json!({ "id": id, "archived": archived }))
+}
+
+fn remove_project(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
+    let id = s_of(p.get("id"));
+    // 项目任务随项目级联删除（FK ON DELETE CASCADE）；已经转成待办的待办保留，只解绑。
+    let n = db::exec(conn, "DELETE FROM project WHERE id = ?", &[json!(id.clone())])?;
+    if n == 0 {
+        return Err(ApiError::not_found("项目"));
+    }
+    db::exec(conn, "UPDATE project_plan SET project_id = NULL WHERE project_id = ?", &[json!(id.clone())])?;
+    Ok(json!({ "id": id }))
+}
+
+// --------------------------- 项目任务 ---------------------------
+
+const TASK_FIELDS: &[(&str, &str)] = &[
+    ("title", "title"),
+    ("notes", "notes"),
+    ("status", "status"),
+    ("priority", "priority"),
+    ("dueAt", "due_at"),
+    ("remindBefore", "remind_before"),
+    ("estimateMin", "estimate_min"),
+    ("spentMin", "spent_min"),
+    ("blockedReason", "blocked_reason"),
+    ("sort", "sort"),
+];
+
+fn task_row(conn: &Connection, id: &str) -> Result<Value, ApiError> {
+    let mut row = db::query_one(
+        conn,
+        "SELECT t.*, p.name AS project_name, p.color AS project_color \
+         FROM project_task t JOIN project p ON p.id = t.project_id WHERE t.id = ?",
+        &[json!(id)],
+    )?
+    .ok_or_else(|| ApiError::not_found("项目任务"))?;
+    let has_todo = row.get("todoId").map(|v| !v.is_null()).unwrap_or(false);
+    let has_schedule = row.get("scheduleId").map(|v| !v.is_null()).unwrap_or(false);
+    if let Some(obj) = row.as_object_mut() {
+        obj.insert("hasTodo".to_string(), json!(has_todo));
+        obj.insert("hasSchedule".to_string(), json!(has_schedule));
+    }
+    Ok(row)
+}
+
+fn create_task(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
+    let project_id = s_of(p.get("projectId"));
+    if db::scalar_i64(conn, "SELECT COUNT(*) FROM project WHERE id = ?", &[json!(project_id.clone())])? == 0 {
+        return Err(ApiError::not_found("项目"));
+    }
+    let title = s_of(p.get("title"));
+    if title.is_empty() {
+        return Err(ApiError::invalid("任务标题不能为空"));
+    }
+    let status = pick_one(p.get("status"), &TASK_STATUS, "待办", "任务状态")?;
+    let priority = pick_one(p.get("priority"), &PRIORITY, "中", "优先级")?;
+    let t = db::now_ms();
+    let id = db::uid("pt");
+    let sort = db::scalar_i64(
+        conn,
+        "SELECT COALESCE(MAX(sort), 0) + 1 FROM project_task WHERE project_id = ?",
+        &[json!(project_id.clone())],
+    )?;
+    let started = if status == "进行中" || status == "已阻塞" { json!(t) } else { Value::Null };
+    let completed = if status == "已完成" { json!(t) } else { Value::Null };
+    db::exec(
+        conn,
+        "INSERT INTO project_task (id,project_id,title,notes,status,priority,due_at,remind_before,\
+         estimate_min,spent_min,blocked_reason,todo_id,schedule_id,sort,started_at,completed_at,created_at,updated_at) \
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,NULL,NULL,?,?,?,?,?)",
+        &[
+            json!(id.clone()),
+            json!(project_id),
+            json!(title),
+            json!(s_of(p.get("notes"))),
+            json!(status),
+            json!(priority),
+            db::argi(db::i64v(p, "dueAt")),
+            json!(db::i64v(p, "remindBefore").unwrap_or(0)),
+            db::argi(db::i64v(p, "estimateMin")),
+            json!(db::i64v(p, "spentMin").unwrap_or(0)),
+            db::arg(db::s(p, "blockedReason")),
+            json!(sort),
+            started,
+            completed,
+            json!(t),
+            json!(t),
+        ],
+    )?;
+    task_row(conn, &id)
+}
+
+fn update_task(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
+    let id = s_of(p.get("id"));
+    let current = task_row(conn, &id)?;
+    if has(p, "status") {
+        pick_one(p.get("status"), &TASK_STATUS, "待办", "任务状态")?;
+    }
+    if has(p, "priority") {
+        pick_one(p.get("priority"), &PRIORITY, "中", "优先级")?;
+    }
+    let next_status = s_of(p.get("status"));
+    let mut sets: Vec<String> = Vec::new();
+    let mut args: Vec<Value> = Vec::new();
+    for (key, col) in TASK_FIELDS.iter() {
+        if !has(p, key) {
+            continue;
+        }
+        let value = match *key {
+            "title" => {
+                let v = s_of(p.get("title"));
+                if v.is_empty() {
+                    return Err(ApiError::invalid("任务标题不能为空"));
+                }
+                json!(v)
+            }
+            "dueAt" => db::argi(db::i64v(p, "dueAt")),
+            "estimateMin" => db::argi(db::i64v(p, "estimateMin")),
+            "remindBefore" | "spentMin" | "sort" => json!(db::i64v(p, key).unwrap_or(0)),
+            _ => p.get(*key).cloned().unwrap_or(Value::Null),
+        };
+        sets.push(format!("{} = ?", col));
+        args.push(value);
+    }
+    if !next_status.is_empty() {
+        let t = db::now_ms();
+        if next_status == "已完成" {
+            sets.push("completed_at = ?".to_string());
+            args.push(json!(t));
+        } else {
+            sets.push("completed_at = NULL".to_string());
+        }
+        if next_status == "进行中" || next_status == "已阻塞" {
+            let was = current.get("startedAt").map(|v| v.is_null()).unwrap_or(true);
+            if was {
+                sets.push("started_at = ?".to_string());
+                args.push(json!(t));
+            }
+        }
+    }
+    if sets.is_empty() {
+        return Ok(current);
+    }
+    sets.push("updated_at = ?".to_string());
+    args.push(json!(db::now_ms()));
+    args.push(json!(id.clone()));
+    db::exec(conn, &format!("UPDATE project_task SET {} WHERE id = ?", sets.join(", ")), &args)?;
+    sync_from_task(conn, &id)?;
+    task_row(conn, &id)
+}
+
+fn move_task(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
+    let id = s_of(p.get("id"));
+    let status = pick_one(p.get("status"), &TASK_STATUS, "待办", "任务状态")?;
+    update_task(conn, &json!({ "id": id, "status": status }))
+}
+
+fn remove_task(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
+    let id = s_of(p.get("id"));
+    let n = db::exec(conn, "DELETE FROM project_task WHERE id = ?", &[json!(id.clone())])?;
+    if n == 0 {
+        return Err(ApiError::not_found("项目任务"));
+    }
+    Ok(json!({ "id": id }))
+}
+
+fn board(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
+    let project_id = db::s(p, "projectId").filter(|v| !v.is_empty());
+    let all_done = db::boolv(p, "allDone").unwrap_or(false);
+    let projects = list_projects(conn, false)?;
+    let since = db::now_ms() - 7 * 86_400_000;
+    let mut columns: Vec<Value> = Vec::new();
+    // 看板固定四列；「已取消」不单独立列（它只参与统计），仍可在项目详情里看到
+    for status in TASK_STATUS.iter().filter(|s| **s != "已取消") {
+        let mut sql = String::from(
+            "SELECT t.*, p.name AS project_name, p.color AS project_color \
+             FROM project_task t JOIN project p ON p.id = t.project_id \
+             WHERE p.archived_at IS NULL AND t.status = ?",
+        );
+        let mut params: Vec<Value> = vec![json!(status)];
+        if let Some(pid) = &project_id {
+            sql.push_str(" AND t.project_id = ?");
+            params.push(json!(pid));
+        }
+        if *status == "已完成" && !all_done {
+            sql.push_str(" AND COALESCE(t.completed_at, t.updated_at) >= ?");
+            params.push(json!(since));
+        }
+        sql.push_str(" ORDER BY t.sort ASC, t.due_at IS NULL, t.due_at ASC, t.created_at DESC");
+        let rows = db::query(conn, &sql, &params)?;
+        columns.push(json!({ "status": status, "tasks": rows }));
+    }
+    Ok(json!({
+        "columns": columns,
+        "projects": projects.get("items").cloned().unwrap_or(json!([])),
+    }))
+}
+
+// --------------------------- 转待办 / 转日程 / 解绑 ---------------------------
+
+fn convert_to_todo(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
+    let id = s_of(p.get("id"));
+    let task = task_row(conn, &id)?;
+    if let Some(existing) = task.get("todoId").and_then(|v| v.as_str()) {
+        return Ok(json!({ "todoId": existing, "task": task }));
+    }
+    let status = match s_of(task.get("status")).as_str() {
+        "已完成" => "已完成",
+        "进行中" | "已阻塞" => "进行中",
+        _ => "未开始",
+    };
+    let patch = json!({
+        "title": task.get("title").cloned().unwrap_or(Value::Null),
+        "note": task.get("notes").cloned().unwrap_or(Value::Null),
+        "priority": task.get("priority").cloned().unwrap_or(Value::Null),
+        "dueAt": task.get("dueAt").cloned().unwrap_or(Value::Null),
+        "status": status,
+        "sourceType": "project_task",
+        "sourceRef": id.clone(),
+    });
+    let todo_row = todo::create_raw(conn, &patch)?;
+    let todo_id = todo_row.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
+    if todo_id.is_empty() {
+        return Err(ApiError::msg("转待办失败：没有拿到待办 id"));
+    }
+    let t = db::now_ms();
+    db::exec(
+        conn,
+        "UPDATE project_task SET todo_id = ?, updated_at = ? WHERE id = ?",
+        &[json!(todo_id.clone()), json!(t), json!(id.clone())],
+    )?;
+    Ok(json!({ "todoId": todo_id, "todo": todo_row, "task": task_row(conn, &id)? }))
+}
+
+fn convert_to_schedule(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
+    let id = s_of(p.get("id"));
+    let mut task = task_row(conn, &id)?;
+    let mut todo_id = task.get("todoId").and_then(|v| v.as_str()).map(|v| v.to_string());
+    if todo_id.is_none() {
+        let converted = convert_to_todo(conn, &json!({ "id": id.clone() }))?;
+        todo_id = converted.get("todoId").and_then(|v| v.as_str()).map(|v| v.to_string());
+        task = task_row(conn, &id)?;
+    }
+    if let Some(existing) = task.get("scheduleId").and_then(|v| v.as_str()) {
+        return Ok(json!({ "scheduleId": existing, "todoId": todo_id, "task": task }));
+    }
+    let now = db::now_ms();
+    let start = db::i64v(&task, "dueAt").filter(|v| *v > 0).unwrap_or(now + 3_600_000);
+    let end = start + 3_600_000;
+    let payload = json!({
+        "title": task.get("title").cloned().unwrap_or(Value::Null),
+        "startAt": start,
+        "endAt": end,
+        "note": task.get("notes").cloned().unwrap_or(Value::Null),
+        "remindMin": db::i64v(&task, "remindBefore").unwrap_or(10),
+    });
+    let sch = schedule::create_raw(conn, &payload)?;
+    let sch_id = sch.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
+    if sch_id.is_empty() {
+        return Err(ApiError::msg("转日程失败：没有拿到日程 id"));
+    }
+    let t = db::now_ms();
+    db::exec(
+        conn,
+        "UPDATE project_task SET schedule_id = ?, due_at = ?, updated_at = ? WHERE id = ?",
+        &[json!(sch_id.clone()), json!(start), json!(t), json!(id.clone())],
+    )?;
+    if let Some(tid) = &todo_id {
+        db::exec(
+            conn,
+            "UPDATE todo SET schedule_id = ?, due_at = ?, updated_at = ? WHERE id = ?",
+            &[json!(sch_id.clone()), json!(start), json!(t), json!(tid)],
+        )?;
+    }
+    Ok(json!({
+        "scheduleId": sch_id,
+        "todoId": todo_id,
+        "schedule": sch,
+        "task": task_row(conn, &id)?,
+    }))
+}
+
+fn unlink(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
+    let id = s_of(p.get("id"));
+    let what = s_of(p.get("what"));
+    let task = task_row(conn, &id)?;
+    let t = db::now_ms();
+    match what.as_str() {
+        "schedule" => {
+            db::exec(
+                conn,
+                "UPDATE project_task SET schedule_id = NULL, updated_at = ? WHERE id = ?",
+                &[json!(t), json!(id.clone())],
+            )?;
+        }
+        "todo" => {
+            let tid = task.get("todoId").and_then(|v| v.as_str()).map(|v| v.to_string());
+            db::exec(
+                conn,
+                "UPDATE project_task SET todo_id = NULL, updated_at = ? WHERE id = ?",
+                &[json!(t), json!(id.clone())],
+            )?;
+            // 待办本身保留，只把「来自项目任务」的出处标记去掉，避免它继续被当成联动项。
+            if let Some(tid) = tid {
+                db::exec(
+                    conn,
+                    "UPDATE todo SET source_type = NULL, source_ref = NULL, updated_at = ? WHERE id = ?",
+                    &[json!(t), json!(tid)],
+                )?;
+            }
+        }
+        other => {
+            return Err(ApiError::invalid(format!("unlink 目标只能是 todo 或 schedule，收到「{}」", other)));
+        }
+    }
+    task_row(conn, &id)
+}
+
+// --------------------------- 同步（待办 / 日程） ---------------------------
+
+/// 待办改了：把状态与文本镜像到关联的项目任务。
+/// 「已阻塞」「已取消」是项目侧独有的状态，待办侧没有对应值，改动待办时保持它们不动，
+/// 避免用户刚标完「已阻塞」又被待办的一侧覆盖回去。
+pub(crate) fn sync_from_todo(conn: &Connection, todo_id: &str) -> Result<(), ApiError> {
+    let Some(todo_row) = db::query_one(
+        conn,
+        "SELECT id,title,note,priority,due_at,status,done_at FROM todo WHERE id = ?",
+        &[json!(todo_id)],
+    )?
+    else {
+        return Ok(());
+    };
+    let Some(task) = db::query_one(conn, "SELECT id,status,started_at FROM project_task WHERE todo_id = ?", &[json!(todo_id)])?
+    else {
+        return Ok(());
+    };
+    let todo_status = s_of(todo_row.get("status"));
+    let cur = s_of(task.get("status"));
+    let next = if todo_status == "已完成" {
+        "已完成"
+    } else if cur == "已阻塞" || cur == "已取消" {
+        cur.as_str()
+    } else if todo_status == "进行中" {
+        "进行中"
+    } else {
+        "待办"
+    };
+    let t = db::now_ms();
+    let completed_at = if next == "已完成" {
+        todo_row.get("doneAt").cloned().unwrap_or(json!(t))
+    } else {
+        Value::Null
+    };
+    let started_null = task.get("startedAt").map(|v| v.is_null()).unwrap_or(true);
+    let started_at = if next == "进行中" && started_null { json!(t) } else { task.get("startedAt").cloned().unwrap_or(Value::Null) };
+    db::exec(
+        conn,
+        "UPDATE project_task SET title = ?, notes = ?, priority = ?, due_at = ?, status = ?, \
+         completed_at = ?, started_at = ?, updated_at = ? WHERE id = ?",
+        &[
+            todo_row.get("title").cloned().unwrap_or(Value::Null),
+            todo_row.get("note").cloned().unwrap_or(Value::Null),
+            todo_row.get("priority").cloned().unwrap_or(Value::Null),
+            todo_row.get("dueAt").cloned().unwrap_or(Value::Null),
+            json!(next),
+            completed_at,
+            started_at,
+            json!(t),
+            task.get("id").cloned().unwrap_or(Value::Null),
+        ],
+    )?;
+    Ok(())
+}
+
+/// 项目任务改了：镜像回关联的待办（没有关联就什么都不做）。
+/// 直接写 SQL 而不是走 `todo::update_raw`，否则会再触发一次 sync_from_todo 形成回声。
+fn sync_from_task(conn: &Connection, task_id: &str) -> Result<(), ApiError> {
+    let Some(task) = db::query_one(conn, "SELECT * FROM project_task WHERE id = ?", &[json!(task_id)])? else {
+        return Ok(());
+    };
+    let Some(todo_id) = task.get("todoId").and_then(|v| v.as_str()).map(|v| v.to_string()) else {
+        return Ok(());
+    };
+    let next = match s_of(task.get("status")).as_str() {
+        "已完成" => "已完成",
+        "进行中" | "已阻塞" => "进行中",
+        _ => "未开始",
+    };
+    let t = db::now_ms();
+    let done_at = if next == "已完成" {
+        task.get("completedAt").cloned().unwrap_or(json!(t))
+    } else {
+        Value::Null
+    };
+    db::exec(
+        conn,
+        "UPDATE todo SET title = ?, note = ?, priority = ?, due_at = ?, status = ?, done_at = ?, updated_at = ? WHERE id = ?",
+        &[
+            task.get("title").cloned().unwrap_or(Value::Null),
+            task.get("notes").cloned().unwrap_or(Value::Null),
+            task.get("priority").cloned().unwrap_or(Value::Null),
+            task.get("dueAt").cloned().unwrap_or(Value::Null),
+            json!(next),
+            done_at,
+            json!(t),
+            json!(todo_id),
+        ],
+    )?;
+    Ok(())
+}
+
+/// 日程的 start_at 是唯一时间源：改完写回待办与项目任务的截止时间。
+pub(crate) fn sync_schedule_time(conn: &Connection, schedule_id: &str) -> Result<(), ApiError> {
+    let Some(sch) = db::query_one(conn, "SELECT id,start_at FROM schedule WHERE id = ?", &[json!(schedule_id)])? else {
+        return Ok(());
+    };
+    let start = sch.get("startAt").cloned().unwrap_or(Value::Null);
+    let t = db::now_ms();
+    db::exec(
+        conn,
+        "UPDATE project_task SET due_at = ?, updated_at = ? WHERE schedule_id = ?",
+        &[start.clone(), json!(t), json!(schedule_id)],
+    )?;
+    db::exec(
+        conn,
+        "UPDATE todo SET due_at = ?, updated_at = ? WHERE schedule_id = ?",
+        &[start, json!(t), json!(schedule_id)],
+    )?;
+    Ok(())
+}
+
+/// 日程被删除：只清两侧的 schedule_id，不动时间与状态。
+pub(crate) fn unlink_schedule(conn: &Connection, schedule_id: &str) -> Result<(), ApiError> {
+    let t = db::now_ms();
+    db::exec(
+        conn,
+        "UPDATE project_task SET schedule_id = NULL, updated_at = ? WHERE schedule_id = ?",
+        &[json!(t), json!(schedule_id)],
+    )?;
+    db::exec(
+        conn,
+        "UPDATE todo SET schedule_id = NULL, updated_at = ? WHERE schedule_id = ?",
+        &[json!(t), json!(schedule_id)],
+    )?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod project_tests {
+    use super::*;
+
+    fn temp_db() -> (std::path::PathBuf, Connection) {
+        // 沙箱里 %TEMP%（AppData）不可写，测试目录放到项目 target 下，随构建产物一起被忽略。
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("target")
+            .join(format!("tk-project-{}", db::uid("t")));
+        std::fs::create_dir_all(&dir).expect("建临时目录");
+        let (conn, _applied) = db::open(&dir.join("toolkit.db")).expect("开临时库");
+        (dir, conn)
+    }
+
+    #[test]
+    fn progress_auto_and_manual() {
+        assert_eq!(progress_of(4, 2, 0, "auto", None), 50);
+        assert_eq!(progress_of(4, 3, 1, "auto", None), 100, "已取消的不进分母");
+        assert_eq!(progress_of(0, 0, 0, "auto", None), 0);
+        assert_eq!(progress_of(2, 2, 2, "auto", None), 0, "分母为 0 时按 0 处理");
+        assert_eq!(progress_of(9, 0, 0, "manual", Some(37)), 37);
+        assert_eq!(progress_of(9, 0, 0, "manual", Some(180)), 100, "manual 要夹在 0-100");
+    }
+
+    #[test]
+    fn convert_to_todo_then_todo_status_syncs_back() {
+        let (dir, conn) = temp_db();
+        let proj = handle(&conn, "create", &json!({ "name": "移植测试项目" })).expect("建项目");
+        let pid = proj.get("id").and_then(|v| v.as_str()).unwrap().to_string();
+
+        let task = handle(&conn, "createTask", &json!({ "projectId": pid, "title": "写方案" })).expect("建任务");
+        let tid = task.get("id").and_then(|v| v.as_str()).unwrap().to_string();
+
+        let conv = handle(&conn, "convertToTodo", &json!({ "id": tid })).expect("转待办");
+        let todo_id = conv.get("todoId").and_then(|v| v.as_str()).unwrap().to_string();
+        assert!(!todo_id.is_empty(), "转待办要拿到 todo id");
+
+        // 待办完成 → 项目任务也完成
+        todo::handle(&conn, "update", &json!({ "id": todo_id, "status": "已完成" })).expect("完成待办");
+        let board = handle(&conn, "board", &json!({})).expect("看板");
+        let done = board
+            .get("columns")
+            .and_then(|v| v.as_array())
+            .and_then(|cols| cols.iter().find(|c| c.get("status").and_then(|s| s.as_str()) == Some("已完成")))
+            .and_then(|c| c.get("tasks"))
+            .and_then(|v| v.as_array())
+            .cloned()
+            .unwrap_or_default();
+        assert!(done.iter().any(|t| t.get("id").and_then(|v| v.as_str()) == Some(tid.as_str())), "完成待办后项目任务应进已完成列");
+
+        drop(conn);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn convert_to_schedule_writes_time_back() {
+        let (dir, conn) = temp_db();
+        let proj = handle(&conn, "create", &json!({ "name": "日程联动" })).expect("建项目");
+        let pid = proj.get("id").and_then(|v| v.as_str()).unwrap().to_string();
+        let task = handle(&conn, "createTask", &json!({ "projectId": pid, "title": "开会" })).expect("建任务");
+        let tid = task.get("id").and_then(|v| v.as_str()).unwrap().to_string();
+
+        let conv = handle(&conn, "convertToSchedule", &json!({ "id": tid })).expect("转日程");
+        let sch_id = conv.get("scheduleId").and_then(|v| v.as_str()).unwrap().to_string();
+        assert!(!sch_id.is_empty(), "转日程要拿到 schedule id");
+
+        let start = 1_800_000_000_000i64;
+        schedule::handle(&conn, "update", &json!({ "id": sch_id, "startAt": start, "endAt": start + 600_000 }))
+            .expect("改日程时间");
+
+        let detail = handle(&conn, "get", &json!({ "id": pid })).expect("项目详情");
+        let row = detail
+            .get("tasks")
+            .and_then(|v| v.as_array())
+            .and_then(|rows| rows.iter().find(|r| r.get("id").and_then(|v| v.as_str()) == Some(tid.as_str())))
+            .cloned()
+            .expect("详情里应含该任务");
+        assert_eq!(row.get("dueAt").and_then(|v| v.as_i64()), Some(start), "日程时间要写回任务截止");
+
+        // 删日程：只解绑，不删任务
+        schedule::handle(&conn, "remove", &json!({ "id": sch_id })).expect("删日程");
+        let after = task_row(&conn, &tid).expect("删日程后任务仍在");
+        assert!(after.get("scheduleId").map(|v| v.is_null()).unwrap_or(true), "删日程后只解绑");
+
+        drop(conn);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn archive_filters_out_of_list() {
+        let (dir, conn) = temp_db();
+        let proj = handle(&conn, "create", &json!({ "name": "归档测试" })).expect("建项目");
+        let pid = proj.get("id").and_then(|v| v.as_str()).unwrap().to_string();
+        handle(&conn, "archive", &json!({ "id": pid })).expect("归档");
+
+        let list = handle(&conn, "list", &json!({})).expect("列表");
+        let items = list.get("items").and_then(|v| v.as_array()).cloned().unwrap_or_default();
+        assert!(items.is_empty(), "归档项目默认不出现在列表里");
+
+        let all = handle(&conn, "list", &json!({ "includeArchived": true })).expect("含归档");
+        let all_items = all.get("items").and_then(|v| v.as_array()).cloned().unwrap_or_default();
+        assert_eq!(all_items.len(), 1, "includeArchived 要含归档项目");
+
+        drop(conn);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn remove_project_keeps_converted_todo() {
+        let (dir, conn) = temp_db();
+        let proj = handle(&conn, "create", &json!({ "name": "删除测试" })).expect("建项目");
+        let pid = proj.get("id").and_then(|v| v.as_str()).unwrap().to_string();
+        let task = handle(&conn, "createTask", &json!({ "projectId": pid, "title": "留下我" })).expect("建任务");
+        let tid = task.get("id").and_then(|v| v.as_str()).unwrap().to_string();
+        let conv = handle(&conn, "convertToTodo", &json!({ "id": tid })).expect("转待办");
+        let todo_id = conv.get("todoId").and_then(|v| v.as_str()).unwrap().to_string();
+
+        handle(&conn, "remove", &json!({ "id": pid })).expect("删项目");
+        let kept = db::scalar_i64(&conn, "SELECT COUNT(*) FROM todo WHERE id = ?", &[json!(todo_id)]).unwrap();
+        assert_eq!(kept, 1, "已转成待办的不随项目删除");
+        let tasks = db::scalar_i64(&conn, "SELECT COUNT(*) FROM project_task WHERE project_id = ?", &[json!(pid)]).unwrap();
+        assert_eq!(tasks, 0, "项目任务应随项目级联删除");
+
+        drop(conn);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn migration_backfills_plan_projects() {
+        let (dir, conn) = temp_db();
+        // 迁移 017 的存量回填：project_plan → project
+        let existing = db::scalar_i64(&conn, "SELECT COUNT(*) FROM project_plan", &[]).unwrap();
+        let projects = db::scalar_i64(&conn, "SELECT COUNT(*) FROM project", &[]).unwrap();
+        assert_eq!(projects, existing, "每条 project_plan 都应有一个对应项目");
+        drop(conn);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
 pub fn handle(conn: &Connection, method: &str, p: &Value) -> Result<Value, ApiError> {
     match method {
+        // 项目计划：Agent 提交计划 |> 清单 + 待办 + 子任务（原样保留）
         "writePlan" => write_plan(conn, p),
         "readPlan" => read_plan(conn, p),
         "updatePlanItem" => update_plan_item(conn, p),
         "planMeta" => plan_meta(conn, p),
         "listPlans" => list_plans(conn),
+        // 项目与项目任务
+        "list" => list_projects(conn, db::boolv(p, "includeArchived").unwrap_or(false)),
+        "get" => get_project(conn, p),
+        "create" => db::with_tx(conn, |tx| create_project(tx, p)),
+        "update" => db::with_tx(conn, |tx| update_project(tx, p)),
+        "archive" => db::with_tx(conn, |tx| set_archived(tx, p, true)),
+        "unarchive" => db::with_tx(conn, |tx| set_archived(tx, p, false)),
+        "remove" => db::with_tx(conn, |tx| remove_project(tx, p)),
+        "board" => board(conn, p),
+        "createTask" => db::with_tx(conn, |tx| create_task(tx, p)),
+        "updateTask" => db::with_tx(conn, |tx| update_task(tx, p)),
+        "moveTask" => db::with_tx(conn, |tx| move_task(tx, p)),
+        "removeTask" => db::with_tx(conn, |tx| remove_task(tx, p)),
+        "convertToTodo" => db::with_tx(conn, |tx| convert_to_todo(tx, p)),
+        "convertToSchedule" => db::with_tx(conn, |tx| convert_to_schedule(tx, p)),
+        "unlink" => db::with_tx(conn, |tx| unlink(tx, p)),
         other => Err(ApiError::not_migrated(&format!("project:{}", other))),
     }
 }

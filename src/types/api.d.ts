@@ -100,12 +100,12 @@ export interface WeatherSetting {
 export interface FeedSetting { defaultInterval: number; keepContent: boolean }
 /** 首页卡片显隐：true 表示在首页显示该卡片 */
 export interface ModulesSetting {
-  dashboard: boolean; weather: boolean; schedule: boolean; todo: boolean
+  dashboard: boolean; weather: boolean; schedule: boolean; todo: boolean; project: boolean
   pomodoro: boolean; feed: boolean; mail: boolean; notice: boolean
 }
 /** 首页卡片布局：x/y 为网格坐标（列 0..2、行从 0 起），w/h 为网格单位（行高 40px，间距 16px） */
 export interface HomeCardLayout {
-  key: 'weather' | 'schedule' | 'todo' | 'pomodoro' | 'feed' | 'mail' | 'notice'
+  key: 'weather' | 'schedule' | 'todo' | 'project' | 'pomodoro' | 'feed' | 'mail' | 'notice'
   x: number
   y: number
   w: number
@@ -119,7 +119,7 @@ export interface HomeSetting {
 /** 桌面挂件：首页卡片「复制」到桌面的独立透明浮窗，一卡一件（id 固定为 w-<card>） */
 export interface WidgetItem {
   id: string
-  card: 'weather' | 'schedule' | 'todo' | 'pomodoro' | 'feed' | 'mail' | 'notice'
+  card: 'weather' | 'schedule' | 'todo' | 'project' | 'pomodoro' | 'feed' | 'mail' | 'notice'
   /** 屏幕坐标（CSS px，主进程按显示器 workArea 夹取） */
   x: number
   y: number
@@ -183,6 +183,34 @@ export interface McpStatus {
   lastError: string | null
 }
 /** 项目计划的只读元信息：待办页计划条与设置页用 */
+/** 项目：项目卡片、看板、首页项目卡共用 */
+export interface ProjectRow {
+  id: string; name: string; description: string; status: string; priority: string
+  color: string | null; progressMode: 'auto' | 'manual'; progressManual: number
+  startDate: string | null; dueDate: string | null; repoPath: string | null
+  sort: number; archivedAt: number | null; createdAt: number; updatedAt: number
+  /** 以下为后端聚合出来的统计与进度（0-100） */
+  taskCount: number; todoCount: number; doingCount: number; blockedCount: number
+  doneCount: number; canceledCount: number; progress: number
+  /** 详情接口才会带上任务列表与本周专注分钟 */
+  tasks?: ProjectTaskRow[]
+  focusMinutes?: number
+}
+
+/** 项目任务：可选地关联一条待办（todoId）与一条日程（scheduleId） */
+export interface ProjectTaskRow {
+  id: string; projectId: string; title: string; notes: string; status: string; priority: string
+  dueAt: number | null; remindBefore: number; estimateMin: number | null; spentMin: number
+  blockedReason: string | null; todoId: string | null; scheduleId: string | null
+  sort: number; startedAt: number | null; completedAt: number | null
+  createdAt: number; updatedAt: number
+  projectName?: string; projectColor?: string | null
+  hasTodo?: boolean; hasSchedule?: boolean
+}
+
+export interface ProjectBoardColumn { status: string; tasks: ProjectTaskRow[] }
+export interface ProjectBoard { columns: ProjectBoardColumn[]; projects: ProjectRow[] }
+
 export interface PlanMeta {
   listId: string; projectKey: string; title: string; summary: string | null
   version: string | null; revision: number; updatedAt: number; source: string
@@ -262,6 +290,40 @@ export interface Api {
   mail: MailApi
   project: {
     planMeta(dto: { listId: string }): Promise<IpcResult<PlanMeta | null>>
+    /** 项目（未归档）列表，带统计与进度 */
+    list(dto?: { includeArchived?: boolean }): Promise<IpcResult<{ items: ProjectRow[] }>>
+    get(dto: { id: string }): Promise<IpcResult<ProjectRow>>
+    create(dto: {
+      name: string; description?: string; status?: string; priority?: string; color?: string | null
+      progressMode?: 'auto' | 'manual'; progressManual?: number; startDate?: string | null
+      dueDate?: string | null; repoPath?: string | null
+    }): Promise<IpcResult<ProjectRow>>
+    update(dto: {
+      id: string; name?: string; description?: string; status?: string; priority?: string
+      color?: string | null; progressMode?: 'auto' | 'manual'; progressManual?: number
+      startDate?: string | null; dueDate?: string | null; repoPath?: string | null
+    }): Promise<IpcResult<ProjectRow>>
+    archive(dto: { id: string }): Promise<IpcResult<{ id: string; archived: boolean }>>
+    unarchive(dto: { id: string }): Promise<IpcResult<{ id: string; archived: boolean }>>
+    remove(dto: { id: string }): Promise<IpcResult<{ id: string }>>
+    /** 看板：任务按四列返回；projectId 可空表示全部项目，allDone 为 true 时已完成列不限近 7 天 */
+    board(dto?: { projectId?: string; allDone?: boolean }): Promise<IpcResult<ProjectBoard>>
+    createTask(dto: {
+      projectId: string; title: string; notes?: string; status?: string; priority?: string
+      dueAt?: number | null; remindBefore?: number; estimateMin?: number | null; blockedReason?: string | null
+    }): Promise<IpcResult<ProjectTaskRow>>
+    updateTask(dto: {
+      id: string; title?: string; notes?: string; status?: string; priority?: string
+      dueAt?: number | null; remindBefore?: number; estimateMin?: number | null
+      spentMin?: number; blockedReason?: string | null; sort?: number
+    }): Promise<IpcResult<ProjectTaskRow>>
+    moveTask(dto: { id: string; status: string }): Promise<IpcResult<ProjectTaskRow>>
+    removeTask(dto: { id: string }): Promise<IpcResult<{ id: string }>>
+    convertToTodo(dto: { id: string }): Promise<IpcResult<{ todoId: string; todo: TodoRow; task: ProjectTaskRow }>>
+    convertToSchedule(dto: { id: string }): Promise<IpcResult<{
+      scheduleId: string; todoId: string | null; schedule: ScheduleRow | null; task: ProjectTaskRow
+    }>>
+    unlink(dto: { id: string; what: 'todo' | 'schedule' }): Promise<IpcResult<ProjectTaskRow>>
   }
   mcp: {
     status(): Promise<IpcResult<McpStatus>>

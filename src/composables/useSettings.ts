@@ -15,7 +15,7 @@ const FALLBACK: AllSettings = {
   feed: { defaultInterval: 360, keepContent: true },
   mail: { autoSyncMin: 15 },
   mcp: { enabled: false, port: null },
-  modules: { dashboard: true, weather: true, schedule: true, todo: true, pomodoro: true, feed: true, mail: true, notice: true },
+  modules: { dashboard: true, weather: true, schedule: true, todo: true, project: true, pomodoro: true, feed: true, mail: true, notice: true },
   home: {
     locked: false,
     layout: [

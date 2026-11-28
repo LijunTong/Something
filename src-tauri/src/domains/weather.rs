@@ -288,7 +288,10 @@ mod tests {
     use super::*;
 
     fn temp_db() -> (std::path::PathBuf, Connection) {
-        let dir = std::env::temp_dir().join(format!("tk-weather-{}", db::uid("t")));
+        // 沙箱里 %TEMP%（AppData）不可写，测试目录放到项目 target 下，随构建产物一起被忽略。
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("target")
+            .join(format!("tk-weather-{}", db::uid("t")));
         std::fs::create_dir_all(&dir).expect("建临时目录");
         let (conn, _applied) = db::open(&dir.join("toolkit.db")).expect("开临时库");
         (dir, conn)
