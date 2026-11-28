@@ -96,7 +96,7 @@ pub fn counts(conn: &Connection) -> Counts {
     c.mail = scalar(conn, "SELECT COUNT(*) FROM mail WHERE read = 0", &[]);
     if let Ok(Some(row)) = crate::db::query_one(
         conn,
-        "SELECT phase, remain_sec FROM pomodoro_state WHERE id = 1",
+        "SELECT phase, remain_sec, ends_at FROM pomodoro_state WHERE id = 1",
         &[],
     ) {
         let phase = row
@@ -104,10 +104,18 @@ pub fn counts(conn: &Connection) -> Counts {
             .and_then(|v| v.as_str())
             .unwrap_or("idle")
             .to_string();
-        let remain = row.get("remainSec").and_then(|v| v.as_i64()).unwrap_or(0);
+        // 番茄钟的相位只有 idle/running/paused/break（见 domains/pomodoro.rs）。
+        // running 时用 ends_at 现算，避免依赖库里可能滞后的 remain_sec，托盘才能逐秒倒数。
+        let mut remain = row.get("remainSec").and_then(|v| v.as_i64()).unwrap_or(0);
+        if phase == "running" {
+            if let Some(ends) = row.get("endsAt").and_then(|v| v.as_i64()) {
+                remain = ((ends - crate::db::now_ms()) / 1000).max(0);
+            }
+        }
         c.pomo = match phase.as_str() {
-            "focus" => Some(("专注中", remain)),
-            "break" | "shortBreak" | "longBreak" => Some(("休息中", remain)),
+            "running" => Some(("专注中", remain)),
+            "paused" => Some(("已暂停", remain)),
+            "break" => Some(("休息中", remain)),
             _ => None,
         };
     }
@@ -281,6 +289,11 @@ pub fn refresh(app: &AppHandle) {
     };
     if let Some(icon) = icon {
         let _ = tray.set_icon(Some(icon));
+    }
+    // 任务栏叠加角标：跟托盘角标同一个数字，0 时清掉（None 会移除 overlay）。
+    if let Some(win) = app.get_webview_window("main") {
+        let overlay = crate::badge::overlay(c.badge());
+        let _ = win.set_overlay_icon(overlay);
     }
 }
 

@@ -4,6 +4,7 @@
 mod api;
 mod autostart;
 mod badge;
+mod crypto;
 mod db;
 mod domains;
 mod mail_net;
@@ -162,11 +163,12 @@ fn main() {
                 tray::show_main(&handle);
             }
 
-            // 托盘角标/菜单每 30 秒对齐一次本地数据（计数变了才重建）
+            // 托盘/任务栏角标每秒对齐一次：番茄钟专注中要逐秒倒数，
+            // 计数没变时 refresh 会走早退（只比一个字符串），空转成本可忽略。
             {
                 let handle_bg = handle.clone();
                 std::thread::spawn(move || loop {
-                    std::thread::sleep(std::time::Duration::from_secs(30));
+                    std::thread::sleep(std::time::Duration::from_secs(1));
                     tray::refresh(&handle_bg);
                 });
             }

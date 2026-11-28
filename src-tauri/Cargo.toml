@@ -21,6 +21,11 @@ ureq = { version = "2", features = ["tls", "json"] }
 native-tls = "0.2"
 base64 = "0.22"
 ed25519-dalek = { version = "2", features = ["pkcs8", "pem"] }
+# 备份加密：AES-256-GCM + PBKDF2-HMAC-SHA256（只用于「数据与存储」的加密备份）
+aes-gcm = "0.10"
+pbkdf2 = "0.12"
+sha2 = "0.10"
+rand = "0.8"
 
 [profile.release]
 codegen-units = 1

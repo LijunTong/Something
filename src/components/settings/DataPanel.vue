@@ -147,8 +147,12 @@ async function onPick(payload: { file: { file: File | null } }) {
     const text = await readFileText(raw)
     let data: { magic?: string; at?: number; counts?: Record<string, number> } = {}
     try { data = JSON.parse(text) } catch (e) { throw new Error('备份文件不是合法 JSON') }
-    const encrypted = data?.magic === 'EFFICIENCY-BACKUP-ENC-1'
-    if (data?.magic !== 'EFFICIENCY-BACKUP-1' && !encrypted) throw new Error('备份文件格式不匹配')
+    const magic = data?.magic || ''
+    // 明文：EFFICIENCY-BACKUP-1；加密：SOMETHING-BACKUP-ENC-N（N 随加密参数升级）
+    const encrypted = magic.startsWith('SOMETHING-BACKUP-ENC-')
+    const outdated = !encrypted && magic.includes('-ENC-')
+    if (magic !== 'EFFICIENCY-BACKUP-1' && !encrypted && !outdated) throw new Error('备份文件格式不匹配')
+    if (outdated) throw new Error('这是旧版（Electron）加密备份，已不再支持；请用旧版导出明文后再导入')
     pendingRestore.value = { text, encrypted, at: data?.at ?? null, counts: data?.counts ?? {} }
     restorePassword.value = ''
     showRestore.value = true
@@ -384,7 +388,9 @@ onMounted(loadStorage)
         <n-descriptions-item label="备份时间">
           {{ pendingRestore.at ? new Date(pendingRestore.at).toLocaleString('zh-CN') : '未记录' }}
         </n-descriptions-item>
-        <n-descriptions-item label="包含表">{{ Object.keys(pendingRestore.counts || {}).length }} 张</n-descriptions-item>
+        <n-descriptions-item label="包含表">
+          {{ pendingRestore.encrypted ? '加密包内（恢复后可见）' : Object.keys(pendingRestore.counts || {}).length + ' 张' }}
+        </n-descriptions-item>
       </n-descriptions>
       <n-alert type="warning" :bordered="false" class="set-result">
         恢复会覆盖当前全部数据。系统会先自动拍一份当前数据快照，恢复异常时可用于回退。

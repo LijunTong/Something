@@ -132,12 +132,88 @@ pub fn compose(base: &Image<'_>, count: u32) -> Option<Image<'static>> {
     Some(Image::new_owned(buf, w as u32, h as u32))
 }
 
+
+/// 任务栏叠加角标：单独画一张 32×32 透明底的「红圆 + 白色数字」。
+///
+/// 托盘图标只能整张覆盖，任务栏 overlay 则是叠在应用图标右下角的小图，
+/// 所以这里不复制应用图标，直接给一个透明底的纯角标。
+pub fn overlay(count: u32) -> Option<Image<'static>> {
+    if count == 0 {
+        return None;
+    }
+    let size: usize = 32;
+    let mut buf = vec![0u8; size * size * 4];
+    let glyph_list = glyphs(count);
+    let longest = glyph_list.len();
+    // 圆直径占满整张图（留 1px 边给抗锯齿），数字最大可用宽度是直径的 ~80%
+    let diameter = size - 2;
+    let mut scale = (diameter / 7).max(2);
+    while scale > 1 && (longest * 4 - 1) * scale + 2 > diameter - 4 {
+        scale -= 1;
+    }
+    let text_w = (longest * 4 - 1) * scale;
+    let text_h = 5 * scale;
+    let cx = size as f32 / 2.0;
+    let cy = size as f32 / 2.0;
+    let r = diameter as f32 / 2.0;
+    let r2 = (r - 0.4) * (r - 0.4);
+    for y in 0..size {
+        for x in 0..size {
+            let dx = x as f32 + 0.5 - cx;
+            let dy = y as f32 + 0.5 - cy;
+            if dx * dx + dy * dy <= r2 {
+                blend(&mut buf, (y * size + x) * 4, BADGE);
+            }
+        }
+    }
+    let tx = (size as i32 - text_w as i32) / 2;
+    let ty = (size as i32 - text_h as i32) / 2;
+    for (gi, glyph) in glyph_list.iter().enumerate() {
+        for (row, bits) in glyph.iter().enumerate() {
+            for col in 0..3 {
+                if bits & (1 << (2 - col)) == 0 {
+                    continue;
+                }
+                for sy in 0..scale {
+                    for sx in 0..scale {
+                        let px = tx + (gi * 4 + col) as i32 * scale as i32 + sx as i32;
+                        let py = ty + row as i32 * scale as i32 + sy as i32;
+                        if px < 0 || py < 0 || px >= size as i32 || py >= size as i32 {
+                            continue;
+                        }
+                        blend(&mut buf, (py as usize * size + px as usize) * 4, INK);
+                    }
+                }
+            }
+        }
+    }
+    Some(Image::new_owned(buf, size as u32, size as u32))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     fn base(w: u32, h: u32) -> Image<'static> {
         Image::new_owned(vec![0u8; (w * h * 4) as usize], w, h)
+    }
+
+    #[test]
+    fn overlay_is_transparent_corner_and_red_center() {
+        assert!(overlay(0).is_none());
+        let img = overlay(5).expect("overlay");
+        assert_eq!((img.width(), img.height()), (32, 32));
+        let px = img.rgba();
+        // 左上角在圆外：叠在任务栏上不能出现一块方块底
+        assert_eq!(px[3], 0, "corner should be transparent");
+        // 圆心会被数字盖住，取圆内、数字上方的点验证红底
+        let red = ((4 * 32) + 16) * 4;
+        assert!(px[red] > 180 && px[red + 1] < 120 && px[red + 2] < 120, "circle should be red");
+        let whites = px
+            .chunks(4)
+            .filter(|p| p[0] > 230 && p[1] > 230 && p[2] > 230 && p[3] > 200)
+            .count();
+        assert!(whites > 10, "digits should be drawn, got {whites}");
     }
 
     #[test]

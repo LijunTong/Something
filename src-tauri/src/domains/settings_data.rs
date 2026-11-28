@@ -1,8 +1,8 @@
 // 设置域 · 数据管理：本地存储统计、备份/恢复、导出与清理。
 //
-// 对照 electron/services/settings.cjs 的同名方法。两条与生俱来的差异：
-// 1. Rust 版不做 AES 加密（没有引入额外依赖），备份只写明文 JSON：带密码的备份请求、
-//    恢复加密包，都明确报 BACKUP_ENCRYPTED_UNSUPPORTED，而不是静默写成明文或假装恢复成功。
+// 对照 electron/services/settings.cjs 的同名方法。两点差异：
+// 1. 加密备份用本项目自己的信封格式（见 crate::crypto）：AES-256-GCM + PBKDF2-HMAC-SHA256，
+//    只认新格式；Electron 1.0.x 的旧加密包明确报错，不做半成品恢复。
 // 2. 备份必须保留原始 snake_case 列名：恢复时是按列名拼 INSERT 的，db::query 会把键
 //    转成驼峰，因此这里自己读 column_names()，不走 db::query。
 use crate::db::{self, ApiError};
@@ -261,15 +261,25 @@ fn storage(conn: &Connection, data_dir: &Path, db_file: &Path) -> Result<Value, 
 // ---------- 备份 / 列表 ----------
 
 fn backup(conn: &Connection, data_dir: &Path, p: &Value) -> Result<Value, ApiError> {
-    // 带密码的备份请求 = 用户明确要加密：Rust 版没有 AES，直接报错，绝不静默写明文。
-    // restore 前的自动快照不带密码，不会被这里拦下。
-    if db::s(p, "password").map(|s| !s.is_empty()).unwrap_or(false) {
-        return Err(ApiError::invalid("BACKUP_ENCRYPTED_UNSUPPORTED"));
-    }
+    // 带密码 = 用户明确要加密；不带密码就写明文（恢复前的自动快照走这条路，不能被拦）。
+    let password = db::s(p, "password").unwrap_or_default();
     let dir = backup_dir(conn, data_dir, Some(p));
     std::fs::create_dir_all(&dir).map_err(|e| ApiError::new("BACKUP_DIR_FAILED", e.to_string()))?;
-    let body = serde_json::to_string(&dump(conn)?)
+    let mut plain = dump(conn)?;
+    if let Some(obj) = plain.as_object_mut() {
+        // 明文包里也写 encrypted:false，备份列表不用打开文件就能标出来。
+        obj.insert("encrypted".to_string(), json!(false));
+    }
+    let text = serde_json::to_string(&plain)
         .map_err(|e| ApiError::new("BACKUP_DUMP_FAILED", e.to_string()))?;
+    let (body, encrypted) = if password.is_empty() {
+        (text, false)
+    } else {
+        let sealed = crate::crypto::seal(&text, &password)?;
+        let out = serde_json::to_string(&sealed)
+            .map_err(|e| ApiError::new("BACKUP_DUMP_FAILED", e.to_string()))?;
+        (out, true)
+    };
     let now = db::now_ms();
     let off = local_offset_min(conn);
     // 同一秒内可能连续备份（恢复前的自动快照就紧挨着用户手动点的备份），
@@ -309,7 +319,7 @@ fn backup(conn: &Connection, data_dir: &Path, p: &Value) -> Result<Value, ApiErr
         "path": path_text,
         "name": name,
         "bytes": body.len(),
-        "encrypted": false,
+        "encrypted": encrypted,
         "at": now,
         "pruned": pruned,
     }))
@@ -334,7 +344,16 @@ fn backups(conn: &Connection, data_dir: &Path) -> Result<Value, ApiError> {
                 .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
                 .map(|d| d.as_millis() as i64)
                 .unwrap_or(0);
-            // Rust 版不做 AES 解密：加密包会在 restore 时明确报错，这里统一标未加密。
+            // 只看文件头就知道是不是加密包，不用整份读进来。
+            let mut head = String::new();
+            if let Ok(mut f) = std::fs::File::open(entry.path()) {
+                use std::io::Read;
+                let mut buf = [0u8; 512];
+                if let Ok(n) = f.read(&mut buf) {
+                    head = String::from_utf8_lossy(&buf[..n]).to_string();
+                }
+            }
+            let encrypted = head.contains(crate::crypto::MAGIC) || head.contains("\"encrypted\": true");
             files.push((
                 at,
                 json!({
@@ -342,7 +361,7 @@ fn backups(conn: &Connection, data_dir: &Path) -> Result<Value, ApiError> {
                     "name": name,
                     "bytes": meta.len(),
                     "at": at,
-                    "encrypted": false,
+                    "encrypted": encrypted,
                 }),
             ));
         }
@@ -369,14 +388,22 @@ fn restore(conn: &Connection, data_dir: &Path, p: &Value) -> Result<Value, ApiEr
             None => return Err(ApiError::invalid("BACKUP_SOURCE_REQUIRED")),
         },
     };
-    let data: Value =
+    let mut data: Value =
         serde_json::from_str(&text).map_err(|_| ApiError::invalid("BACKUP_INVALID_JSON"))?;
-    let magic = data.get("magic").and_then(|v| v.as_str()).unwrap_or_default();
-    // 加密包不做半成品恢复：Rust 版没有 AES，明确告诉用户换 Electron 版解或重新导出明文。
-    // 用子串判断兼容 EFFICIENCY-BACKUP-ENC-1 与 ...-1-ENC- 两种写法。
-    if magic.contains("-ENC-") {
-        return Err(ApiError::invalid("BACKUP_ENCRYPTED_UNSUPPORTED"));
+    // 加密包先解包成明文 JSON，再走同一套恢复流程。
+    if crate::crypto::is_encrypted(&data) {
+        let password = db::s(p, "password").unwrap_or_default();
+        let plain = crate::crypto::open(&data, &password)?;
+        data = serde_json::from_str(&plain)
+            .map_err(|_| ApiError::invalid("BACKUP_INVALID_JSON"))?;
+    } else if crate::crypto::looks_encrypted(&data) {
+        // 旧版（Electron 1.0.x）的加密包：格式已不再支持，直接说清楚，别假装能恢复。
+        return Err(ApiError::new(
+            "BACKUP_ENCRYPTED_OUTDATED",
+            "这是旧版加密备份，已不再支持；请用旧版导出明文后再导入。".to_string(),
+        ));
     }
+    let magic = data.get("magic").and_then(|v| v.as_str()).unwrap_or_default();
     if magic != MAGIC || !data.get("tables").map(|v| v.is_object()).unwrap_or(false) {
         return Err(ApiError::invalid("BACKUP_INVALID_FORMAT"));
     }
