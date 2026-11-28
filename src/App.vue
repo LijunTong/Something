@@ -3,7 +3,6 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { NConfigProvider, NLoadingBarProvider, NDialogProvider, NNotificationProvider, NMessageProvider, darkTheme, zhCN, dateZhCN, NAlert } from 'naive-ui'
 import { useAppStore } from '@/stores/app'
 import UpdateCenter from '@/components/UpdateCenter.vue'
-import BootSkeleton from '@/components/BootSkeleton.vue'
 import { blendColor, buildOverrides, mixColor } from '@/theme/naive'
 
 const store = useAppStore()
@@ -144,8 +143,9 @@ onBeforeUnmount(() => {
       <n-dialog-provider>
         <n-notification-provider>
           <n-message-provider>
-            <BootSkeleton v-if="!store.ready" />
-            <template v-else>
+            <!-- 数据没就绪前什么都不渲染：这段时间由 index.html 的首帧骨架（#boot）盖住，
+                 比「先渲染一个骨架组件、再被真界面顶掉」更稳（后者要等懒加载的页面组件）。 -->
+            <template v-if="store.ready">
               <n-alert v-if="lastError" type="error" closable style="position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:9999;max-width:720px" @close="lastError = null">
                 <div style="font-weight:600">{{ lastError.message }}</div>
                 <div v-if="lastError.info" style="font-size:12px;margin-top:4px">{{ lastError.info }}</div>

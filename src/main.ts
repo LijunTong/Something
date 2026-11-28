@@ -1,4 +1,5 @@
 import { createApp } from 'vue'
+import { nextTick } from 'vue'
 import { createPinia } from 'pinia'
 import App from './App.vue'
 import router from './router'
@@ -38,11 +39,18 @@ app.mount('#app')
 const bootT0 = performance.now()
 if (import.meta.env.DEV) console.info('[boot] 模块就绪 ' + Math.round(bootT0) + 'ms')
 
-// index.html 里的首帧骨架块（避免挂载前白屏）到这里功成身退。
-document.getElementById('boot')?.remove()
-if (import.meta.env.DEV) console.info('[boot] 已挂载 ' + Math.round(performance.now()) + 'ms')
-
+// index.html 里的首帧骨架块（避免挂载前白屏）不能在这里撤：
+// 挂载只说明 Vue 起来了，懒加载的当前页组件可能还在下载，这时撤层会露出一片空白。
+// 改成「本地数据就绪 + 首次导航把路由组件取回来 + 这一帧画完」再撤。
 const store = useAppStore(pinia)
-void store.init().then(() => {
-  if (import.meta.env.DEV) console.info('[boot] 本地数据就绪 ' + Math.round(performance.now()) + 'ms')
-})
+const dropBoot = () => {
+  document.getElementById('boot')?.remove()
+  if (import.meta.env.DEV) console.info('[boot] 骨架撤下 ' + Math.round(performance.now()) + 'ms')
+}
+if (import.meta.env.DEV) console.info('[boot] 已挂载 ' + Math.round(performance.now()) + 'ms')
+void Promise.all([store.init(), router.isReady()]).then(() => nextTick(() => {
+  if (import.meta.env.DEV) console.info('[boot] 本地数据与首页就绪 ' + Math.round(performance.now()) + 'ms')
+  requestAnimationFrame(() => requestAnimationFrame(dropBoot))
+}))
+// 兜底：万一首屏某一步卡死，15 秒后也把骨架撤掉，别让应用永远停在骨架上。
+setTimeout(dropBoot, 15000)

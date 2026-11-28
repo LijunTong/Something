@@ -107,11 +107,14 @@
     </div>
   </div>
   <script>
-    // 骨架的 DOM 已经解析完（这段脚本就在 #boot 之后），立刻让窗口露面：
+    // 骨架的 DOM 已经解析完（这段脚本就在 #boot 之后），等它真的画进合成器再让窗口露面：
     // 窗口在 conf 里是 visible:false，显示时机挪到这里，用户看到的第一帧就是骨架，
-    // 不存在「先一块纯色底、再刷出内容」的闪动。
-    // 用 setTimeout 而不是 requestAnimationFrame：窗口隐藏时 rAF 可能被 WebView2 挂起。
-    setTimeout(function () {
+    // 不会先黑一下（WebView2 首帧之前那块是黑的，窗口底色盖不住 WebView 自己的表面）。
+    // rAF 在隐藏窗口里可能被节流，所以加一个 400ms 兜底：哪个先到先用哪个。
+    var bootShown = false
+    function bootShow() {
+      if (bootShown) return
+      bootShown = true
       try {
         var internals = window.__TAURI_INTERNALS__
         if (internals && internals.invoke) {
@@ -119,7 +122,11 @@
           console.info('[boot] 首帧骨架已上屏 ' + Math.round(performance.now()) + 'ms')
         }
       } catch (e) {}
-    }, 0)
+    }
+    requestAnimationFrame(function () {
+      requestAnimationFrame(bootShow)
+    })
+    setTimeout(bootShow, 400)
   </script>
   <script type="module" src="/src/main.ts"></script>
 </body>
