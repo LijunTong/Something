@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "dev": "set \"WEBVIEW2_USER_DATA_FOLDER=%CD%\\tmp\\wv-dev\" && set \"TK_DATA_DIR=%CD%\\.data\" && tauri dev",
+    "dev:sandbox": "set \"WEBVIEW2_USER_DATA_FOLDER=%CD%\\tmp\\wv-sandbox\" && set \"TK_DATA_DIR=%CD%\\tmp\\dev-data\" && tauri dev",
     "dev:vite": "vite",
     "build": "vite build",
     "preview": "vite preview",

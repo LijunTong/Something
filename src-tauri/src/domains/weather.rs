@@ -278,3 +278,51 @@ pub fn handle(conn: &Connection, method: &str, p: &Value) -> Result<Value, ApiEr
         other => Err(ApiError::not_migrated(&format!("weather:{}", other))),
     }
 }
+
+/// 缓存读写回归：临时目录建库，跑一遍「加城市 → 写 7 类快照 → 读回」。
+/// 这条链路就是只读库时抛 `attempt to write a readonly database` 的那几条写语句
+/// （`UPDATE weather_city` / `INSERT OR REPLACE INTO weather_cache`），
+/// 不依赖 WebView 与网络，可在受限环境里直接 `cargo test` 验证。
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn temp_db() -> (std::path::PathBuf, Connection) {
+        let dir = std::env::temp_dir().join(format!("tk-weather-{}", db::uid("t")));
+        std::fs::create_dir_all(&dir).expect("建临时目录");
+        let (conn, _applied) = db::open(&dir.join("toolkit.db")).expect("开临时库");
+        (dir, conn)
+    }
+
+    #[test]
+    fn cache_write_then_read_round_trip() {
+        let (dir, conn) = temp_db();
+
+        let city = add_city(&conn, &json!({ "name": "测试城" })).expect("加城市");
+        let city_id = city.get("id").and_then(|v| v.as_str()).expect("城市 id").to_string();
+        assert!(read_cache(&conn, &city_id).unwrap().is_none(), "新城市不该有缓存");
+
+        let mut snap = serde_json::Map::new();
+        for kind in KINDS.iter() {
+            snap.insert((*kind).to_string(), json!({ "kind": *kind, "v": 1 }));
+        }
+        write_cache(&conn, &city_id, &Value::Object(snap)).expect("写缓存");
+
+        let (data, at) = read_cache(&conn, &city_id).unwrap().expect("7 类齐全应命中");
+        assert!(at > 0, "fetched_at 应写入：{}", at);
+        for kind in KINDS.iter() {
+            assert_eq!(
+                data.get(*kind).and_then(|v| v.get("kind")).and_then(|v| v.as_str()),
+                Some(*kind),
+                "{} 类应读回",
+                kind
+            );
+        }
+
+        // 二次写入走 INSERT OR REPLACE，不应因主键冲突失败
+        write_cache(&conn, &city_id, &json!({ "now": { "kind": "now", "v": 2 } })).expect("覆盖写缓存");
+
+        drop(conn);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}

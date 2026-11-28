@@ -407,7 +407,8 @@ npm run dev                                  # 起开发模式（Vite + Rust，�
 - 不要把 `target/release/something.exe` 直接在 target 目录里跑：WebView2 会报 `0x8000FFFF 灾难性故障`；复制到别的目录（如 `D:\Softwares\Something\`）或用安装包装好再跑。
 - 上一实例没退干净时 WebView2 报 `0x800700AA 资源在使用中`，先 `Stop-Process msedgewebview2,something`。
 - 开发（`npm run dev`，debug 构建）的数据目录是仓库内 `.data`（`dev` 脚本设 `TK_DATA_DIR=%CD%\.data`，直接跑 debug exe 时 `data_dir()` 也默认取它），与安装版的 `%APPDATA%\Something` 完全隔离；要换目录用 `TK_DATA_DIR` 覆盖。
-- 若启动的终端处于**受限沙箱**（低完整性级别，例如由 AI 代理代跑），即使目录在仓库内也可能写不进去：这种进程只能写低完整性标签的路径，`%APPDATA%\Something` 与 `.data` 都是中完整性标签，写第一条语句就报 `attempt to write a readonly database`（读没问题，所以界面能开、只有天气这类要写缓存的取数失败）。此时把 `TK_DATA_DIR` 指到 `tmp/` 下的子目录，或在自己的终端里跑 `npm run dev` 即可。
+- 若启动的终端处于**受限沙箱**（低完整性级别，例如由 AI 代理代跑），即使目录在仓库内也可能写不进去：这种进程只能写低完整性标签的路径，`%APPDATA%\Something` 与 `.data`、`.git` 都是中完整性标签，写第一条语句就报 `attempt to write a readonly database`（读没问题，所以界面能开、只有天气这类要写缓存的取数失败）。这种情况改用 `npm run dev:sandbox`（数据目录指向 `tmp/dev-data`，沙箱可写、随时可删），或在自己的终端里跑 `npm run dev`。
+- 回归测试不依赖能否写 `.data`：`cargo test`（Rust 侧，临时目录建库）与 `npx vue-tsc --noEmit` / `npm run build` 在受限环境里都能跑；需要真实 UI 的 CDP 自测仍要有界面的会话。
 
 ## 打包
 
