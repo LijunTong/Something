@@ -239,7 +239,7 @@ npm run build           # 构建通过
 | 断言 | `Runtime.evaluate` + `awaitPromise: true, returnByValue: true`，表达式里用 `window.api.<domain>.<method>()` 直调，返回 JSON |
 | 截图 | `Page.captureScreenshot`，隐藏窗口可用；需要视觉复核时用它，不要为了让窗口可见而打断用户 |
 | 数据安全 | 测试不得改动用户数据；确需临时改（如换强调色、加挂件）必须在同一脚本末尾改回或删除，并再读一次确认 |
-| 脚本位置 | 放系统临时目录或仓库根的 `.tmp-*.mjs`（`.gitignore` 已覆盖 `.tmp-*`），不提交进仓库 |
+| 脚本位置 | 放仓库根的 `tmp/` 目录（已 gitignore），文件名随意；不再散落在仓库根目录，也不提交进仓库 |
 | 反模式 | 不要用 Chromium 的 `--headless` 参数；不要在命令线程里同步 `WebviewWindowBuilder::build()`（会让 invoke 永久挂起），要用 `run_on_main_thread` |
 | 结果自证 | 验证「窗口确实隐藏」：按窗口类名 `Tauri Window` 枚举再查 `IsWindowVisible`；`Get-Process ... MainWindowHandle` 会指向辅助窗口 `Tao Thread Event Target`，不可用作判据 |
 
@@ -253,7 +253,7 @@ import { spawn } from 'node:child_process'
 const EXE = 'D:/Softwares/Something/something-dev.exe'   // 先从 target/release 复制过来
 const PORT = 9229
 const env = { ...process.env }
-env.TK_DATA_DIR = 'E:/AIAgentWorkspace/Project/Something/.tmp-probe-data'
+env.TK_DATA_DIR = 'E:/AIAgentWorkspace/Project/Something/tmp/probe-data'
 env.WEBVIEW2_USER_DATA_FOLDER = 'C:\\tmp\\wv-probe'
 env.WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = `--remote-debugging-port=${PORT}`
 

@@ -9,7 +9,8 @@ dist-electron/
 *.db-wal
 *.db-shm
 
-# 日志与临时文件
+# 临时产物统一放 tmp/（探针脚本、日志、截图、数据库副本、实验包）
+tmp/
 *.log
 .vite-dev.log
 .vite-only.log
