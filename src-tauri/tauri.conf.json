@@ -4,6 +4,9 @@
   "version": "2.0.0",
   "identifier": "com.something.desktop",
   "build": {
+    "beforeDevCommand": "npm run dev:vite",
+    "devUrl": "http://localhost:5173",
+    "beforeBuildCommand": "npm run build",
     "frontendDist": "../dist"
   },
   "app": {

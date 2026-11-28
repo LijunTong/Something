@@ -384,23 +384,26 @@ build/               应用图标
 
 ```bash
 npm install                                  # 只装前端构建依赖
-npm run build                                # 产出 dist/，Tauri 前端加载它
-cd src-tauri && cargo run                    # 起桌面应用（首次编译较慢）
+npm run dev                                  # 起开发模式（Vite + Rust，自动打开窗口）
 ```
 
 其他命令：
 
 | 命令 | 作用 |
 | --- | --- |
-| `npm run dev:vite` | 只起 Vite，浏览器里预览界面（无 IPC 时走 fallback） |
+| **`npm run dev`** | **日常开发用这个**：自动起 Vite(5173) + 编译 Rust + 打开应用窗口，改前端即时热更新，改 Rust 自动重编重启 |
+| `npm run dev:vite` | 只起 Vite，浏览器里预览界面（没有 `window.api`，各页走 fallback 空态） |
 | `npm run build` | 构建前端到 `dist/` |
 | `npm run typecheck` | TypeScript 类型检查（`vue-tsc --noEmit`） |
-| `npm run tauri:dev` | Vite + Tauri 一起起（需已安装 tauri-cli） |
-| `npm run tauri:build` | 出 NSIS 安装包 |
+| `npm run tauri:dev` | 同 `npm run dev`（旧名保留） |
+| `npm run tauri:build` | 出 NSIS 安装包（等价于 `npm run build` + `cargo tauri build`） |
+
+`dev` / `tauri:dev` / `tauri:build` 这三个脚本内部已经处理好两件容易踩的事：把 `%USERPROFILE%\.cargo\bin` 临时加进 `PATH`（Rust 装了但没在 PATH 里），以及把 WebView2 用户数据目录指到 `tmp/wv-dev`（避免和安装版抢同一个数据目录而报 `0x800700AA`）。
 
 常见环境问题：
 
-- 编译必须用 MSVC 工具链：`rustup default stable-x86_64-pc-windows-msvc`，`TMP=C:\tmp`（写成 `/c/tmp` 会让链接器找不到临时目录）。
+- 编译必须用 MSVC 工具链：仓库里 `src-tauri/rust-toolchain.toml` 已固定 `stable-x86_64-pc-windows-msvc`，无需改全局 `rustup default`。`TMP=C:\tmp`（写成 `/c/tmp` 会让链接器找不到临时目录）。
+- 首次 `npm run dev` 要编 debug 版依赖（约 3–5 分钟），之后增量只要几秒到几十秒；`src-tauri/Cargo.toml` 里 `[profile.dev] debug = false` 是为了绕开 cl 14.4x 在 `/Z7` 下编 sqlite3.c 报的 `D8050`。
 - 不要把 `target/release/something.exe` 直接在 target 目录里跑：WebView2 会报 `0x8000FFFF 灾难性故障`；复制到别的目录（如 `D:\Softwares\Something\`）或用安装包装好再跑。
 - 上一实例没退干净时 WebView2 报 `0x800700AA 资源在使用中`，先 `Stop-Process msedgewebview2,something`。
 - 开发数据目录可用 `TK_DATA_DIR` 指向仓库 `.data`，与安装版（`%APPDATA%\Something`）隔离。
@@ -408,9 +411,7 @@ cd src-tauri && cargo run                    # 起桌面应用（首次编译较
 ## 打包
 
 ```bash
-npm run build
-cd src-tauri
-RUSTUP_TOOLCHAIN=stable-x86_64-pc-windows-msvc cargo tauri build --bundles nsis
+npm run tauri:build          # = npm run build + cargo tauri build --bundles nsis
 ```
 
 产物在 `src-tauri/target/release/bundle/nsis/Something_<version>_x64-setup.exe`，复制到 `release/` 即为发布件。安装器基于 WebView2 引导（`embedBootstrapper`，不内置完整运行时，因此安装包约 5MB），`installMode: currentUser` 装到用户目录并允许自选安装目录；`nsis/hooks.nsh` 在安装前会结束旧进程并静默卸载旧 Electron 版，升级不丢数据。

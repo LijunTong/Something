@@ -27,6 +27,11 @@ pbkdf2 = "0.12"
 sha2 = "0.10"
 rand = "0.8"
 
+# 开发构建关闭调试信息：cl 14.4x 在 /Z7 下编 sqlite3.c 会报 D8050（无法执行 c1.dll），
+# 关掉 debuginfo 后 cc-rs 不再传 -Z7，`npm run dev` 才能一次编译通过。
+[profile.dev]
+debug = false
+
 [profile.release]
 codegen-units = 1
 lto = true
