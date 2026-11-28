@@ -20,7 +20,9 @@ const SUBSCRIPTION_PREFIX = /^(on|subscribe|watch|listen)/
 const TOP_EVENTS: Record<string, string> = {
   onUpdateProgress: 'update-progress',
   onDataChanged: 'data-changed',
-  onNavigate: 'navigate',
+  onNavigate: 'app-navigate',
+  onWindowMaximized: 'window-maximized',
+  onWidgetDragOut: 'widget-drag-out',
 }
 
 function internals(): Internals | null {

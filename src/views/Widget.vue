@@ -13,7 +13,7 @@ import '@/styles/widget.css'
 /**
  * 桌面挂件窗口的渲染入口。
  *
- * 这个窗口由 electron/widget.cjs 用「同一个 dist + hash 路由 /widget/<card>」拉起，
+ * 这个窗口由 Rust 侧 src-tauri/src/domains/widget.rs 用「同一个 dist + hash 路由 /widget/<card>」拉起，
  * 因此和主窗口共享组件与主题，但**不能**就地跳转：一次 push 会把挂件窗口变成整页应用。
  * 所以这里挂一个路由守卫，把卡片内部的跳转转给主窗口（widget.navigateMain）。
  *
@@ -41,7 +41,7 @@ const menuY = ref(0)
 const opaque = computed(() => settings.value.widgets?.useTransparent === false)
 const locked = computed(() => (item.value ? item.value.locked : false))
 
-/** 尺寸下限与主进程 electron/widget.cjs 的 MIN_W/MIN_H 一致；最终值仍由主进程钳制 */
+/** 尺寸下限与 Rust 侧 widget.rs 的 MIN_W/MIN_H 一致；最终值仍由 Rust 侧钳制 */
 const MIN_W = 260
 const MIN_H = 220
 const DEFAULT_W = 360

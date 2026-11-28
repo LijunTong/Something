@@ -144,26 +144,26 @@ src/styles/
 
 | 层 | 约束 |
 | --- | --- |
-| 桌面容器 | Electron，`contextIsolation: true`，渲染进程无 Node 权限 |
+| 桌面容器 | Tauri 2（Rust 主进程 + WebView2），渲染进程无 Node/Rust 直连权限 |
 | UI | Vue 3 组合式 API + `<script setup lang="ts">` |
 | 组件库 | Naive UI（2.45.x），按需引入，禁止整包 `import * as naive` |
 | 状态 | Pinia 薄层，只放 UI 态与视图缓存；**业务数据不进 Pinia 常驻** |
-| 数据库 | SQLite（better-sqlite3），**只在主进程访问** |
-| 通信 | 渲染进程只能通过 `window.api.<domain>.<method>()`，禁止通用 `invoke(channel)` 透传 |
-| 校验 | 所有 IPC 入参在主进程用 zod 校验，非法入参返回结构化错误 |
-| 语言 | TypeScript，禁止新增 `.js` 源文件（Electron 主进程 CJS 除外） |
+| 数据库 | SQLite（rusqlite，bundled），**只在 Rust 侧访问** |
+| 通信 | 渲染进程只能通过 `window.api.<domain>.<method>()`（内部统一走 `api_call` 单命令），禁止页面直接 `invoke` 任意命令 |
+| 校验 | 所有 `api_call` 入参在 Rust 侧按域校验，非法入参返回结构化 `{code,message}` |
+| 语言 | 前端 TypeScript，禁止新增 `.js` 源文件；主进程为 Rust（`src-tauri/src/`） |
 
 ### 4.1 IPC 与数据访问铁律
 
 1. **渲染进程不得直接读写数据库**，哪怕技术上可行。
-2. 新增能力必须走：`preload 白名单` → `ipc/registry` → `services/*` → `db`。
-3. 每个 domain 一个 service 文件，SQL 只写在 service 里，视图组件里不出现 SQL。
-4. 写操作统一包在 `withTx()` 事务内。
-5. 嵌套调用时用内部 `xxxRaw()` 避免重复开事务。
+2. 新增能力必须走：`window.api` 类型声明 → `src-tauri/src/api.rs` 白名单分派 → `domains/*.rs` → `db.rs`。
+3. 每个 domain 一个 Rust 模块（`domains/<domain>.rs`），SQL 只写在模块里，视图组件里不出现 SQL。
+4. 写操作统一包在 `db::with_tx()` 事务内。
+5. 嵌套调用时用内部 `xxx_raw()` 避免重复开事务。
 
 ### 4.2 无 IPC 环境（浏览器预览）
 
-所有 `call()` 必须提供 fallback，保证在没有 Electron 的浏览器里页面仍可渲染：
+所有 `call()` 必须提供 fallback，保证在没有 Tauri 容器（普通浏览器打开 `npm run dev`）时页面仍可渲染：
 
 ```ts
 const rows = await call(() => window.api.todo.list({}), [] as TodoRow[])
@@ -207,7 +207,7 @@ const rows = await call(() => window.api.todo.list({}), [] as TodoRow[])
 
 ### 5.4 语义色与图标
 
-- 蓝绿表示正常/本地/进行，橙色只表示提醒、待取件、异常。
+- 蓝绿表示正常/本地/进行，橙色只表示提醒、到期、异常。
 - 状态色按 WCAG AA 校准：成功 `#146c33`、警告 `#9a3412`、错误 `#b91c1c`（深色主题另有提亮值，见 `darkOverrides.common`）。
 - 所有图标为线性 SVG，统一走 `<AppIcon>` / `<svg><use href="#i-xxx"/></svg>`。
 
@@ -222,7 +222,7 @@ npx vue-tsc --noEmit    # 类型检查通过
 npm run build           # 构建通过
 ```
 
-涉及页面的改动，还必须用 6.1 的无头方式跑一次真实渲染断言（脚本错误、元素是否存在、交互后的状态变化、对比度与布局）。
+涉及页面的改动，还必须用 6.1 的无头方式跑一次真实渲染断言（脚本错误、元素是否存在、交互后的状态变化、对比度与布局）；主进程改动还要 `cargo build --release` 通过。
 
 未验证不得声称完成；没跑就说「未验证」，不要写成通过。
 
@@ -232,36 +232,38 @@ npm run build           # 构建通过
 
 | 项 | 要求 |
 | --- | --- |
-| 启动方式 | `TK_HEADLESS=1` + `--remote-debugging-port=PORT --no-sandbox`，直接 spawn `node_modules/electron/dist/electron.exe` |
-| 开关实现 | `electron/main.cjs:38` `const HEADLESS = process.env.TK_HEADLESS === '1'`；`:182` `showMainWindow()` 早退、`:313` `ready-to-show` 不 show、`:310` `backgroundThrottling: !HEADLESS` 防隐藏时定时器降频 |
-| 驱动方式 | CDP：`http://127.0.0.1:PORT/json/list` 取页面 `webSocketDebuggerUrl`，用 Node 内置 `fetch` / `WebSocket` 手写，**禁止**引入 playwright / puppeteer / selenium / cypress |
-| 断言 | `Runtime.evaluate` + `awaitPromise: true, returnByValue: true`，表达式返回 JSON 字符串；多步操作用 `async` 立即执行函数 |
-| 截图 | `Page.captureScreenshot`；隐藏窗口在 Windows 实测可用（1440×900 约 130KB，非黑图），需要视觉复核时用它，不要为了截图去显示窗口 |
-| 数据安全 | 测试不得改动用户数据；确需临时改（如换强调色验证联动）必须在同一脚本末尾写回原值，并再读一次确认 |
-| 脚本位置 | 放系统临时目录（如 `C:\Users\<user>\AppData\Local\Temp\probe.mjs`），不提交进仓库 |
-| 反模式 | 不要用 Chromium 的 `--headless` 参数（Electron 不认，窗口照样弹）；不要靠 `win.hide()` 之后继续断言「看不见」—— 用下面的句柄检查 |
-| 结果自证 | 验证「窗口确实没弹」：`powershell -NoProfile -Command "Get-Process electron | ForEach-Object { $_.MainWindowHandle }"`，全部为 `0` 即无头成功；有非 0 值说明跑成了有窗模式 |
+| 启动方式 | 直接 spawn 构建产物 `src-tauri/target/release/something.exe`，用环境变量 `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS="--remote-debugging-port=PORT"` 开 CDP |
+| 数据隔离 | `TK_DATA_DIR=<临时目录>` 让应用读测试库副本，**不碰真实 `%APPDATA%\Something`**；`WEBVIEW2_USER_DATA_FOLDER=C:\tmp\wv-<n>` 避免上一个实例的 profile 锁（报 `0x800700AA 请求的资源在使用中`） |
+| 手动建窗 | WebView2 只在 GUI 会话里正常：从 `src-tauri/target/release/` 原地启动会 `E_UNEXPECTED`，必须先把 exe 复制到别处（如 `D:\Softwares\Something\something-dev.exe`）再跑 |
+| 驱动方式 | CDP：`http://127.0.0.1:PORT/json/list` 取页面 `webSocketDebuggerUrl`（页面是 `tauri.localhost`），用 Node 内置 `fetch` / `WebSocket` 手写，**禁止**引入 playwright / puppeteer / selenium / cypress |
+| 断言 | `Runtime.evaluate` + `awaitPromise: true, returnByValue: true`，表达式里用 `window.api.<domain>.<method>()` 直调，返回 JSON |
+| 截图 | `Page.captureScreenshot`，隐藏窗口可用；需要视觉复核时用它，不要为了让窗口可见而打断用户 |
+| 数据安全 | 测试不得改动用户数据；确需临时改（如换强调色、加挂件）必须在同一脚本末尾改回或删除，并再读一次确认 |
+| 脚本位置 | 放系统临时目录或仓库根的 `.tmp-*.mjs`（`.gitignore` 已覆盖 `.tmp-*`），不提交进仓库 |
+| 反模式 | 不要用 Chromium 的 `--headless` 参数；不要在命令线程里同步 `WebviewWindowBuilder::build()`（会让 invoke 永久挂起），要用 `run_on_main_thread` |
+| 结果自证 | 验证「窗口确实隐藏」：按窗口类名 `Tauri Window` 枚举再查 `IsWindowVisible`；`Get-Process ... MainWindowHandle` 会指向辅助窗口 `Tao Thread Event Target`，不可用作判据 |
 
-只有断言对象本身依赖真实窗口（系统全屏、窗口 show/hide 事件、托盘交互）时才允许去掉 `TK_HEADLESS` 跑一次，并在结论里写明「该项为有窗验证」。
+只有断言对象本身依赖真实窗口（拖动、最大化、托盘、挂件窗口几何）时才允许带着可见窗口跑一次，并在结论里写明「该项为有窗验证」。
 
 ### 6.2 最小骨架（复制即用）
 
 ```js
 import { spawn } from 'node:child_process'
 
-const root = 'E:/AIAgentWorkspace/Project/Something'
+const EXE = 'D:/Softwares/Something/something-dev.exe'   // 先从 target/release 复制过来
+const PORT = 9229
 const env = { ...process.env }
-for (const k of Object.keys(env)) if (k.startsWith('ELECTRON_')) delete env[k]   // ELECTRON_RUN_AS_NODE 会让窗口起不来
-const child = spawn(root + '/node_modules/electron/dist/electron.exe',
-  ['.', '--remote-debugging-port=9333', '--no-sandbox'],
-  { cwd: root, env: { ...env, TK_HEADLESS: '1' }, stdio: 'ignore' })
+env.TK_DATA_DIR = 'E:/AIAgentWorkspace/Project/Something/.tmp-probe-data'
+env.WEBVIEW2_USER_DATA_FOLDER = 'C:\\tmp\\wv-probe'
+env.WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = `--remote-debugging-port=${PORT}`
 
+const child = spawn(EXE, [], { env, stdio: 'ignore' })
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 let page = null
-for (let i = 0; i < 40 && !page; i++) {
+for (let i = 0; i < 60 && !page; i++) {
   try {
-    const list = await (await fetch('http://127.0.0.1:9333/json/list')).json()
-    page = list.find((t) => t.type === 'page' && /index\.html/.test(t.url || '')) || null
+    const list = await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json()
+    page = list.find((t) => t.type === 'page' && /tauri\.localhost/.test(t.url || '')) || null
   } catch (e) { /* 还没起来 */ }
   if (!page) await sleep(500)
 }
@@ -280,7 +282,7 @@ const send = (method, params) => new Promise((res) => { const id = ++seq; waitin
 
 await send('Runtime.enable', {})
 const out = await send('Runtime.evaluate', {
-  expression: "JSON.stringify({ hash: location.hash, cards: document.querySelectorAll('.home-grid .vgl-item').length })",
+  expression: "(async()=>JSON.stringify({ hash: location.hash, todo: await window.api.todo.stats() }))()",
   awaitPromise: true, returnByValue: true
 })
 console.log(out.result.result.value)
@@ -300,4 +302,4 @@ child.kill()
 6. ❌ 用 `:deep(.n-xxx)` 覆盖组件内部样式。
 7. ❌ 单次写入超大文件导致内容被截断 —— 超过约 8KB 的内容分段追加写入，写完核对行数与末尾闭合标签。
 8. ❌ 未经类型检查与构建就声称功能完成。
-9. ❌ 跑自测时弹窗抢桌面、或为测试引入 playwright / puppeteer —— 一律走 6.1 的 `TK_HEADLESS=1` + CDP。
+9. ❌ 跑自测时弹窗抢桌面、或为测试引入 playwright / puppeteer —— 一律走 6.1 的无头 CDP（`TK_DATA_DIR` 隔离数据）。

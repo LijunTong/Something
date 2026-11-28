@@ -13,11 +13,12 @@ mod util;
 mod qweather;
 
 use rusqlite::Connection;
+use serde_json::json;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::Manager;
+use tauri::{Emitter, Manager};
 
 /// MCP 服务的运行期句柄：只在启用时存在，关闭/换端口时先 stop 再置空。
 pub struct McpRuntime {
@@ -30,6 +31,8 @@ pub struct AppState {
     pub db_file: PathBuf,
     pub schema_version: i64,
     pub mcp: Mutex<McpRuntime>,
+    /// 「拖出主窗口」监视的停止标志：每次 armDrag 换新的一份
+    pub widget_drag: Mutex<Option<Arc<std::sync::atomic::AtomicBool>>>,
 }
 
 /// 与 Electron 版 app.getPath('userData') 一致：%APPDATA%\Something。
@@ -81,6 +84,7 @@ fn main() {
                 db_file,
                 schema_version: ver,
                 mcp: Mutex::new(McpRuntime { server: None }),
+                widget_drag: Mutex::new(None),
             });
 
             // 托盘：左键显示主窗口，右键出菜单。
@@ -130,12 +134,54 @@ fn main() {
             // 关闭窗口不退出：隐藏到托盘。
             if let Some(win) = app.get_webview_window("main") {
                 let w = win.clone();
-                win.on_window_event(move |event| {
-                    if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                let handle_for_event = app.handle().clone();
+                win.on_window_event(move |event| match event {
+                    tauri::WindowEvent::CloseRequested { api, .. } => {
                         api.prevent_close();
                         let _ = w.hide();
                     }
+                    // 最大化状态变化告诉渲染层：Shell 的标题栏按钮要跟着换图标
+                    tauri::WindowEvent::Resized(_) => {
+                        if let Ok(max) = w.is_maximized() {
+                            let _ = handle_for_event.emit("window-maximized", max);
+                        }
+                    }
+                    _ => {}
                 });
+            }
+
+            // 自动备份：启动时先判一次是否到期，之后每 30 分钟再判一次。
+            // 单独起线程而不是塞进主线程循环：备份要读全表写文件，卡住界面不可接受。
+            {
+                let handle_bg = handle.clone();
+                std::thread::spawn(move || {
+                    let mut first = true;
+                    loop {
+                        let source = if first { "startup" } else { "timer" };
+                        first = false;
+                        let state = handle_bg.state::<AppState>();
+                        let result = {
+                            match state.conn.lock() {
+                                Ok(conn) => crate::domains::settings_data::auto_backup_if_due(
+                                    &conn,
+                                    &state.data_dir,
+                                    source,
+                                ),
+                                Err(_) => json!({ "skipped": "db-busy" }),
+                            }
+                        };
+                        if result.get("created").is_some() {
+                            eprintln!("[backup] auto {} ok", source);
+                        }
+                        std::thread::sleep(std::time::Duration::from_secs(30 * 60));
+                    }
+                });
+            }
+
+            // 恢复上次钉在桌面的挂件（坐标越界顺手夹回来）
+            let restored = crate::domains::widget::restore_all(&handle);
+            if restored > 0 {
+                eprintln!("[widget] restored {}", restored);
             }
             Ok(())
         })

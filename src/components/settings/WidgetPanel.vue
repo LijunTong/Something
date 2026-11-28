@@ -11,7 +11,7 @@ import '@/styles/settings.css'
 
 /**
  * 桌面挂件：管理已经钉到桌面的卡片。
- * 挂件本身是独立窗口（主进程 electron/widget.cjs 持有），这里只做增删与置顶，
+ * 挂件本身是独立窗口（Rust 侧 widget.rs 持有），这里只做增删与置顶，
  * 位置/大小由挂件窗口自己写回设置，页面不改坐标。
  */
 const { settings, save } = useSettings()

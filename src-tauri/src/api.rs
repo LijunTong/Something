@@ -25,6 +25,8 @@ pub fn api_call(
         "log" => crate::domains::log::handle(&state, &method, &p),
         // mcp 会自己锁连接（还要锁运行期句柄），必须在连接锁之前分派，否则同线程二次加锁会死锁
         "mcp" => crate::domains::mcp::handle(&state, &method, &p),
+        // widget 自己要锁连接（还要建窗口），同样不能先进连接锁
+        "widget" => crate::domains::widget::handle(&app, &state, &method, &p),
         other => {
             let conn = match state.conn.lock() {
                 Ok(c) => c,
@@ -32,6 +34,19 @@ pub fn api_call(
             };
             match other {
                 "todo" => crate::domains::todo::handle(&conn, &method, &p),
+                // 设置域拆三块：数据管理要文件路径、天气凭据要 qweather，其余留在 settings.rs
+                "settings" if crate::domains::settings_data::is_data_method(&method) => {
+                    crate::domains::settings_data::handle(
+                        &conn,
+                        &state.data_dir,
+                        &state.db_file,
+                        &method,
+                        &p,
+                    )
+                }
+                "settings" if crate::domains::weather_keys::is_weather_method(&method) => {
+                    crate::domains::weather_keys::handle(&conn, &method, &p)
+                }
                 "settings" => crate::domains::settings::handle(&conn, &method, &p),
                 "schedule" => crate::domains::schedule::handle(&conn, &method, &p),
                 "pomodoro" => crate::domains::pomodoro::handle(&conn, &method, &p),

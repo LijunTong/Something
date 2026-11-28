@@ -20,7 +20,7 @@ const routes = [
   { path: '/mail', name: 'mail', component: Mail, meta: { title: '邮件' } },
   { path: '/notice', name: 'notice', component: Notice, meta: { title: '通知' } },
   { path: '/settings', name: 'settings', component: Settings, meta: { title: '设置' } },
-  // 桌面挂件窗口：独立 BrowserWindow 载入同一个 dist，靠 hash 进这条路由（见 electron/widget.cjs）
+  // 桌面挂件窗口：独立 WebView 窗口载入同一个 dist，靠 hash 进这条路由（见 src-tauri/src/domains/widget.rs）
   { path: '/widget/:card', name: 'widget', component: Widget, meta: { title: '桌面挂件' } }
 ]
 

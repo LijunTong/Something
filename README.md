@@ -332,87 +332,90 @@ DeepSeek Harness 使用 `@deepseek-ai/dsh-mcp-client` 插件，配置写在 prof
 
 | 层 | 选型 |
 | --- | --- |
-| 桌面容器 | Electron 33（`contextIsolation` 开启，渲染进程无 Node 权限） |
+| 桌面容器 | Tauri 2（Rust 后端 + 系统 WebView2，无边框窗口 + 自绘标题栏） |
 | 界面 | Vue 3.5 + TypeScript + Vite 6，`<script setup>` 组合式 API |
 | 组件库 | Naive UI 2.45（按需引入，外观统一走 `src/theme/naive.ts` 的主题变量） |
 | 状态 | Pinia（只放 UI 态与视图缓存，业务数据不进常驻状态） |
 | 路由 | Vue Router 4，hash 模式 |
-| 数据库 | better-sqlite3（WAL），只在主进程访问 |
-| 校验 | zod（所有 IPC 入参在主进程校验） |
+| 数据库 | SQLite（rusqlite，bundled），WAL 模式，只在 Rust 侧访问 |
+| 入参校验 | `api_call` 的白名单 `match (domain, method)` 分派 + 各域参数校验 |
 | 卡片网格 | grid-layout-plus 1.1.1 |
-| MCP | 本机 Streamable HTTP + JSON-RPC 2.0，Bearer 令牌，无第三方 MCP 框架 |
-| 打包 | electron-builder 26（NSIS 安装包） |
+| MCP | 本机 Streamable HTTP + JSON-RPC 2.0（手写 HTTP/1.1，无框架），Bearer 令牌 |
+| 打包 | tauri-bundler（NSIS 安装包，内嵌 WebView2 引导，安装目录可选） |
 
-数据流：渲染进程只能通过 `window.api.<domain>.<method>()` → `electron/preload.cjs` 白名单 → `electron/ipc/registry.cjs` → `electron/services/*` → SQLite，没有通用 invoke 透传。
+数据流：渲染进程只能通过 `window.api.<domain>.<method>()` → `src/api/tauri.ts`（Proxy 桥）→ `invoke('api_call', { domain, method, params })` → `src-tauri/src/api.rs`（白名单分派 + 错误信封）→ `src-tauri/src/domains/*.rs` → SQLite，没有通用 invoke 透传。
 
-MCP 的数据流是独立的：客户端 → `POST /mcp` → `electron/mcp/server.cjs`（鉴权 + JSON-RPC）→ `electron/mcp/tools.cjs`（schema + 调度）→ `electron/services/project.cjs` → 同一套 SQLite，不经过渲染进程。
+MCP 的数据流是独立的：客户端 → `POST /mcp` → `src-tauri/src/mcp_server.rs`（鉴权 + JSON-RPC）→ `src-tauri/src/domains/project.rs` → 同一套 SQLite，不经过渲染进程。
 
 ## 目录结构
 
 ```
-electron/            主进程（CJS）
-  main.cjs           窗口、托盘、生命周期、IPC 注册、MCP 生命周期
-  preload.cjs        contextBridge 白名单
-  ipc/registry.cjs   IPC 注册与 zod 校验、错误规范化、变更广播
-  services/          每个域一个 service，SQL 只写在这里
-  mcp/               本机 MCP 服务：server.cjs（HTTP/鉴权/分发）、tools.cjs（工具 schema）
-  db/                连接、事务、迁移、数据目录定位
-  log/               按天切分、轮转、脱敏的日志
-src/                 渲染进程（Vue）
-  views/             10 个页面：Home/Weather/Schedule/Todo/Pomodoro/Feed/Parcel/Mail/Notice/Settings
-  components/        Shell、品牌标识、图标 sprite、首页卡片与设置面板
+src-tauri/           Rust 后端
+  src/main.rs        窗口、托盘、生命周期、状态注入、挂件恢复
+  src/api.rs         api_call 命令：白名单分派 + {ok,data}/{ok,error} 信封
+  src/db.rs          连接、事务、迁移、备份、行/参数转换
+  src/domains/       每个域一个文件，SQL 只写在这里
+  src/mcp_server.rs  本机 MCP 服务（HTTP/1.1 手写、鉴权、JSON-RPC、工具调度）
+  src/qweather.rs     和风天气（Ed25519 JWT / API Key）
+  src/update.rs       更新检查、下载、安装
+  src/rss.rs          RSS/Atom 解析与抓取
+  src/mail_net.rs     IMAP/SMTP/MIME
+  src/net.rs / util.rs  HTTP 与时间、哈希工具
+  capabilities/      Tauri 权限（拖动、双击最大化、事件）
+  nsis/hooks.nsh     安装前卸载旧 Electron 版
+  tauri.conf.json    窗口、打包、标识与版本号唯一来源
+src/                 渲染层（Vue）
+  api/tauri.ts       window.api 的 Tauri 实现（Proxy 桥 + 事件订阅）
+  views/             9 个页面：Home/Weather/Schedule/Todo/Pomodoro/Feed/Mail/Notice/Settings
+  components/        Shell（自绘标题栏）、图标 sprite、首页卡片与设置面板
   composables/       useSettings、useHomeLayout、useHomeRefresh 等
   theme/naive.ts     全部外观令牌（颜色、圆角、字号、阴影）
   styles/            只放布局的页面样式
+migrations/          SQLite 迁移脚本（001–016）
 docs/                功能设计与交付记录
-docs/design/MCP接入.md  MCP 协议、工具、数据映射与配置说明
-docs/screenshots/    界面截图（本 README 引用）
-migrations/          SQLite 迁移脚本（012 引入 project_plan）
-build/               打包图标资源
+build/               应用图标
 ```
 
 开发约定见 [AGENTS.md](AGENTS.md)：能用 Naive UI 必须用；CSS 只写布局、外观走主题变量；禁止 `:deep(.n-xxx)`；改完必须 `npx vue-tsc --noEmit` + `npm run build`。
 
 ## 开发
 
-环境要求：Windows + Node.js 20 LTS 及以上 + npm。
+环境要求：Windows + Node.js 20 LTS 及以上 + Rust（MSVC 工具链）+ WebView2 运行时。
 
 ```bash
-npm install          # 安装依赖（含 Electron 二进制）
-npm run rebuild      # 为 Electron ABI 重编译 better-sqlite3，首次或升级 Electron 后执行
-npm run dev          # 同时启动 Vite 与 Electron（推荐）
+npm install                                  # 只装前端构建依赖
+npm run build                                # 产出 dist/，Tauri 前端加载它
+cd src-tauri && cargo run                    # 起桌面应用（首次编译较慢）
 ```
 
 其他命令：
 
 | 命令 | 作用 |
 | --- | --- |
-| `npm run dev` | Vite + Electron 一起起，主进程改动自动重启 |
-| `npm run dev:vite` | 只起 Vite，浏览器里预览界面（走 localStorage 兜底，无 IPC） |
+| `npm run dev:vite` | 只起 Vite，浏览器里预览界面（无 IPC 时走 fallback） |
 | `npm run build` | 构建前端到 `dist/` |
-| `npm start` | 不启 Vite，用已构建的 `dist/` 启动 Electron |
-| `npm run rebuild` | 重新编译 better-sqlite3 原生模块 |
-| `npm run verify:update` | 无头验证更新功能（夹具 + 真实下载 + 渲染层弹窗/通知），见 [docs/更新功能开发验证.md](docs/更新功能开发验证.md) |
-| `npx vue-tsc --noEmit` | TypeScript 类型检查 |
+| `npm run typecheck` | TypeScript 类型检查（`vue-tsc --noEmit`） |
+| `npm run tauri:dev` | Vite + Tauri 一起起（需已安装 tauri-cli） |
+| `npm run tauri:build` | 出 NSIS 安装包 |
 
 常见环境问题：
 
-- 必须确保 `ELECTRON_RUN_AS_NODE` 未设置，否则 Electron 会退化成纯 Node，主进程报 `Cannot read properties of undefined (reading 'getPath')`，窗口起不来。`scripts/dev.cjs` 启动前会自动清掉所有 `ELECTRON_*` 变量。
-- Electron 二进制下载失败时，用镜像重装：`set ELECTRON_MIRROR=https://registry.npmmirror.com/-/binary/electron/` 后执行 `node node_modules/electron/install.js`。
-- better-sqlite3 与 Electron 的 ABI 必须匹配；用普通 `node` 直接跑脚本读库会报 `NODE_MODULE_VERSION` 不一致。
+- 编译必须用 MSVC 工具链：`rustup default stable-x86_64-pc-windows-msvc`，`TMP=C:\tmp`（写成 `/c/tmp` 会让链接器找不到临时目录）。
+- 不要把 `target/release/something.exe` 直接在 target 目录里跑：WebView2 会报 `0x8000FFFF 灾难性故障`；复制到别的目录（如 `D:\Softwares\Something\`）或用安装包装好再跑。
+- 上一实例没退干净时 WebView2 报 `0x800700AA 资源在使用中`，先 `Stop-Process msedgewebview2,something`。
+- 开发数据目录可用 `TK_DATA_DIR` 指向仓库 `.data`，与安装版（`%APPDATA%\Something`）隔离。
 
 ## 打包
 
 ```bash
-npm run build                                    # 先产出 dist/
-npx electron-builder --win --config.npmRebuild=false
+npm run build
+cd src-tauri
+RUSTUP_TOOLCHAIN=stable-x86_64-pc-windows-msvc cargo tauri build --bundles nsis
 ```
 
-`--config.npmRebuild=false` 表示打包时跳过原生模块重编译：本机的 better-sqlite3 已用 `npm run rebuild` 编译成与当前 Electron 匹配的 ABI，重复重编会尝试 unlink 正被占用的 `better_sqlite3.node` 并报 `EPERM`。首次在干净环境打包时可去掉该参数，让 electron-builder 自行 `electron-rebuild`。
+产物在 `src-tauri/target/release/bundle/nsis/Something_<version>_x64-setup.exe`，复制到 `release/` 即为发布件。安装器基于 WebView2 引导（`embedBootstrapper`，不内置完整运行时，因此安装包约 5MB），`installMode: currentUser` 装到用户目录并允许自选安装目录；`nsis/hooks.nsh` 在安装前会结束旧进程并静默卸载旧 Electron 版，升级不丢数据。
 
-产物输出到 `release/`，安装包名为 `Something-Setup-<version>.exe`（NSIS，可选安装目录，创建桌面与开始菜单快捷方式）。
-
-打包配置在 `package.json` 的 `build` 字段：`appId com.something.jijianshi`、`productName Something`，打包内容为 `dist/` + `electron/` + `package.json`，原生模块与 `electron/assets` 通过 `asarUnpack` 解包。
+打包配置在 `src-tauri/tauri.conf.json`：`productName Something`、`identifier com.something.desktop`、`version 2.0.0`（版本号唯一来源）。
 
 ## 数据与日志位置
 

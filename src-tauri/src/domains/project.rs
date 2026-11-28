@@ -286,7 +286,7 @@ fn ensure_project(conn: &Connection, input: &Value) -> Result<(Value, Value), Ap
     }
     if plan.is_none() {
         if let Some(found) = todo::find_list_by_name(conn, &name)? {
-            if found.get("isDefault").and_then(|v| v.as_i64()).unwrap_or(0) != 0 {
+            if found.get("isDefault").map(|v| v.as_bool().unwrap_or_else(|| v.as_i64().unwrap_or(0) != 0)).unwrap_or(false) {
                 return Err(ApiError::new("LIST_IS_DEFAULT", "默认清单不能作为 Agent 项目，请给项目起一个独立名称"));
             }
             let list_id = found.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
@@ -307,7 +307,7 @@ fn ensure_project(conn: &Connection, input: &Value) -> Result<(Value, Value), Ap
             Some(l) => l.clone(),
             None => todo::create_list_raw(conn, &json!({ "name": name, "color": input.get("color").cloned().unwrap_or(Value::Null) }))?,
         };
-        if l.get("isDefault").and_then(|v| v.as_i64()).unwrap_or(0) != 0 {
+        if l.get("isDefault").map(|v| v.as_bool().unwrap_or_else(|| v.as_i64().unwrap_or(0) != 0)).unwrap_or(false) {
             return Err(ApiError::new("LIST_IS_DEFAULT", "默认清单不能作为 Agent 项目"));
         }
         let final_key = if key.is_empty() {

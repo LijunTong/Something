@@ -348,6 +348,22 @@ fn detail(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
         .unwrap_or(Value::Null))
 }
 
+/// 自检：发一条测试通知。
+/// Tauri 侧还没有桌面通知通道（Electron 用的是主进程 new Notification()，Rust 这边没有等价物），
+/// 所以只能落到应用内：写一条真实的 notification 行，让「通知中心」立刻能看到效果，
+/// 同时用 shown=false + reason=IN_APP_ONLY 告诉设置页「只走了应用内这一条通道」。
+fn test_notify(conn: &Connection) -> Result<Value, ApiError> {
+    let id = create(
+        conn,
+        &json!({
+            "module": "system",
+            "title": "测试通知",
+            "body": "这是一条来自「几件事」的测试通知"
+        }),
+    )?;
+    Ok(json!({ "shown": false, "reason": "IN_APP_ONLY", "id": id }))
+}
+
 pub fn handle(conn: &Connection, method: &str, p: &Value) -> Result<Value, ApiError> {
     match method {
         "today" => Ok(Value::Array(today(conn)?)),
@@ -360,8 +376,9 @@ pub fn handle(conn: &Connection, method: &str, p: &Value) -> Result<Value, ApiEr
         "markRead" => mark_read(conn, p),
         "clearRead" => clear_read(conn),
         "get" => detail(conn, p),
-        // 事件推送引擎（系统通知/去重/免打扰）尚未移植，先返回 ok 兜住调用
-        "push" | "test" => Ok(json!({ "shown": false, "reason": "NOT_MIGRATED" })),
+        "test" => test_notify(conn),
+        // 事件推送引擎（系统通知/去重/免打扰）尚未移植，push 先返回 ok 兜住调用
+        "push" => Ok(json!({ "shown": false, "reason": "NOT_MIGRATED" })),
         other => Err(ApiError::not_migrated(&format!("notification:{}", other))),
     }
 }

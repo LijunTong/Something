@@ -1,5 +1,5 @@
 //! 信息流领域：分组、订阅源、文章列表与已读/星标（对齐 electron/services/feed.cjs 的本地部分）。
-//! 刷新（抓 RSS/Atom）与全文抽取依赖 HTTP，尚未移植：refresh/importOPML 返回 NOT_MIGRATED。
+//! 抓取刷新（RSS/Atom）已在 refresh 里实现；OPML 只做导出（exportOPML），导入仍返回 NOT_MIGRATED。
 use crate::db::{self, ApiError};
 use rusqlite::Connection;
 use serde_json::{json, Value};
@@ -82,12 +82,17 @@ fn update_group(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
     })
 }
 
+/// db::query 会把 is_default 这类 0/1 列转成 JSON 布尔，所以判定不能只看 as_i64。
+fn truthy(v: &Value) -> bool {
+    v.as_bool().unwrap_or_else(|| v.as_i64().unwrap_or(0) != 0)
+}
+
 fn remove_group(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
     let id = opt_id(p);
     db::with_tx(conn, |c| {
         let cur = db::query_one(c, "SELECT * FROM feed_group WHERE id = ?", &[db::arg(Some(id.clone()))])?
             .ok_or_else(|| ApiError::new("GROUP_NOT_FOUND", "分类不存在"))?;
-        if cur.get("isDefault").and_then(|v| v.as_i64()).unwrap_or(0) == 1 {
+        if cur.get("isDefault").map(truthy).unwrap_or(false) {
             return Err(ApiError::new("GROUP_IS_DEFAULT", "默认分类不能删除"));
         }
         let def = default_group(c)?.ok_or_else(|| ApiError::new("GROUP_DEFAULT_MISSING", "缺少默认分类"))?;
@@ -498,6 +503,115 @@ fn refresh(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
     }))
 }
 
+/// OPML 属性值转义：& < > " ' 五个字符必须转，否则源名里的引号/尖括号会把 XML 拆坏。
+fn xml_escape(text: &str) -> String {
+    let mut out = String::with_capacity(text.len() + 8);
+    for ch in text.chars() {
+        match ch {
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            '"' => out.push_str("&quot;"),
+            '\'' => out.push_str("&apos;"),
+            other => out.push(other),
+        }
+    }
+    out
+}
+
+/// 单条订阅的 outline；标题为空时退回 URL，保证 text/title 总有值（同 Electron 的写法）。
+fn source_outline(s: &Value, indent: &str) -> String {
+    let url = s.get("url").and_then(|v| v.as_str()).unwrap_or("");
+    let title = s
+        .get("title")
+        .and_then(|v| v.as_str())
+        .filter(|t| !t.is_empty())
+        .unwrap_or(url);
+    format!(
+        "{}<outline type=\"rss\" text=\"{}\" title=\"{}\" xmlUrl=\"{}\"/>",
+        indent,
+        xml_escape(title),
+        xml_escape(title),
+        xml_escape(url)
+    )
+}
+
+/// 导出 OPML 2.0 文本（对齐 Electron 的 exportOPML）。只返回字符串、不落盘：
+/// 落盘由 settings 的 exportData 负责，渲染层拿到文本自己触发下载。
+/// 结构：非默认分组各套一层 outline，默认分组与失配分组摊平到 body 直接层。
+fn export_opml(conn: &Connection) -> Result<String, ApiError> {
+    let gs = db::query(conn, "SELECT * FROM feed_group ORDER BY name ASC, id ASC", &[])?;
+    let ss = db::query(conn, "SELECT * FROM feed_source ORDER BY id ASC", &[])?;
+    // 默认分组直接复用 default_group()：db::query 把 is_default 转成了 bool，
+    // 这里不能再按整数 1 判；顺带拿到「没有 is_default 行时退回名字最前一条」的兜底
+    let default_id = default_group(conn)?
+        .and_then(|g| g.get("id").and_then(|v| v.as_str()).map(|s| s.to_string()));
+
+    // 统计口径：至少导出过一个订阅的分组才计数（含被摊平的默认分组），
+    // 免得面板报「导出了 5 个分组」但 OPML 里只有 2 个 outline。
+    let mut groups_out = 0i64;
+    for g in &gs {
+        let gid = g.get("id").and_then(|v| v.as_str()).unwrap_or("");
+        if ss.iter().any(|s| s.get("groupId").and_then(|v| v.as_str()) == Some(gid)) {
+            groups_out += 1;
+        }
+    }
+
+    let mut lines: Vec<String> = vec![
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>".to_string(),
+        "<opml version=\"2.0\">".to_string(),
+        "  <head>".to_string(),
+        "    <title>几件事 · 订阅</title>".to_string(),
+        // OPML 的 dateCreated 要 RFC822；这里复用 util::http_date（GMT），
+        // 不为了时区差几位再写一份日期格式化
+        format!("    <dateCreated>{}</dateCreated>", crate::util::http_date(db::now_ms())),
+        "  </head>".to_string(),
+        "  <body>".to_string(),
+    ];
+
+    for g in &gs {
+        let gid = g.get("id").and_then(|v| v.as_str()).unwrap_or("");
+        if Some(gid) == default_id.as_deref() {
+            continue; // 默认分组不套 outline，它的订阅直接放 body 下
+        }
+        let list: Vec<&Value> = ss
+            .iter()
+            .filter(|s| s.get("groupId").and_then(|v| v.as_str()) == Some(gid))
+            .collect();
+        if list.is_empty() {
+            continue; // 空分组不输出：导入回别的阅读器时不留空洞
+        }
+        let name = g.get("name").and_then(|v| v.as_str()).unwrap_or("");
+        lines.push(format!("    <outline text=\"{}\" title=\"{}\">", xml_escape(name), xml_escape(name)));
+        for s in list {
+            lines.push(source_outline(s, "      "));
+        }
+        lines.push("    </outline>".to_string());
+    }
+
+    // 默认分组的订阅 + group_id 为空或指向已不存在分组的老数据，都放 body 直接层
+    for s in &ss {
+        let gid = s.get("groupId").and_then(|v| v.as_str());
+        let known = gid
+            .map(|id| gs.iter().any(|g| g.get("id").and_then(|v| v.as_str()) == Some(id)))
+            .unwrap_or(false);
+        let in_default = match (gid, default_id.as_deref()) {
+            (Some(id), Some(def)) => id == def,
+            _ => false,
+        };
+        if in_default || !known {
+            lines.push(source_outline(s, "    "));
+        }
+    }
+
+    lines.push("  </body>".to_string());
+    lines.push("</opml>".to_string());
+
+    // 分组/源数只用于日志口径，不再拼进返回值：渲染层要的是纯文本
+    let _ = groups_out;
+    Ok(lines.join("\n"))
+}
+
 pub fn handle(conn: &Connection, method: &str, p: &Value) -> Result<Value, ApiError> {
     match method {
         "groups" => groups(conn),
@@ -517,7 +631,10 @@ pub fn handle(conn: &Connection, method: &str, p: &Value) -> Result<Value, ApiEr
         "toggleStar" => toggle_flag(conn, p, "starred"),
         "toggleLater" => toggle_flag(conn, p, "read_later"),
         "refresh" => refresh(conn, p),
-        "importOPML" | "exportOPML" => Err(ApiError::new("NOT_MIGRATED", "Tauri 版暂未支持 OPML 导入导出")),
+        // 与 Electron 一致：直接回 OPML 文本，渲染层拿它当 Blob 内容
+        "exportOPML" => Ok(json!(export_opml(conn)?)),
+        // 导入要解析 XML 并按 guid 去重落库，尚未迁移
+        "importOPML" => Err(ApiError::new("NOT_MIGRATED", "Tauri 版暂未支持 OPML 导入")),
         other => Err(ApiError::not_migrated(&format!("feed:{}", other))),
     }
 }

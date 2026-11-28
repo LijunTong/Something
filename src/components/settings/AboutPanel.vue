@@ -15,17 +15,16 @@ const prefs = updatePrefsSnapshot
 const info = ref<{ version: string; userData: string; db: string } | null>(null)
 const showLicense = ref(false)
 
-// 版本号唯一来源：package.json 的 version，运行时由主进程 app.getVersion() 返回
-const versionText = computed(() => (info.value?.version ? 'v' + info.value.version : '未在 Electron 中运行'))
+// 版本号唯一来源：tauri.conf.json 的 version，运行时由 Rust 侧返回
+const versionText = computed(() => (info.value?.version ? 'v' + info.value.version : '未在桌面应用中运行'))
 
 const LICENSES = [
   { name: 'Vue 3', license: 'MIT' },
   { name: 'Vue Router', license: 'MIT' },
   { name: 'Pinia', license: 'MIT' },
   { name: 'Naive UI', license: 'MIT' },
-  { name: 'better-sqlite3', license: 'MIT' },
-  { name: 'zod', license: 'MIT' },
-  { name: 'Electron', license: 'MIT' }
+  { name: 'Tauri 2', license: 'Apache-2.0 / MIT' },
+  { name: 'rusqlite（SQLite）', license: 'MIT' }
 ]
 
 const lastCheckText = computed(() => {
@@ -106,7 +105,7 @@ async function ignoreLatest() {
       <n-descriptions-item label="版本号">{{ versionText }}</n-descriptions-item>
       <n-descriptions-item label="数据目录">{{ info?.userData || '未在 Electron 中运行' }}</n-descriptions-item>
       <n-descriptions-item label="数据库文件">{{ info?.db || '—' }}</n-descriptions-item>
-      <n-descriptions-item label="技术栈">Electron + Vue 3 + Naive UI + SQLite（better-sqlite3）</n-descriptions-item>
+      <n-descriptions-item label="技术栈">Tauri 2 + Vue 3 + Naive UI + SQLite（rusqlite）</n-descriptions-item>
     </n-descriptions>
 
     <div class="set-actions">

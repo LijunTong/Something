@@ -2,7 +2,7 @@
 //
 // 状态放在模块作用域：设置页的按钮、全局弹窗、启动时的通知共用同一份，
 // 避免「弹窗显示 40%、设置页显示 5%」这类各说各话。渲染层只读主进程推来的进度，
-// 真正的下载与安装始终在主进程（electron/services/update.cjs）。
+// 真正的下载与安装始终在主进程（src-tauri/src/update.rs）。
 import { computed, reactive } from 'vue'
 import { bridge, call, hasBridge } from '@/lib/ipc'
 import { log } from '@/lib/logger'
