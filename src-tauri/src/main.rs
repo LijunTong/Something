@@ -4,19 +4,26 @@
 mod api;
 mod db;
 mod domains;
+mod mcp_server;
 
 use rusqlite::Connection;
 use std::path::PathBuf;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::Manager;
 
+/// MCP 服务的运行期句柄：只在启用时存在，关闭/换端口时先 stop 再置空。
+pub struct McpRuntime {
+    pub server: Option<mcp_server::Server>,
+}
+
 pub struct AppState {
-    pub conn: Mutex<Connection>,
+    pub conn: Arc<Mutex<Connection>>,
     pub data_dir: PathBuf,
     pub db_file: PathBuf,
     pub schema_version: i64,
+    pub mcp: Mutex<McpRuntime>,
 }
 
 /// 与 Electron 版 app.getPath('userData') 一致：%APPDATA%\Something。
@@ -63,10 +70,11 @@ fn main() {
             eprintln!("[db] file={:?} version={} applied={:?}", db_file, ver, applied);
             let handle = app.handle().clone();
             app.manage(AppState {
-                conn: Mutex::new(conn),
+                conn: Arc::new(Mutex::new(conn)),
                 data_dir: dir,
                 db_file,
                 schema_version: ver,
+                mcp: Mutex::new(McpRuntime { server: None }),
             });
 
             // 托盘：左键显示主窗口，右键出菜单。
@@ -95,6 +103,22 @@ fn main() {
                         }
                     })
                     .build(&handle);
+            }
+
+            // MCP 服务：设置里启用过就随应用启动（端口被占用只记录错误，不影响主界面）
+            {
+                let state = app.state::<AppState>();
+                let enabled = {
+                    let conn = state.conn.lock().unwrap();
+                    crate::domains::mcp::is_enabled(&conn)
+                };
+                if enabled {
+                    let conn = state.conn.lock().unwrap();
+                    match crate::domains::mcp::start_on_boot(&state, &conn) {
+                        Ok(port) => eprintln!("[mcp] listening on 127.0.0.1:{}", port),
+                        Err(e) => eprintln!("[mcp] start failed: {} {}", e.code, e.message),
+                    }
+                }
             }
 
             // 关闭窗口不退出：隐藏到托盘。

@@ -23,6 +23,8 @@ pub fn api_call(
         "window" => crate::domains::window::handle(&app, &method, &p),
         "system" => crate::domains::system::handle(&app, &state, &method, &p),
         "log" => crate::domains::log::handle(&state, &method, &p),
+        // mcp 会自己锁连接（还要锁运行期句柄），必须在连接锁之前分派，否则同线程二次加锁会死锁
+        "mcp" => crate::domains::mcp::handle(&state, &method, &p),
         other => {
             let conn = match state.conn.lock() {
                 Ok(c) => c,
@@ -40,7 +42,6 @@ pub fn api_call(
                 "feed" => crate::domains::feed::handle(&conn, &method, &p),
                 "parcel" => crate::domains::parcel::handle(&conn, &method, &p),
                 "mail" => crate::domains::mail::handle(&conn, &method, &p),
-                "mcp" => crate::domains::mcp::handle(&conn, &method, &p),
                 unknown => Err(ApiError::not_migrated(&format!("{}:{}", unknown, method))),
             }
         }
