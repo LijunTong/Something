@@ -16,7 +16,7 @@ import ProjectPanel from '@/components/project/ProjectPanel.vue'
 import ProjectTaskDrawer from '@/components/project/ProjectTaskDrawer.vue'
 import { bridge, call, hasBridge } from '@/lib/ipc'
 import { log } from '@/lib/logger'
-import type { ProjectBoardColumn, ProjectRow, ProjectTaskRow } from '@/types/api'
+import type { ProjectBoardColumn, ProjectRow, ProjectTagRow, ProjectTaskRow } from '@/types/api'
 import '@/styles/cards.css'
 import '@/styles/projects.css'
 
@@ -34,8 +34,14 @@ const columns = ref<ProjectBoardColumn[]>(emptyColumns)
 const projects = ref<ProjectRow[]>([])
 const detail = ref<ProjectRow | null>(null)
 const filterProject = ref<string | null>(null)
+const filterTag = ref<string | null>(null)
 const onlyOverdue = ref(false)
 const allDone = ref(false)
+const tags = ref<ProjectTagRow[]>([])
+/** 项目 tab 的「只看逾期」：按后端聚合的 overdueCount 过滤，不用再拉一次详情 */
+const visibleProjects = computed(() =>
+  onlyOverdue.value ? projects.value.filter((p) => (p.overdueCount || 0) > 0) : projects.value
+)
 
 /* ---------- 读取 ---------- */
 async function loadProjects() {
@@ -54,7 +60,13 @@ async function loadBoard() {
   boardLoading.value = true
   try {
     const r = await call(
-      () => bridge().project.board({ projectId: filterProject.value || undefined, allDone: allDone.value }),
+      () =>
+        bridge().project.board({
+          projectId: filterProject.value || undefined,
+          allDone: allDone.value,
+          onlyOverdue: onlyOverdue.value,
+          tagId: filterTag.value || undefined
+        }),
       { columns: emptyColumns, projects: [] } as { columns: ProjectBoardColumn[]; projects: ProjectRow[] }
     )
     columns.value = r.columns
@@ -65,6 +77,16 @@ async function loadBoard() {
     message.error('读取看板失败：' + ((e as Error).message || '未知错误'))
   } finally {
     boardLoading.value = false
+  }
+}
+
+async function loadTags() {
+  if (!hasBridge()) return
+  try {
+    const r = await call(() => bridge().project.tags(), { items: [] } as { items: ProjectTagRow[] })
+    tags.value = r.items
+  } catch (e) {
+    log.exception('projects.tags', e)
   }
 }
 
@@ -81,11 +103,26 @@ async function loadDetail(id: string) {
 async function refreshAll() {
   loading.value = true
   try {
-    await Promise.all([loadProjects(), loadBoard()])
+    await Promise.all([loadProjects(), loadBoard(), loadTags()])
     if (detail.value) await loadDetail(detail.value.id)
   } finally {
     loading.value = false
   }
+}
+
+async function onCreateTag(name: string): Promise<string> {
+  const color = ['#0f766e', '#b45309', '#7c3aed', '#0369a1', '#be123c'][tags.value.length % 5]
+  try {
+    const r = await call(() => bridge().project.createTag({ name, color }), null)
+    if (r && r.tag) {
+      if (r.created) tags.value = [...tags.value, r.tag]
+      return r.tag.id
+    }
+  } catch (e) {
+    log.exception('projects.createTag', e)
+    message.error('创建标签失败：' + ((e as Error).message || '未知错误'))
+  }
+  return ''
 }
 
 /* ---------- 看板交互 ---------- */
@@ -280,7 +317,7 @@ async function submitProject() {
       await call(() => bridge().project.create(payload))
     }
     projectModal.value = false
-    await Promise.all([loadProjects(), loadBoard()])
+    await Promise.all([loadProjects(), loadBoard(), loadTags()])
     if (detail.value && editingProject.value) await loadDetail(detail.value.id)
     message.success(editingProject.value ? '项目已保存' : '项目已创建')
   } catch (e) {
@@ -294,7 +331,7 @@ async function submitProject() {
 async function onArchive(p: ProjectRow, archived: boolean) {
   try {
     await call(() => (archived ? bridge().project.unarchive({ id: p.id }) : bridge().project.archive({ id: p.id })))
-    await Promise.all([loadProjects(), loadBoard()])
+    await Promise.all([loadProjects(), loadBoard(), loadTags()])
     if (detail.value && detail.value.id === p.id) await loadDetail(p.id)
     message.success(archived ? '已取消归档' : '已归档')
   } catch (e) {
@@ -313,7 +350,7 @@ function onRemoveProject(p: ProjectRow) {
       try {
         await call(() => bridge().project.remove({ id: p.id }))
         if (detail.value && detail.value.id === p.id) detail.value = null
-        await Promise.all([loadProjects(), loadBoard()])
+        await Promise.all([loadProjects(), loadBoard(), loadTags()])
         message.success('项目已删除')
       } catch (e) {
         log.exception('projects.remove', e)
@@ -338,6 +375,8 @@ onMounted(async () => {
     tab.value = 'projects'
     await loadDetail(q)
   }
+  // 命令面板「新建项目」走 ?new=1：进来就弹表单
+  if (route.query.new === '1') openProjectCreate()
   if (!hasBridge()) return
   // 待办、日程侧的改动会由主进程广播回来，看板跟着刷新（同步规则只在 Rust 侧实现一份）
   off = bridge().onDataChanged((p) => {
@@ -355,7 +394,7 @@ onBeforeUnmount(() => {
   }
 })
 
-watch([filterProject, allDone], () => {
+watch([filterProject, allDone, onlyOverdue, filterTag], () => {
   void loadBoard()
 })
 watch(tab, (v) => {
@@ -386,7 +425,10 @@ const subtitle = computed(() => {
           :filter-project="filterProject"
           :only-overdue="onlyOverdue"
           :all-done="allDone"
+          :tags="tags"
+          :filter-tag="filterTag"
           @update:filter-project="(v: string | null) => (filterProject = v)"
+          @update:filter-tag="(v: string | null) => (filterTag = v)"
           @update:only-overdue="(v: boolean) => (onlyOverdue = v)"
           @update:all-done="(v: boolean) => (allDone = v)"
           @create="onCreateTask"
@@ -404,7 +446,7 @@ const subtitle = computed(() => {
           <div class="proj-split" :class="{ 'has-detail': !!detail }">
             <div class="proj-split-main">
               <project-grid
-                :projects="projects"
+                :projects="visibleProjects"
                 :loading="loading"
                 :columns="detail ? 1 : 3"
                 @select="onSelect"
@@ -441,6 +483,8 @@ const subtitle = computed(() => {
       v-model:show="drawerShow"
       :task="drawerTask"
       :project-id="drawerProjectId"
+      :tags="tags"
+      :create-tag="onCreateTag"
       @save="onTaskSave"
     />
 

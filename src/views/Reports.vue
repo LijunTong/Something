@@ -1,0 +1,250 @@
+<script setup lang="ts">
+// 报告页：日报 / 周报 / 月报。
+// 自动汇总由主进程按库里的实际记录生成（完成的任务、专注时长、逾期项），
+// 人工补充单独存一列，重新汇总不会冲掉；导出时两者拼成一份 Markdown 落到数据目录 exports/。
+import { computed, onMounted, ref, watch } from 'vue'
+import {
+  NButton, NCard, NEmpty, NH2, NH3, NInput, NRadioButton, NRadioGroup, NScrollbar, NTag, NText, useMessage
+} from 'naive-ui'
+import Shell from '@/components/Shell.vue'
+import { call, hasBridge } from '@/lib/ipc'
+import { log } from '@/lib/logger'
+import type { ReportRow } from '@/types/api'
+import '@/styles/reports.css'
+
+type Kind = 'daily' | 'weekly' | 'monthly'
+
+const message = useMessage()
+const KIND_LABEL: Record<Kind, string> = { daily: '日报', weekly: '周报', monthly: '月报' }
+
+const kind = ref<Kind>('daily')
+const current = ref<ReportRow | null>(null)
+const history = ref<ReportRow[]>([])
+const manual = ref('')
+const busy = ref('')
+const exporting = ref('')
+
+const autoText = computed(() => current.value?.autoMarkdown || '')
+
+/**
+ * 自动汇总是 Markdown。这里不引 markdown 库，只把标题 / 列表 / 段落拆成块，
+ * 用 Naive UI 的排版组件渲染——字号与行高仍由主题控制，页面只负责布局。
+ */
+type Block = { type: 'h1' | 'h2' | 'h3' | 'li' | 'p'; text: string }
+
+const blocks = computed<Block[]>(() => {
+  const out: Block[] = []
+  for (const raw of autoText.value.split('\n')) {
+    const line = raw.trimEnd()
+    if (!line) continue
+    if (line.startsWith('### ')) out.push({ type: 'h3', text: line.slice(4) })
+    else if (line.startsWith('## ')) out.push({ type: 'h2', text: line.slice(3) })
+    else if (line.startsWith('# ')) out.push({ type: 'h1', text: line.slice(2) })
+    else if (line.startsWith('- ')) out.push({ type: 'li', text: line.slice(2) })
+    else if (line.startsWith('  - ')) out.push({ type: 'li', text: line.slice(4) })
+    else out.push({ type: 'p', text: line })
+  }
+  return out
+})
+const periodText = computed(() => {
+  const row = current.value
+  if (!row) return ''
+  return row.kind === 'monthly' ? row.periodStart.slice(0, 7) : row.periodStart
+})
+
+async function loadHistory() {
+  const res = await call(() => window.api.report.list({ kind: kind.value, limit: 30 }), { items: [] as ReportRow[] })
+  history.value = res.items || []
+}
+
+async function openReport(id: string) {
+  const row = await call(() => window.api.report.get({ id }), null as ReportRow | null)
+  if (!row) return
+  current.value = row
+  manual.value = row.manualText || ''
+}
+
+/** 生成 / 重新汇总：同类型同周期复用同一条，人工补充保留 */
+async function generate() {
+  if (!hasBridge()) {
+    message.warning('浏览器预览没有主进程，报告需要桌面端运行')
+    return
+  }
+  busy.value = 'generate'
+  try {
+    const row = await call(() => window.api.report.generate({ kind: kind.value }), null as ReportRow | null)
+    if (!row) {
+      message.error('生成失败')
+      return
+    }
+    current.value = row
+    manual.value = row.manualText || ''
+    await loadHistory()
+    message.success(`${KIND_LABEL[kind.value]}已更新`)
+  } catch (err) {
+    log.exception('report.generate', err)
+    message.error('生成失败：' + String(err))
+  } finally {
+    busy.value = ''
+  }
+}
+
+async function saveManual() {
+  const row = current.value
+  if (!row) return
+  busy.value = 'save'
+  try {
+    const next = await call(
+      () => window.api.report.update({ id: row.id, manualText: manual.value }),
+      row
+    )
+    current.value = next
+    await loadHistory()
+    message.success('补充已保存')
+  } catch (err) {
+    log.exception('report.save', err)
+    message.error('保存失败：' + String(err))
+  } finally {
+    busy.value = ''
+  }
+}
+
+async function exportMarkdown() {
+  const row = current.value
+  if (!row) return
+  exporting.value = 'md'
+  try {
+    const res = await call(() => window.api.report.export({ id: row.id }), null)
+    if (!res) {
+      message.error('导出失败')
+      return
+    }
+    message.success('已导出到 ' + res.path)
+    const withFinal = await call(() => window.api.report.get({ id: row.id }), row)
+    current.value = withFinal
+  } catch (err) {
+    log.exception('report.export', err)
+    message.error('导出失败：' + String(err))
+  } finally {
+    exporting.value = ''
+  }
+}
+
+async function copyMarkdown() {
+  const row = current.value
+  if (!row) return
+  const parts = [row.autoMarkdown || '']
+  if (manual.value.trim()) {
+    parts.push('## 补充\n\n' + manual.value.trim() + '\n')
+  }
+  try {
+    await navigator.clipboard.writeText(parts.join(''))
+    message.success('Markdown 已复制')
+  } catch (err) {
+    log.exception('report.copy', err)
+    message.error('复制失败，可手动选择正文复制')
+  }
+}
+
+watch(kind, async () => {
+  current.value = null
+  manual.value = ''
+  await loadHistory()
+  const latest = history.value[0]
+  if (latest) await openReport(latest.id)
+})
+
+onMounted(async () => {
+  await loadHistory()
+  const latest = history.value[0]
+  if (latest) await openReport(latest.id)
+})
+</script>
+
+<template>
+  <Shell>
+    <template #subtitle>按时间周期把完成情况、专注与逾期项汇总成一份可交付的记录</template>
+    <template #actions>
+      <n-button size="medium" :loading="busy === 'generate'" @click="generate">
+        {{ current ? '重新汇总' : '生成' + KIND_LABEL[kind] }}
+      </n-button>
+      <n-button size="medium" :disabled="!current" :loading="exporting === 'md'" @click="exportMarkdown">
+        导出 Markdown
+      </n-button>
+    </template>
+
+    <n-card size="small" class="rp-card">
+      <div class="rp-toolbar">
+        <n-radio-group v-model:value="kind" size="small">
+          <n-radio-button value="daily">日报</n-radio-button>
+          <n-radio-button value="weekly">周报</n-radio-button>
+          <n-radio-button value="monthly">月报</n-radio-button>
+        </n-radio-group>
+        <n-text depth="3" class="rp-period">{{ current ? periodText : '还没有生成过' + KIND_LABEL[kind] }}</n-text>
+        <div class="rp-toolbar-right">
+          <n-button size="small" :disabled="!current" @click="copyMarkdown">复制</n-button>
+        </div>
+      </div>
+    </n-card>
+
+    <div v-if="!current" class="rp-empty">
+      <n-empty :description="`还没有${KIND_LABEL[kind]}，点右上角生成一份`" />
+    </div>
+
+    <div v-else class="rp-split">
+      <n-card size="small" class="rp-pane rp-auto">
+        <template #header>
+          <div class="rp-pane-head">
+            <span>自动汇总</span>
+            <n-tag size="small" :bordered="false" round>{{ periodText }}</n-tag>
+          </div>
+        </template>
+        <n-scrollbar style="max-height: calc(100vh - 300px)">
+          <div class="rp-doc">
+            <template v-for="(b, i) in blocks" :key="i">
+              <n-h2 v-if="b.type === 'h1'" class="rp-h1">{{ b.text }}</n-h2>
+              <n-h3 v-else-if="b.type === 'h2'">{{ b.text }}</n-h3>
+              <strong v-else-if="b.type === 'h3'">{{ b.text }}</strong>
+              <div v-else-if="b.type === 'li'" class="rp-li">
+                <span class="rp-dot" />
+                <n-text>{{ b.text }}</n-text>
+              </div>
+              <n-text v-else depth="2">{{ b.text }}</n-text>
+            </template>
+          </div>
+        </n-scrollbar>
+      </n-card>
+
+      <n-card size="small" class="rp-pane rp-manual">
+        <template #header>
+          <div class="rp-pane-head">
+            <span>人工补充</span>
+            <n-button size="tiny" :loading="busy === 'save'" @click="saveManual">保存</n-button>
+          </div>
+        </template>
+        <n-input
+          v-model:value="manual"
+          type="textarea"
+          placeholder="写点自动汇总看不到的东西：卡点、决策、下周打算…（重新汇总不会覆盖这里）"
+          :autosize="{ minRows: 14, maxRows: 24 }"
+        />
+      </n-card>
+    </div>
+
+    <n-card v-if="history.length" size="small" class="rp-card">
+      <template #header>历史</template>
+      <div class="rp-history">
+        <n-button
+          v-for="row in history"
+          :key="row.id"
+          size="tiny"
+          secondary
+          :type="current && current.id === row.id ? 'primary' : 'default'"
+          @click="openReport(row.id)"
+        >
+          {{ row.kind === 'monthly' ? row.periodStart.slice(0, 7) : row.periodStart }}
+        </n-button>
+      </div>
+    </n-card>
+  </Shell>
+</template>

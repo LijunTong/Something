@@ -1,0 +1,59 @@
+/* 报告页布局：左右两栏（自动汇总 / 人工补充）+ 历史条 */
+.rp-card {
+  margin-bottom: 12px;
+}
+
+.rp-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.rp-period {
+  margin-left: 4px;
+}
+
+.rp-toolbar-right {
+  margin-left: auto;
+  display: flex;
+  gap: 8px;
+}
+
+.rp-empty {
+  display: grid;
+  place-items: center;
+  min-height: 240px;
+}
+
+.rp-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+
+.rp-pane-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* 报告正文是纯文本 Markdown 预览：保留换行与缩进，不做 HTML 渲染 */
+.rp-pre {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.rp-history {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+@media (max-width: 1180px) {
+  .rp-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

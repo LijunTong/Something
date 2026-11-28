@@ -6,6 +6,7 @@ pub mod notification;
 pub mod notify_text;
 pub mod pomodoro;
 pub mod project;
+pub mod report;
 pub mod schedule;
 pub mod search;
 pub mod settings;

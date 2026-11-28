@@ -14,11 +14,11 @@ const notification = useNotification()
 
 const MODULE_LABEL: Record<string, string> = {
   weather: '天气', schedule: '日程', todo: '待办',
-  pomodoro: '番茄钟', mail: '邮件', system: '系统'
+  pomodoro: '番茄钟', mail: '邮件', system: '系统', project: '项目'
 }
 const MODULE_ROUTE: Record<string, string> = {
   weather: '/weather', schedule: '/schedule', todo: '/todo',
-  pomodoro: '/pomodoro', mail: '/mail', system: '/settings'
+  pomodoro: '/pomodoro', mail: '/mail', system: '/settings', project: '/projects'
 }
 
 /** 同一事件只浮一次：主进程有去重，这里再兜一层（订阅重放 / 多次挂载） */

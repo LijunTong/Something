@@ -115,6 +115,66 @@ fn derived(conn: &Connection) -> Result<Vec<Value>, ApiError> {
         }
     }
 
+    // 项目任务：逾期优先，其次是 24 小时内到期的（两者都按截止时间升序，最多各 3 条）
+    if let Ok(list) = db::query(
+        conn,
+        "SELECT t.id, t.title, t.due_at, p.name AS project_name FROM project_task t \
+         JOIN project p ON p.id = t.project_id \
+         WHERE p.archived_at IS NULL AND t.status IN ('待办','进行中','已阻塞') \
+           AND t.due_at IS NOT NULL AND t.due_at < ? \
+         ORDER BY t.due_at ASC LIMIT 3",
+        &[db::argi(Some(t))],
+    ) {
+        for x in list {
+            let due_at = x.get("dueAt").and_then(|v| v.as_i64()).unwrap_or(0);
+            let title = opt_str(&x, "title").unwrap_or_default();
+            let project = opt_str(&x, "projectName").unwrap_or_default();
+            let late = ((t - due_at) / HOUR).max(0);
+            let (level, headline) = if late >= 24 {
+                ("strong", format!("{} 已逾期 {} 天", title, late / 24))
+            } else if late >= 1 {
+                ("strong", format!("{} 已逾期 {} 小时", title, late))
+            } else {
+                ("normal", format!("{} 刚刚到期", title))
+            };
+            out.push(json!({
+                "id": format!("pt:{}", opt_str(&x, "id").unwrap_or_default()),
+                "module": "project",
+                "level": level,
+                "title": headline,
+                "body": format!("{} · 原定 {}", project, format!("{} {}", nt::day_text(due_at, off), nt::clock(due_at, off))),
+                "at": due_at,
+                "derived": true,
+            }));
+        }
+    }
+
+    if let Ok(list) = db::query(
+        conn,
+        "SELECT t.id, t.title, t.due_at, p.name AS project_name FROM project_task t \
+         JOIN project p ON p.id = t.project_id \
+         WHERE p.archived_at IS NULL AND t.status IN ('待办','进行中','已阻塞') \
+           AND t.due_at IS NOT NULL AND t.due_at >= ? AND t.due_at < ? \
+         ORDER BY t.due_at ASC LIMIT 3",
+        &[db::argi(Some(t)), db::argi(Some(t + 24 * HOUR))],
+    ) {
+        for x in list {
+            let due_at = x.get("dueAt").and_then(|v| v.as_i64()).unwrap_or(0);
+            let title = opt_str(&x, "title").unwrap_or_default();
+            let project = opt_str(&x, "projectName").unwrap_or_default();
+            let left = ((due_at - t) / HOUR).max(0);
+            out.push(json!({
+                "id": format!("pt-due:{}", opt_str(&x, "id").unwrap_or_default()),
+                "module": "project",
+                "level": "normal",
+                "title": format!("{} 将在 {} 小时后到期", title, left.max(1)),
+                "body": format!("{} · 截止 {}", project, format!("{} {}", nt::day_text(due_at, off), nt::clock(due_at, off))),
+                "at": due_at,
+                "derived": true,
+            }));
+        }
+    }
+
     if let Ok(Some(m)) = db::query_one(
         conn,
         "SELECT COUNT(*) AS n, COALESCE(MAX(sent_at),0) AS latest FROM mail WHERE read = 0 AND important = 1",

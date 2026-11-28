@@ -29,6 +29,10 @@ const emit = defineEmits<{
   (e: 'unlink', task: ProjectTaskRow, what: 'todo' | 'schedule'): void
 }>()
 const dialog = useDialog()
+
+function tagText(t: ProjectTaskRow): string {
+  return (t.tags || []).map((x) => x.name).join(' · ')
+}
 const quick = ref('')
 
 const tasks = computed<ProjectTaskRow[]>(() => props.detail?.tasks || [])
@@ -142,7 +146,17 @@ function confirmRemoveProject() {
             <n-descriptions :column="1" label-placement="left" size="small" class="proj-panel-desc">
               <n-descriptions-item label="任务">{{ detail.taskCount }} 条（取消 {{ detail.canceledCount }}）</n-descriptions-item>
               <n-descriptions-item label="进度">已完成 {{ detail.doneCount }} · 进行中 {{ detail.doingCount }} · 阻塞 {{ detail.blockedCount }}</n-descriptions-item>
-              <n-descriptions-item label="专注">{{ detail.focusMinutes || 0 }} 分钟（近 7 天）</n-descriptions-item>
+              <n-descriptions-item label="专注">
+                本周 {{ detail.focusWeek || 0 }} · 近 7 天 {{ detail.focusMinutes || 0 }} · 累计 {{ detail.focusTotal || 0 }} 分钟
+              </n-descriptions-item>
+              <n-descriptions-item v-if="(detail.focusByTask || []).length" label="专注最多">
+                <div class="proj-focus-list">
+                  <div v-for="f in detail.focusByTask" :key="f.taskId" class="proj-focus-row">
+                    <span class="proj-focus-name">{{ f.title }}</span>
+                    <n-text depth="3">{{ f.minutes }} 分钟</n-text>
+                  </div>
+                </div>
+              </n-descriptions-item>
               <n-descriptions-item label="目标日期">{{ detail.dueDate || '未设' }}</n-descriptions-item>
               <n-descriptions-item label="仓库路径">{{ detail.repoPath || '未关联' }}</n-descriptions-item>
               <n-descriptions-item label="说明">{{ detail.description || '—' }}</n-descriptions-item>
@@ -171,6 +185,7 @@ function confirmRemoveProject() {
             <div v-for="t in g.items" :key="t.id" class="proj-task-row">
               <span class="proj-task-title" role="button" tabindex="0" @click="emit('editTask', t)" @keydown.enter="emit('editTask', t)">{{ t.title }}</span>
               <span class="proj-task-flags">
+                <small v-if="tagText(t)" class="proj-task-tags">{{ tagText(t) }}</small>
                 <n-tag v-if="t.hasTodo" size="tiny" :bordered="false" type="info">待办</n-tag>
                 <n-tag v-if="t.hasSchedule" size="tiny" :bordered="false" type="success">日程</n-tag>
                 <small v-if="t.dueAt" class="hc-muted">{{ dueText(t.dueAt) }}</small>

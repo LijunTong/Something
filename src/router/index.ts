@@ -10,6 +10,7 @@ const routes = [
   { path: '/todo', name: 'todo', component: () => import('@/views/Todo.vue'), meta: { title: '待办' } },
   { path: '/projects', name: 'projects', component: () => import('@/views/Projects.vue'), meta: { title: '项目' } },
   { path: '/pomodoro', name: 'pomodoro', component: () => import('@/views/Pomodoro.vue'), meta: { title: '番茄钟' } },
+  { path: '/reports', name: 'reports', component: () => import('@/views/Reports.vue'), meta: { title: '报告' } },
   { path: '/feed', name: 'feed', component: () => import('@/views/Feed.vue'), meta: { title: '信息流' } },
   { path: '/mail', name: 'mail', component: () => import('@/views/Mail.vue'), meta: { title: '邮件' } },
   { path: '/notice', name: 'notice', component: () => import('@/views/Notice.vue'), meta: { title: '通知' } },

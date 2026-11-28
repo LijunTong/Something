@@ -90,3 +90,44 @@
 .proj-modal { width: 560px; }
 .proj-modal-foot, .proj-drawer-foot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
 .proj-drawer-num { width: 140px; }
+
+/* 项目详情的专注统计（紧凑列表，宽度受侧栏限制） */
+.proj-focus-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.proj-focus-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.proj-focus-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 150px;
+}
+
+/* 任务行的标签：跟在标记行里，不单独占一行 */
+.proj-task-tags {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 120px;
+}
+
+/* 抽屉里「新建标签」的输入 + 按钮 */
+.proj-tag-new {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+  margin-top: 8px;
+}
+
+/* 看板的标签筛选下拉 */
+.board-filter-tag {
+  width: 132px;
+}

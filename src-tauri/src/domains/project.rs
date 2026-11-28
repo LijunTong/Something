@@ -897,6 +897,7 @@ fn progress_of(total: i64, done: i64, canceled: i64, mode: &str, manual: Option<
 #[derive(Default, Clone)]
 struct Counts {
     total: i64,
+    overdue: i64,
     todo: i64,
     doing: i64,
     blocked: i64,
@@ -929,6 +930,23 @@ fn counts_of(conn: &Connection, only: Option<&str>) -> Result<std::collections::
             _ => {}
         }
     }
+    // 逾期数单独聚合：按状态分组算不出「整项目逾期合计」，这里再查一次（每组一次，不计入上面的循环）
+    let now = db::now_ms();
+    let overdue_sql = "SELECT project_id, COUNT(*) AS n FROM project_task \
+         WHERE due_at IS NOT NULL AND due_at < ? AND status NOT IN ('已完成','已取消')";
+    let overdue_rows = match only {
+        Some(id) => db::query(
+            conn,
+            &format!("{} AND project_id = ? GROUP BY project_id", overdue_sql),
+            &[json!(now), json!(id)],
+        )?,
+        None => db::query(conn, &format!("{} GROUP BY project_id", overdue_sql), &[json!(now)])?,
+    };
+    for row in overdue_rows {
+        let pid = row.get("projectId").and_then(|v| v.as_str()).unwrap_or("").to_string();
+        let n = row.get("n").and_then(|v| v.as_i64()).unwrap_or(0);
+        out.entry(pid).or_default().overdue = n;
+    }
     Ok(out)
 }
 
@@ -942,6 +960,7 @@ fn with_counts(row: &Value, c: &Counts) -> Value {
     obj.insert("blockedCount".to_string(), json!(c.blocked));
     obj.insert("doneCount".to_string(), json!(c.done));
     obj.insert("canceledCount".to_string(), json!(c.canceled));
+    obj.insert("overdueCount".to_string(), json!(c.overdue));
     obj.insert("progress".to_string(), json!(progress_of(c.total, c.done, c.canceled, mode, manual)));
     Value::Object(obj)
 }
@@ -965,6 +984,116 @@ fn list_projects(conn: &Connection, include_archived: bool) -> Result<Value, Api
     Ok(json!({ "items": items }))
 }
 
+// --------------------------- 标签 ---------------------------
+
+/// 一次查出多个任务的标签，避免逐行查询。返回 task_id -> [{id,name,color}]
+fn tag_map(conn: &Connection, task_ids: &[String]) -> Result<std::collections::HashMap<String, Vec<Value>>, ApiError> {
+    let mut out: std::collections::HashMap<String, Vec<Value>> = std::collections::HashMap::new();
+    if task_ids.is_empty() {
+        return Ok(out);
+    }
+    let marks = vec!["?"; task_ids.len()].join(",");
+    let sql = format!(
+        "SELECT l.task_id AS task_id, t.id AS id, t.name AS name, t.color AS color \
+         FROM project_task_tag l JOIN project_tag t ON t.id = l.tag_id \
+         WHERE l.task_id IN ({}) ORDER BY t.name ASC",
+        marks
+    );
+    let args: Vec<Value> = task_ids.iter().map(|id| json!(id)).collect();
+    for row in db::query(conn, &sql, &args)? {
+        let task_id = s_of(row.get("taskId"));
+        out.entry(task_id).or_default().push(json!({
+            "id": row.get("id").cloned().unwrap_or(Value::Null),
+            "name": row.get("name").cloned().unwrap_or(Value::Null),
+            "color": row.get("color").cloned().unwrap_or(Value::Null),
+        }));
+    }
+    Ok(out)
+}
+
+/// 把标签挂到行上（原地改），供 tasks_of / board 复用
+fn attach_tags(conn: &Connection, rows: &mut [Value]) -> Result<(), ApiError> {
+    let ids: Vec<String> = rows
+        .iter()
+        .map(|r| s_of(r.get("id")))
+        .filter(|id| !id.is_empty())
+        .collect();
+    let map = tag_map(conn, &ids)?;
+    for row in rows.iter_mut() {
+        let id = s_of(row.get("id"));
+        let tags = map.get(&id).cloned().unwrap_or_default();
+        if let Some(obj) = row.as_object_mut() {
+            obj.insert("tags".to_string(), json!(tags));
+        }
+    }
+    Ok(())
+}
+
+/// 整体替换某任务的标签集合；tagIds 为空则清空
+fn set_task_tags(conn: &Connection, task_id: &str, tag_ids: &[String]) -> Result<(), ApiError> {
+    db::exec(conn, "DELETE FROM project_task_tag WHERE task_id = ?", &[json!(task_id)])?;
+    for tag_id in tag_ids {
+        if tag_id.is_empty() {
+            continue;
+        }
+        db::exec(
+            conn,
+            "INSERT OR IGNORE INTO project_task_tag (task_id, tag_id) VALUES (?,?)",
+            &[json!(task_id), json!(tag_id)],
+        )?;
+    }
+    Ok(())
+}
+
+fn task_tag_ids(p: &Value, key: &str) -> Option<Vec<String>> {
+    p.get(key).and_then(|v| v.as_array()).map(|arr| {
+        arr.iter()
+            .filter_map(|x| x.as_str())
+            .map(|v| v.trim().to_string())
+            .filter(|v| !v.is_empty())
+            .collect()
+    })
+}
+
+fn list_tags(conn: &Connection) -> Result<Value, ApiError> {
+    let rows = db::query(
+        conn,
+        "SELECT t.id, t.name, t.color, t.created_at, \
+         (SELECT COUNT(*) FROM project_task_tag l WHERE l.tag_id = t.id) AS task_count \
+         FROM project_tag t ORDER BY t.name ASC",
+        &[],
+    )?;
+    Ok(json!({ "items": rows }))
+}
+
+fn create_tag(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
+    let name = s_of(p.get("name"));
+    if name.is_empty() {
+        return Err(ApiError::invalid("标签名不能为空"));
+    }
+    if let Some(existing) =
+        db::query_one(conn, "SELECT * FROM project_tag WHERE name = ?", &[json!(name.clone())])?
+    {
+        return Ok(json!({ "tag": existing, "created": false }));
+    }
+    let id = db::uid("tag");
+    let t = db::now_ms();
+    db::exec(
+        conn,
+        "INSERT INTO project_tag (id,name,color,created_at) VALUES (?,?,?,?)",
+        &[json!(id.clone()), json!(name), db::arg(db::s(p, "color")), json!(t)],
+    )?;
+    let row = db::query_one(conn, "SELECT * FROM project_tag WHERE id = ?", &[json!(id)])?
+        .ok_or_else(|| ApiError::msg("标签写入后读不到"))?;
+    Ok(json!({ "tag": row, "created": true }))
+}
+
+fn remove_tag(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
+    let id = s_of(p.get("id"));
+    db::exec(conn, "DELETE FROM project_tag WHERE id = ?", &[json!(id)])?;
+    Ok(json!(true))
+}
+
 fn tasks_of(conn: &Connection, project_id: &str) -> Result<Vec<Value>, ApiError> {
     let rows = db::query(
         conn,
@@ -973,6 +1102,8 @@ fn tasks_of(conn: &Connection, project_id: &str) -> Result<Vec<Value>, ApiError>
          WHERE t.project_id = ? ORDER BY t.sort ASC, t.created_at DESC",
         &[json!(project_id)],
     )?;
+    let mut rows = rows;
+    attach_tags(conn, &mut rows)?;
     Ok(rows)
 }
 
@@ -994,9 +1125,46 @@ fn get_project(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
         &[json!(id), json!(since)],
     )
     .unwrap_or(0);
+    // 本周（周一起）与累计专注，单位分钟；数据同样来自经 todo 关联的番茄钟
+    // 本周一 00:00（本地时区）换算成毫秒：SQLite 的 julianday 起点是 4713 BC，减 2440587.5 得 Unix 天
+    let week_start = db::scalar_i64(
+        conn,
+        "SELECT CAST((julianday('now','localtime','start of day', \
+            '-' || ((strftime('%w','now','localtime') + 6) % 7) || ' days') - 2440587.5) * 86400000 AS INTEGER)",
+        &[],
+    )
+    .unwrap_or(0);
+    let focus_week = db::scalar_i64(
+        conn,
+        "SELECT COALESCE(SUM(ps.actual_min), 0) FROM pomodoro_session ps \
+         JOIN project_task pt ON pt.todo_id = ps.task_id \
+         WHERE pt.project_id = ? AND ps.started_at >= ?",
+        &[json!(id), json!(week_start)],
+    )
+    .unwrap_or(0);
+    let focus_total = db::scalar_i64(
+        conn,
+        "SELECT COALESCE(SUM(ps.actual_min), 0) FROM pomodoro_session ps \
+         JOIN project_task pt ON pt.todo_id = ps.task_id WHERE pt.project_id = ?",
+        &[json!(id)],
+    )
+    .unwrap_or(0);
+    // 近 7 天按任务分布，取前 3，给详情面板画「时间花在哪」
+    let focus_by_task = db::query(
+        conn,
+        "SELECT pt.id AS task_id, pt.title AS title, SUM(ps.actual_min) AS minutes \
+         FROM pomodoro_session ps JOIN project_task pt ON pt.todo_id = ps.task_id \
+         WHERE pt.project_id = ? AND ps.started_at >= ? \
+         GROUP BY pt.id ORDER BY minutes DESC LIMIT 3",
+        &[json!(id), json!(since)],
+    )
+    .unwrap_or_default();
     if let Some(obj) = out.as_object_mut() {
         obj.insert("tasks".to_string(), json!(tasks));
         obj.insert("focusMinutes".to_string(), json!(focus));
+        obj.insert("focusWeek".to_string(), json!(focus_week));
+        obj.insert("focusTotal".to_string(), json!(focus_total));
+        obj.insert("focusByTask".to_string(), json!(focus_by_task));
     }
     Ok(out)
 }
@@ -1148,7 +1316,9 @@ fn task_row(conn: &Connection, id: &str) -> Result<Value, ApiError> {
         obj.insert("hasTodo".to_string(), json!(has_todo));
         obj.insert("hasSchedule".to_string(), json!(has_schedule));
     }
-    Ok(row)
+    let mut rows = vec![row];
+    attach_tags(conn, &mut rows)?;
+    Ok(rows.remove(0))
 }
 
 fn create_task(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
@@ -1195,6 +1365,9 @@ fn create_task(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
             json!(t),
         ],
     )?;
+    if let Some(tag_ids) = task_tag_ids(p, "tagIds") {
+        set_task_tags(conn, &id, &tag_ids)?;
+    }
     task_row(conn, &id)
 }
 
@@ -1246,8 +1419,14 @@ fn update_task(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
             }
         }
     }
+    // 只改标签时 sets 为空也要落库，所以先处理标签再判断
+    if has(p, "tagIds") {
+        if let Some(tag_ids) = task_tag_ids(p, "tagIds") {
+            set_task_tags(conn, &id, &tag_ids)?;
+        }
+    }
     if sets.is_empty() {
-        return Ok(current);
+        return Ok(task_row(conn, &id)?);
     }
     sets.push("updated_at = ?".to_string());
     args.push(json!(db::now_ms()));
@@ -1275,6 +1454,9 @@ fn remove_task(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
 fn board(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
     let project_id = db::s(p, "projectId").filter(|v| !v.is_empty());
     let all_done = db::boolv(p, "allDone").unwrap_or(false);
+    let only_overdue = db::boolv(p, "onlyOverdue").unwrap_or(false);
+    let tag_id = db::s(p, "tagId").filter(|v| !v.is_empty());
+    let now = db::now_ms();
     let projects = list_projects(conn, false)?;
     let since = db::now_ms() - 7 * 86_400_000;
     let mut columns: Vec<Value> = Vec::new();
@@ -1294,8 +1476,18 @@ fn board(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
             sql.push_str(" AND COALESCE(t.completed_at, t.updated_at) >= ?");
             params.push(json!(since));
         }
+        if only_overdue {
+            // 逾期 = 有截止时间、已过期、且没做完
+            sql.push_str(" AND t.due_at IS NOT NULL AND t.due_at < ? AND t.status NOT IN ('已完成','已取消')");
+            params.push(json!(now));
+        }
+        if let Some(tid) = &tag_id {
+            sql.push_str(" AND EXISTS (SELECT 1 FROM project_task_tag l WHERE l.task_id = t.id AND l.tag_id = ?)");
+            params.push(json!(tid));
+        }
         sql.push_str(" ORDER BY t.sort ASC, t.due_at IS NULL, t.due_at ASC, t.created_at DESC");
-        let rows = db::query(conn, &sql, &params)?;
+        let mut rows = db::query(conn, &sql, &params)?;
+        attach_tags(conn, &mut rows)?;
         columns.push(json!({ "status": status, "tasks": rows }));
     }
     Ok(json!({
@@ -1642,6 +1834,75 @@ mod project_tests {
     }
 
     #[test]
+    fn tags_attach_and_board_filters() {
+        let (dir, conn) = temp_db();
+        let proj = s_of(handle(&conn, "create", &json!({ "name": "标签测试项目" })).unwrap().get("id"));
+        let tag = create_tag(&conn, &json!({ "name": "紧急", "color": "#dc2626" })).unwrap();
+        let tag_id = s_of(tag.get("tag").and_then(|t| t.get("id")));
+        let task = create_task(
+            &conn,
+            &json!({ "projectId": proj, "title": "带标签的任务", "tagIds": [tag_id.clone()] }),
+        )
+        .unwrap();
+        assert_eq!(task.get("tags").and_then(|v| v.as_array()).map(|a| a.len()), Some(1));
+
+        // 只看逾期：新建一个已过期的任务后才应出现在结果里
+        let past = db::now_ms() - 3_600_000;
+        create_task(&conn, &json!({ "projectId": proj, "title": "逾期任务", "dueAt": past })).unwrap();
+        let all = board(&conn, &json!({})).unwrap();
+        let overdue = board(&conn, &json!({ "onlyOverdue": true })).unwrap();
+        let count = |b: &Value| {
+            b.get("columns").and_then(|c| c.as_array()).map(|cols| {
+                cols.iter()
+                    .flat_map(|c| c.get("tasks").and_then(|t| t.as_array()).cloned().unwrap_or_default())
+                    .count()
+            }).unwrap_or(0)
+        };
+        assert_eq!(count(&all), 2);
+        assert_eq!(count(&overdue), 1);
+
+        // 按标签筛选只留挂了标签的那条
+        let by_tag = board(&conn, &json!({ "tagId": tag_id })).unwrap();
+        assert_eq!(count(&by_tag), 1);
+
+        // 项目统计里能看到逾期数
+        let listv = list_projects(&conn, false).unwrap();
+        let item = &listv["items"][0];
+        assert_eq!(item.get("overdueCount").and_then(|v| v.as_i64()), Some(1));
+
+        drop(conn);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// 项目详情的专注统计：只统计挂在该项目任务上的番茄钟（经 todo_id 关联）
+    #[test]
+    fn focus_stats_count_linked_sessions() {
+        let (dir, conn) = temp_db();
+        let proj = s_of(handle(&conn, "create", &json!({ "name": "专注测试" })).unwrap().get("id"));
+        let task = handle(&conn, "createTask", &json!({ "projectId": proj, "title": "写代码" })).unwrap();
+        let task_id = s_of(task.get("id"));
+        let todo_id = s_of(handle(&conn, "convertToTodo", &json!({ "id": task_id })).unwrap().get("todoId"));
+        let now = db::now_ms();
+        for i in 0..3 {
+            db::exec(
+                &conn,
+                "INSERT INTO pomodoro_session (id, task_type, task_id, tag, planned_min, actual_min, started_at, ended_at, status) \
+                 VALUES (?, 'todo', ?, NULL, 25, 20, ?, ?, '已完成')",
+                &[json!(format!("pomo_t{}", i)), json!(todo_id), json!(now - i * 86_400_000), json!(now - i * 86_400_000 + 1_200_000)],
+            )
+            .unwrap();
+        }
+        let detail = handle(&conn, "get", &json!({ "id": proj })).unwrap();
+        assert_eq!(detail.get("focusTotal").and_then(|v| v.as_i64()), Some(60), "累计专注分钟");
+        assert_eq!(detail.get("focusMinutes").and_then(|v| v.as_i64()), Some(60), "近 7 天专注分钟");
+        let by_task = detail.get("focusByTask").and_then(|v| v.as_array()).cloned().unwrap_or_default();
+        assert_eq!(by_task.len(), 1);
+        assert_eq!(by_task[0].get("minutes").and_then(|v| v.as_i64()), Some(60));
+        drop(conn);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn archive_filters_out_of_list() {
         let (dir, conn) = temp_db();
         let proj = handle(&conn, "create", &json!({ "name": "归档测试" })).expect("建项目");
@@ -1716,6 +1977,10 @@ pub fn handle(conn: &Connection, method: &str, p: &Value) -> Result<Value, ApiEr
         "convertToTodo" => db::with_tx(conn, |tx| convert_to_todo(tx, p)),
         "convertToSchedule" => db::with_tx(conn, |tx| convert_to_schedule(tx, p)),
         "unlink" => db::with_tx(conn, |tx| unlink(tx, p)),
+        // 标签
+        "tags" => list_tags(conn),
+        "createTag" => db::with_tx(conn, |tx| create_tag(tx, p)),
+        "removeTag" => db::with_tx(conn, |tx| remove_tag(tx, p)),
         other => Err(ApiError::not_migrated(&format!("project:{}", other))),
     }
 }

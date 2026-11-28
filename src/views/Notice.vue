@@ -19,15 +19,16 @@ const router = useRouter()
 const message = useMessage()
 
 const MODULE_LABEL: Record<string, string> = {
-  schedule: '日程', todo: '待办', pomodoro: '番茄钟', mail: '邮件', weather: '天气', system: '系统'
+  schedule: '日程', todo: '待办', pomodoro: '番茄钟', mail: '邮件', weather: '天气', system: '系统',
+  project: '项目'
 }
 const MODULE_ICON: Record<string, string> = {
   schedule: '#i-clock', todo: '#i-check', pomodoro: '#i-timer',
-  mail: '#i-mail', weather: '#i-sun', system: '#i-bell'
+  mail: '#i-mail', weather: '#i-sun', system: '#i-bell', project: '#i-folder'
 }
 const MODULE_ROUTE: Record<string, string> = {
   schedule: '/schedule', todo: '/todo', pomodoro: '/pomodoro',
-  mail: '/mail', weather: '/weather', system: '/settings'
+  mail: '/mail', weather: '/weather', system: '/settings', project: '/projects'
 }
 
 const MODULE_OPTIONS = [
@@ -37,7 +38,8 @@ const MODULE_OPTIONS = [
   { label: '番茄钟', value: 'pomodoro' },
   { label: '邮件', value: 'mail' },
   { label: '天气', value: 'weather' },
-  { label: '系统', value: 'system' }
+  { label: '系统', value: 'system' },
+  { label: '项目', value: 'project' }
 ]
 
 const PAGE_SIZE = 60

@@ -24,7 +24,8 @@ const navAll = [
   { path: '/projects', label: '项目', icon: 'i-folder' },
   { path: '/pomodoro', label: '番茄钟', icon: 'i-timer' },
   { path: '/feed', label: '信息流', icon: 'i-rss', badge: 'feed' },
-  { path: '/mail', label: '邮件', icon: 'i-mail' }
+  { path: '/mail', label: '邮件', icon: 'i-mail' },
+  { path: '/reports', label: '报告', icon: 'i-print' }
 ]
 
 /** 「系统」分区：通知属于应用级入口，排在设置之前 */

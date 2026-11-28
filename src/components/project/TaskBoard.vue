@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import { NButton, NInput, NSelect, NSwitch, NTag, NEmpty, NSpin, NDropdown, useMessage } from 'naive-ui'
 import type { DropdownOption } from 'naive-ui'
-import type { ProjectBoardColumn, ProjectRow, ProjectTaskRow } from '@/types/api'
+import type { ProjectBoardColumn, ProjectRow, ProjectTagRow, ProjectTaskRow } from '@/types/api'
 
 /**
  * 看板：四列（待办/进行中/已阻塞/已完成），列间拖拽即改状态。
@@ -16,11 +16,14 @@ const props = defineProps<{
   filterProject: string | null
   onlyOverdue: boolean
   allDone: boolean
+  tags: ProjectTagRow[]
+  filterTag: string | null
 }>()
 const emit = defineEmits<{
   (e: 'update:filterProject', v: string | null): void
   (e: 'update:onlyOverdue', v: boolean): void
   (e: 'update:allDone', v: boolean): void
+  (e: 'update:filterTag', v: string | null): void
   (e: 'create', projectId: string, title: string): void
   (e: 'move', task: ProjectTaskRow, status: string): void
   (e: 'edit', task: ProjectTaskRow): void
@@ -32,6 +35,7 @@ const emit = defineEmits<{
 const message = useMessage()
 
 const projectOptions = computed(() => props.projects.map((p) => ({ label: p.name, value: p.id })))
+const tagOptions = computed(() => props.tags.map((t) => ({ label: t.name, value: t.id })))
 const dragging = ref<string | null>(null)
 const overColumn = ref<string | null>(null)
 const quick = ref({ projectId: '' as string | null, title: '' })
@@ -124,6 +128,16 @@ function addQuick() {
         class="board-filter"
         @update:value="(v: string | null) => emit('update:filterProject', v)"
       />
+      <n-select
+        v-if="tagOptions.length"
+        :value="filterTag"
+        :options="tagOptions"
+        placeholder="全部标签"
+        clearable
+        size="small"
+        class="board-filter-tag"
+        @update:value="(v: string | null) => emit('update:filterTag', v)"
+      />
       <label class="board-switch">
         <n-switch :value="onlyOverdue" size="small" @update:value="(v: boolean) => emit('update:onlyOverdue', v)" />只看逾期
       </label>
@@ -185,7 +199,15 @@ function addQuick() {
               <small v-if="task.projectName" class="hc-muted board-card-project">{{ task.projectName }}</small>
               <span v-if="task.dueAt" class="board-due" :class="{ 'is-overdue': overdue(task) }">{{ dueText(task.dueAt) }}</span>
             </div>
-            <div v-if="task.hasTodo || task.hasSchedule" class="board-card-flags">
+            <div v-if="(task.tags && task.tags.length) || task.hasTodo || task.hasSchedule" class="board-card-flags">
+              <n-tag
+                v-for="tg in task.tags || []"
+                :key="tg.id"
+                size="tiny"
+                round
+                :bordered="false"
+                :color="{ color: (tg.color || 'var(--primary)') + '22', textColor: tg.color || 'var(--primary)' }"
+              >{{ tg.name }}</n-tag>
               <n-tag v-if="task.hasTodo" size="tiny" :bordered="false" type="info">待办</n-tag>
               <n-tag v-if="task.hasSchedule" size="tiny" :bordered="false" type="success">日程</n-tag>
             </div>

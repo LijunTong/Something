@@ -3,13 +3,16 @@ import { computed, ref, watch } from 'vue'
 import {
   NButton, NDrawer, NDrawerContent, NForm, NFormItem, NInput, NInputNumber, NSelect, NDatePicker, useMessage
 } from 'naive-ui'
-import type { ProjectTaskRow } from '@/types/api'
+import type { ProjectTagRow, ProjectTaskRow } from '@/types/api'
 
 /** 项目任务的编辑抽屉：新建与编辑共用，字段与 project.createTask/updateTask 对齐 */
 const props = defineProps<{
   show: boolean
   task: ProjectTaskRow | null
   projectId: string
+  tags: ProjectTagRow[]
+  /** 父组件负责真正建标签，返回新标签 id 以便在这里直接选中 */
+  createTag?: (name: string) => Promise<string>
 }>()
 const emit = defineEmits<{
   (e: 'update:show', v: boolean): void
@@ -28,8 +31,20 @@ const form = ref({
   dueAt: null as number | null,
   remindBefore: 0,
   estimateMin: null as number | null,
-  blockedReason: ''
+  blockedReason: '',
+  tagIds: [] as string[]
 })
+
+const tagOptions = computed(() => props.tags.map((t) => ({ label: t.name, value: t.id })))
+const newTag = ref('')
+
+async function addTag() {
+  const name = newTag.value.trim()
+  if (!name || !props.createTag) return
+  const id = await props.createTag(name)
+  if (id) form.value.tagIds = [...form.value.tagIds, id]
+  newTag.value = ''
+}
 
 const editing = computed(() => props.task)
 
@@ -46,7 +61,8 @@ watch(
       dueAt: t?.dueAt || null,
       remindBefore: t?.remindBefore || 0,
       estimateMin: t?.estimateMin ?? null,
-      blockedReason: t?.blockedReason || ''
+      blockedReason: t?.blockedReason || '',
+      tagIds: (t?.tags || []).map((x) => x.id)
     }
   }
 )
@@ -66,7 +82,8 @@ function submit() {
     dueAt: form.value.dueAt,
     remindBefore: form.value.remindBefore || 0,
     estimateMin: form.value.estimateMin,
-    blockedReason: form.value.status === '已阻塞' ? form.value.blockedReason : null
+    blockedReason: form.value.status === '已阻塞' ? form.value.blockedReason : null,
+    tagIds: form.value.tagIds
   }
   if (editing.value) payload.id = editing.value.id
   emit('save', payload, editing.value)
@@ -94,6 +111,20 @@ function submit() {
         </n-form-item>
         <n-form-item label="截止时间">
           <n-date-picker v-model:value="form.dueAt" type="datetime" clearable placeholder="不设截止" />
+        </n-form-item>
+        <n-form-item label="标签">
+          <n-select
+            v-model:value="form.tagIds"
+            :options="tagOptions"
+            multiple
+            filterable
+            clearable
+            placeholder="选择已有标签，或在下面新建"
+          />
+          <div class="proj-tag-new">
+            <n-input v-model:value="newTag" size="small" placeholder="新标签名" @keydown.enter="addTag" />
+            <n-button size="small" @click="addTag">新建标签</n-button>
+          </div>
         </n-form-item>
         <n-form-item label="提前提醒（分钟）">
           <n-input-number v-model:value="form.remindBefore" :min="0" :step="5" class="proj-drawer-num" />

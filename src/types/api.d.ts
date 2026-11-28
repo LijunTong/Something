@@ -192,9 +192,19 @@ export interface ProjectRow {
   /** 以下为后端聚合出来的统计与进度（0-100） */
   taskCount: number; todoCount: number; doingCount: number; blockedCount: number
   doneCount: number; canceledCount: number; progress: number
-  /** 详情接口才会带上任务列表与本周专注分钟 */
+  /** 逾期未完成的任务数（列表与详情都带） */
+  overdueCount: number
+  /** 详情接口才会带上任务列表与专注统计（分钟） */
   tasks?: ProjectTaskRow[]
   focusMinutes?: number
+  focusWeek?: number
+  focusTotal?: number
+  focusByTask?: { taskId: string; title: string; minutes: number }[]
+}
+
+/** 项目任务标签 */
+export interface ProjectTagRow {
+  id: string; name: string; color: string | null; createdAt: number; taskCount?: number
 }
 
 /** 项目任务：可选地关联一条待办（todoId）与一条日程（scheduleId） */
@@ -206,10 +216,20 @@ export interface ProjectTaskRow {
   createdAt: number; updatedAt: number
   projectName?: string; projectColor?: string | null
   hasTodo?: boolean; hasSchedule?: boolean
+  /** 标签：看板卡片与详情里展示，按标签筛选 */
+  tags?: ProjectTagRow[]
 }
 
 export interface ProjectBoardColumn { status: string; tasks: ProjectTaskRow[] }
 export interface ProjectBoard { columns: ProjectBoardColumn[]; projects: ProjectRow[] }
+
+/** 周期报告：自动汇总与人工补充分开存，导出时再拼起来 */
+export interface ReportRow {
+  id: string; kind: 'daily' | 'weekly' | 'monthly'
+  periodStart: string; periodEnd: string
+  autoMarkdown: string; manualText: string; finalMarkdown: string | null
+  createdAt: number; updatedAt: number
+}
 
 export interface PlanMeta {
   listId: string; projectKey: string; title: string; summary: string | null
@@ -307,15 +327,22 @@ export interface Api {
     unarchive(dto: { id: string }): Promise<IpcResult<{ id: string; archived: boolean }>>
     remove(dto: { id: string }): Promise<IpcResult<{ id: string }>>
     /** 看板：任务按四列返回；projectId 可空表示全部项目，allDone 为 true 时已完成列不限近 7 天 */
-    board(dto?: { projectId?: string; allDone?: boolean }): Promise<IpcResult<ProjectBoard>>
+    board(dto?: {
+      projectId?: string; allDone?: boolean; onlyOverdue?: boolean; tagId?: string
+    }): Promise<IpcResult<ProjectBoard>>
+    /** 标签 */
+    tags(): Promise<IpcResult<{ items: ProjectTagRow[] }>>
+    createTag(dto: { name: string; color?: string | null }): Promise<IpcResult<{ tag: ProjectTagRow; created: boolean }>>
+    removeTag(dto: { id: string }): Promise<IpcResult<boolean>>
     createTask(dto: {
       projectId: string; title: string; notes?: string; status?: string; priority?: string
       dueAt?: number | null; remindBefore?: number; estimateMin?: number | null; blockedReason?: string | null
+      tagIds?: string[]
     }): Promise<IpcResult<ProjectTaskRow>>
     updateTask(dto: {
       id: string; title?: string; notes?: string; status?: string; priority?: string
       dueAt?: number | null; remindBefore?: number; estimateMin?: number | null
-      spentMin?: number; blockedReason?: string | null; sort?: number
+      spentMin?: number; blockedReason?: string | null; sort?: number; tagIds?: string[]
     }): Promise<IpcResult<ProjectTaskRow>>
     moveTask(dto: { id: string; status: string }): Promise<IpcResult<ProjectTaskRow>>
     removeTask(dto: { id: string }): Promise<IpcResult<{ id: string }>>
@@ -324,6 +351,16 @@ export interface Api {
       scheduleId: string; todoId: string | null; schedule: ScheduleRow | null; task: ProjectTaskRow
     }>>
     unlink(dto: { id: string; what: 'todo' | 'schedule' }): Promise<IpcResult<ProjectTaskRow>>
+  }
+  report: {
+    /** 生成或重算某周期的报告；同类型同周期只留一份，人工补充保留 */
+    generate(dto: { kind: 'daily' | 'weekly' | 'monthly'; anchor?: number }): Promise<IpcResult<ReportRow>>
+    update(dto: { id: string; manualText?: string; finalMarkdown?: string }): Promise<IpcResult<ReportRow>>
+    list(dto?: { kind?: 'daily' | 'weekly' | 'monthly'; limit?: number }): Promise<IpcResult<{ items: ReportRow[] }>>
+    get(dto: { id: string }): Promise<IpcResult<ReportRow>>
+    remove(dto: { id: string }): Promise<IpcResult<boolean>>
+    /** 导出 Markdown 到数据目录 exports/，返回文件路径与正文 */
+    export(dto: { id: string }): Promise<IpcResult<{ path: string; markdown: string }>>
   }
   mcp: {
     status(): Promise<IpcResult<McpStatus>>
