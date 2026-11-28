@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { NConfigProvider, NLoadingBarProvider, NDialogProvider, NNotificationProvider, NMessageProvider, darkTheme, zhCN, dateZhCN, NAlert } from 'naive-ui'
 import { useAppStore } from '@/stores/app'
 import UpdateCenter from '@/components/UpdateCenter.vue'
+import BootSkeleton from '@/components/BootSkeleton.vue'
 import { blendColor, buildOverrides, mixColor } from '@/theme/naive'
 
 const store = useAppStore()
@@ -123,6 +124,13 @@ watch(isDark, (dark) => {
   document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light')
   try { localStorage.setItem('tk.theme', dark ? 'dark' : 'light') } catch { /* 存储被禁用时忽略 */ }
 }, { immediate: true })
+/**
+ * 强调色同理落一份：index.html 的壳形首帧用 --boot-accent 画品牌标与加载细线，
+ * 主题色一变就跟着变，免得首帧与真界面撞色。
+ */
+watch(accent, (color) => {
+  try { localStorage.setItem('tk.accent', color) } catch { /* 存储被禁用时忽略 */ }
+}, { immediate: true })
 onBeforeUnmount(() => {
   const el = document.documentElement
   Object.keys(rootVars.value).forEach((k) => el.style.removeProperty(k))
@@ -136,7 +144,7 @@ onBeforeUnmount(() => {
       <n-dialog-provider>
         <n-notification-provider>
           <n-message-provider>
-            <div v-if="!store.ready" class="boot-screen">正在加载本地数据…</div>
+            <BootSkeleton v-if="!store.ready" />
             <template v-else>
               <n-alert v-if="lastError" type="error" closable style="position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:9999;max-width:720px" @close="lastError = null">
                 <div style="font-weight:600">{{ lastError.message }}</div>
@@ -156,6 +164,5 @@ onBeforeUnmount(() => {
 </template>
 
 <style>
-.boot-screen { display: grid; place-items: center; height: 100vh; color: #64757d; font: 13px system-ui; }
 .boot-error { position: fixed; left: 50%; top: 16px; transform: translateX(-50%); z-index: 9999; padding: 8px 16px; border-radius: 8px; background: #fef2f2; color: #b91c1c; font-size: 12px; }
 </style>

@@ -71,6 +71,54 @@ fn data_dir() -> PathBuf {
     }
 }
 
+/// 启动时窗口底色该用深还是浅：设置里存的是「浅色 / 深色 / 跟随系统」，
+/// 跟随系统时读注册表的 AppsUseLightTheme（拿不到就按浅色处理）。
+fn startup_theme_is_dark(conn: &Connection) -> bool {
+    let mode = crate::domains::settings::handle(conn, "all", &json!(null))
+        .ok()
+        .and_then(|all| {
+            all.get("appearance")
+                .and_then(|a| a.get("theme"))
+                .and_then(|t| t.as_str())
+                .map(|s| s.to_string())
+        })
+        .unwrap_or_else(|| "浅色".to_string());
+    match mode.as_str() {
+        "深色" => true,
+        "跟随系统" => system_prefers_dark(),
+        _ => false,
+    }
+}
+
+/// 系统是否深色（Windows：HKCU\...\Themes\Personalize\AppsUseLightTheme = 0）。
+#[cfg(windows)]
+fn system_prefers_dark() -> bool {
+    use windows_sys::Win32::System::Registry::{RegGetValueW, HKEY_CURRENT_USER, RRF_RT_REG_DWORD};
+    let wide = |s: &str| -> Vec<u16> { s.encode_utf16().chain(std::iter::once(0)).collect() };
+    let sub = wide("Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize");
+    let name = wide("AppsUseLightTheme");
+    let mut data: u32 = 1;
+    let mut size = std::mem::size_of::<u32>() as u32;
+    let rc = unsafe {
+        RegGetValueW(
+            HKEY_CURRENT_USER,
+            sub.as_ptr(),
+            name.as_ptr(),
+            RRF_RT_REG_DWORD,
+            std::ptr::null_mut(),
+            &mut data as *mut u32 as *mut core::ffi::c_void,
+            &mut size,
+        )
+    };
+    // 0 = ERROR_SUCCESS；查不到这个键就当浅色（与 Windows 默认一致）
+    rc == 0 && data == 0
+}
+
+#[cfg(not(windows))]
+fn system_prefers_dark() -> bool {
+    false
+}
+
 #[cfg(test)]
 mod data_dir_tests {
     use super::*;
@@ -120,6 +168,8 @@ fn main() {
             let (conn, applied) = db::open(&db_file)?;
             let ver = db::schema_version(&conn);
             eprintln!("[db] file={:?} version={} applied={:?}", db_file, ver, applied);
+            // 先按库里的主题判断深浅：下面给窗口铺底色用，必须早于第一次 show
+            let boot_dark = startup_theme_is_dark(&conn);
             let handle = app.handle().clone();
             app.manage(AppState {
                 conn: Arc::new(Mutex::new(conn)),
@@ -130,6 +180,17 @@ fn main() {
                 widget_drag: Mutex::new(None),
                 tray_state: Mutex::new(None),
             });
+
+            // 窗口底色 = 页面底色：WebView2 吐出第一帧之前，用户看到的就是这块颜色。
+            // 不设时深色系统下是一层黑底、浅色系统白闪；设好后 index.html 的首帧骨架直接接上。
+            if let Some(win) = app.get_webview_window("main") {
+                let bg = if boot_dark {
+                    tauri::window::Color(15, 23, 42, 255) // #0f172a 深色 --bg
+                } else {
+                    tauri::window::Color(245, 247, 250, 255) // #f5f7fa 浅色 --bg
+                };
+                let _ = win.set_background_color(Some(bg));
+            }
 
             // 旧 Electron 版留下的开机启动项先迁到新值名（保住用户原本的意图）
             autostart::migrate_legacy();
