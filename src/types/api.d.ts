@@ -367,7 +367,7 @@ export interface Api {
     setLaunchAtLogin(dto: { enabled: boolean }): Promise<IpcResult<boolean>>
     loginItemEnabled(): Promise<IpcResult<boolean>>
     trayHint(): Promise<IpcResult<boolean>>
-    trayInfo(): Promise<IpcResult<{ created: boolean; alive: boolean; iconPath: string; iconEmpty: boolean; iconSize: { width: number; height: number } | null; bounds: { x: number; y: number; width: number; height: number } | null }>>
+    trayInfo(): Promise<IpcResult<{ enabled: boolean; tip: string; badge: number; autostart: boolean; items: string[]; counts: { todo: number; schedule: number; notice: number; feed: number; mail: number; pomodoro: { phase: string; remain: number } | null } }>>
   }
   onDataChanged(cb: (payload: { domain: string; action: string; at: number }) => void): () => void
   onUpdateProgress(cb: (payload: UpdateProgressEvent) => void): () => void

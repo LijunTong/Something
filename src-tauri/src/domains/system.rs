@@ -52,9 +52,15 @@ pub fn handle(app: &tauri::AppHandle, state: &crate::AppState, method: &str, p: 
             let conn = state.conn.lock().map_err(|_| ApiError::new("DB_BUSY", "数据库连接被占用"))?;
             crate::update::snooze(&conn, &version, until)
         }
-        "setLaunchAtLogin" => Err(ApiError::not_migrated("system:setLaunchAtLogin")),
-        "loginItemEnabled" => Ok(json!(false)),
-        "trayInfo" => Ok(json!({ "enabled": true, "tip": "几件事" })),
+        // 开机启动的唯一事实源是注册表 Run 项，设置页只做展示与写入口
+        "setLaunchAtLogin" => {
+            let enabled = p.get("enabled").and_then(|v| v.as_bool()).unwrap_or(false);
+            crate::autostart::set_enabled(enabled)
+                .map_err(|e| ApiError::new("AUTOSTART_FAILED", e))?;
+            Ok(json!(enabled))
+        }
+        "loginItemEnabled" => Ok(json!(crate::autostart::is_enabled())),
+        "trayInfo" => Ok(crate::tray::info(app)),
         "trayHint" => Ok(json!(true)),
         other => {
             let _ = app;

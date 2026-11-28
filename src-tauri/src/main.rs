@@ -2,6 +2,8 @@
 
 // 几件事 · Tauri 2 主进程：单窗口 + 托盘 + 单一 IPC 入口。
 mod api;
+mod autostart;
+mod badge;
 mod db;
 mod domains;
 mod mail_net;
@@ -11,13 +13,12 @@ mod rss;
 mod update;
 mod util;
 mod qweather;
+mod tray;
 
 use rusqlite::Connection;
 use serde_json::json;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
-use tauri::menu::{Menu, MenuItem};
-use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{Emitter, Manager};
 
 /// MCP 服务的运行期句柄：只在启用时存在，关闭/换端口时先 stop 再置空。
@@ -33,6 +34,8 @@ pub struct AppState {
     pub mcp: Mutex<McpRuntime>,
     /// 「拖出主窗口」监视的停止标志：每次 armDrag 换新的一份
     pub widget_drag: Mutex<Option<Arc<std::sync::atomic::AtomicBool>>>,
+    /// 上一次托盘计数的签名字符串：不变就不重建菜单与角标
+    pub tray_state: Mutex<Option<String>>,
 }
 
 /// 与 Electron 版 app.getPath('userData') 一致：%APPDATA%\Something。
@@ -52,14 +55,6 @@ fn data_dir() -> PathBuf {
     }
 }
 
-fn show_main(app: &tauri::AppHandle) {
-    if let Some(w) = app.get_webview_window("main") {
-        let _ = w.show();
-        let _ = w.unminimize();
-        let _ = w.set_focus();
-    }
-}
-
 fn main() {
     // WebView2 创建环境前把进程设成 Per-Monitor V2 DPI 感知：
     // 清单里缺 dpiAware 时，Edge 158 的宿主进程会以 E_UNEXPECTED 失败。
@@ -70,6 +65,11 @@ fn main() {
         );
     }
     tauri::Builder::default()
+        // 单实例：开机启动拉起后又手动点图标时，第二个进程立刻退出并把已有窗口拉到前面
+        // （否则会出现两个托盘图标、两套挂件，两个进程共用一个库）
+        .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
+            tray::show_main(app);
+        }))
         .setup(|app| {
             let dir = data_dir();
             let db_file = dir.join("toolkit.db");
@@ -85,35 +85,14 @@ fn main() {
                 schema_version: ver,
                 mcp: Mutex::new(McpRuntime { server: None }),
                 widget_drag: Mutex::new(None),
+                tray_state: Mutex::new(None),
             });
 
-            // 托盘：左键显示主窗口，右键出菜单。
-            let show_item = MenuItem::with_id(&handle, "show", "显示主窗口", true, None::<&str>)?;
-            let quit_item = MenuItem::with_id(&handle, "quit", "退出", true, None::<&str>)?;
-            let menu = Menu::with_items(&handle, &[&show_item, &quit_item])?;
-            if let Some(icon) = app.default_window_icon().cloned() {
-                let _ = TrayIconBuilder::with_id("something-tray")
-                    .icon(icon)
-                    .tooltip("几件事")
-                    .menu(&menu)
-                    .show_menu_on_left_click(false)
-                    .on_menu_event(|app, ev| match ev.id().as_ref() {
-                        "show" => show_main(app),
-                        "quit" => app.exit(0),
-                        _ => {}
-                    })
-                    .on_tray_icon_event(|tray, event| {
-                        if let TrayIconEvent::Click {
-                            button: MouseButton::Left,
-                            button_state: MouseButtonState::Up,
-                            ..
-                        } = event
-                        {
-                            show_main(tray.app_handle());
-                        }
-                    })
-                    .build(&handle);
-            }
+            // 旧 Electron 版留下的开机启动项先迁到新值名（保住用户原本的意图）
+            autostart::migrate_legacy();
+
+            // 托盘：菜单（各功能入口 + 数字角标）+ 角标图标 + 开机启动开关
+            tray::init(&handle)?;
 
             // MCP 服务：设置里启用过就随应用启动（端口被占用只记录错误，不影响主界面）
             {
@@ -175,6 +154,20 @@ fn main() {
                         }
                         std::thread::sleep(std::time::Duration::from_secs(30 * 60));
                     }
+                });
+            }
+
+            // 开机启动拉起时不弹窗口，直接待在托盘；手动启动才显示主窗口
+            if !std::env::args().any(|a| a == "--autostart") {
+                tray::show_main(&handle);
+            }
+
+            // 托盘角标/菜单每 30 秒对齐一次本地数据（计数变了才重建）
+            {
+                let handle_bg = handle.clone();
+                std::thread::spawn(move || loop {
+                    std::thread::sleep(std::time::Duration::from_secs(30));
+                    tray::refresh(&handle_bg);
                 });
             }
 

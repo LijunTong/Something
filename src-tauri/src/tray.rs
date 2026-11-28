@@ -1,0 +1,382 @@
+// 托盘：菜单（每个功能的快捷入口 + 数字角标）+ 图标角标 + 开机启动开关。
+//
+// 托盘菜单在 Tauri 里是「一次性构建的静态菜单」，所以任何计数变化后都要
+// 重建一份塞回 tray.set_menu。重建成本是几十微秒，30 秒一次完全可以接受。
+
+use rusqlite::Connection;
+use serde_json::json;
+use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconEvent};
+use tauri::{AppHandle, Emitter, Manager};
+
+use crate::AppState;
+
+pub const TRAY_ID: &str = "something-tray";
+
+/// 托盘要考虑的计数：全部来自本地库，没有网络请求。
+#[derive(Default, Clone, Copy)]
+pub struct Counts {
+    /// 逾期 + 今天到期的未完成待办
+    pub todo: i64,
+    /// 今天的日程
+    pub schedule: i64,
+    /// 未读通知（真实行，不含派生）
+    pub notice: i64,
+    /// 未读文章
+    pub feed: i64,
+    /// 未读邮件
+    pub mail: i64,
+    /// 番茄钟：None=空闲，Some((阶段, 剩余秒))
+    pub pomo: Option<(&'static str, i64)>,
+}
+
+impl Counts {
+    /// 角标数字：优先「要你处理的待办」，没有待办时退回未读通知。
+    pub fn badge(&self) -> u32 {
+        if self.todo > 0 {
+            self.todo as u32
+        } else if self.notice > 0 {
+            self.notice as u32
+        } else {
+            0
+        }
+    }
+
+    pub fn signature(&self) -> String {
+        format!(
+            "{}|{}|{}|{}|{}|{:?}",
+            self.todo, self.schedule, self.notice, self.feed, self.mail, self.pomo
+        )
+    }
+}
+
+fn scalar(conn: &Connection, sql: &str, args: &[serde_json::Value]) -> i64 {
+    crate::db::scalar_i64(conn, sql, args).unwrap_or(0)
+}
+
+/// 本地零点与次日零点（毫秒）：交给 SQLite 算，避免自己处理时区与夏令时。
+fn day_bounds(conn: &Connection) -> (i64, i64) {
+    let start = scalar(
+        conn,
+        "SELECT CAST(strftime('%s','now','localtime','start of day','utc') AS INTEGER) * 1000",
+        &[],
+    );
+    let end = scalar(
+        conn,
+        "SELECT CAST(strftime('%s','now','localtime','start of day','+1 day','utc') AS INTEGER) * 1000",
+        &[],
+    );
+    if end > start {
+        (start, end)
+    } else {
+        (0, i64::MAX)
+    }
+}
+
+pub fn counts(conn: &Connection) -> Counts {
+    let (day_start, day_end) = day_bounds(conn);
+    let mut c = Counts::default();
+    // 逾期与今日到期都算「今天要处理」：due_at 可能为空（无截止时间的待办不催）
+    c.todo = scalar(
+        conn,
+        "SELECT COUNT(*) FROM todo WHERE status <> '已完成' AND due_at IS NOT NULL AND due_at < ?",
+        &[json!(day_end)],
+    );
+    c.schedule = scalar(
+        conn,
+        "SELECT COUNT(*) FROM schedule WHERE start_at >= ? AND start_at < ?",
+        &[json!(day_start), json!(day_end)],
+    );
+    c.notice = scalar(
+        conn,
+        "SELECT COUNT(*) FROM notification WHERE read = 0",
+        &[],
+    );
+    c.feed = scalar(conn, "SELECT COUNT(*) FROM feed_item WHERE read = 0", &[]);
+    c.mail = scalar(conn, "SELECT COUNT(*) FROM mail WHERE read = 0", &[]);
+    if let Ok(Some(row)) = crate::db::query_one(
+        conn,
+        "SELECT phase, remain_sec FROM pomodoro_state WHERE id = 1",
+        &[],
+    ) {
+        let phase = row
+            .get("phase")
+            .and_then(|v| v.as_str())
+            .unwrap_or("idle")
+            .to_string();
+        let remain = row.get("remainSec").and_then(|v| v.as_i64()).unwrap_or(0);
+        c.pomo = match phase.as_str() {
+            "focus" => Some(("专注中", remain)),
+            "break" | "shortBreak" | "longBreak" => Some(("休息中", remain)),
+            _ => None,
+        };
+    }
+    c
+}
+
+fn clock(sec: i64) -> String {
+    let s = sec.max(0);
+    format!("{:02}:{:02}", s / 60, s % 60)
+}
+
+fn tooltip(c: &Counts) -> String {
+    let mut parts: Vec<String> = Vec::new();
+    if c.todo > 0 {
+        parts.push(format!("待办 {}", c.todo));
+    }
+    if c.notice > 0 {
+        parts.push(format!("未读通知 {}", c.notice));
+    }
+    if let Some((name, remain)) = c.pomo {
+        parts.push(format!("{} {}", name, clock(remain)));
+    }
+    if parts.is_empty() {
+        "几件事 · 单击显示 / 隐藏窗口".to_string()
+    } else {
+        format!("几件事 · {}", parts.join(" · "))
+    }
+}
+
+fn nav_label(text: &str, count: i64) -> String {
+    if count > 0 {
+        format!("{}  ({})", text, count)
+    } else {
+        text.to_string()
+    }
+}
+
+fn build_menu(app: &AppHandle, c: &Counts) -> tauri::Result<Menu<tauri::Wry>> {
+    let open = MenuItem::with_id(app, "open", "显示主窗口", true, None::<&str>)?;
+    let sep1 = PredefinedMenuItem::separator(app)?;
+    let home = MenuItem::with_id(app, "nav:/", "仪表盘", true, None::<&str>)?;
+    let todo = MenuItem::with_id(app, "nav:/todo", nav_label("待办", c.todo), true, None::<&str>)?;
+    let schedule = MenuItem::with_id(
+        app,
+        "nav:/schedule",
+        nav_label("日程", c.schedule),
+        true,
+        None::<&str>,
+    )?;
+    let weather = MenuItem::with_id(app, "nav:/weather", "天气", true, None::<&str>)?;
+    let pomo_text = match c.pomo {
+        Some((name, remain)) => format!("番茄钟  {} {}", name, clock(remain)),
+        None => "番茄钟".to_string(),
+    };
+    let pomo = MenuItem::with_id(app, "nav:/pomodoro", pomo_text, true, None::<&str>)?;
+    let feed = MenuItem::with_id(app, "nav:/feed", nav_label("信息流", c.feed), true, None::<&str>)?;
+    let mail = MenuItem::with_id(app, "nav:/mail", nav_label("邮件", c.mail), true, None::<&str>)?;
+    let notice = MenuItem::with_id(
+        app,
+        "nav:/notice",
+        nav_label("通知", c.notice),
+        true,
+        None::<&str>,
+    )?;
+    let settings = MenuItem::with_id(app, "nav:/settings", "设置", true, None::<&str>)?;
+    let sep2 = PredefinedMenuItem::separator(app)?;
+
+    let w_show = MenuItem::with_id(app, "widget:show", "全部显示", true, None::<&str>)?;
+    let w_hide = MenuItem::with_id(app, "widget:hide", "全部隐藏", true, None::<&str>)?;
+    let w_clear = MenuItem::with_id(app, "widget:clear", "收回全部到仪表盘", true, None::<&str>)?;
+    let widgets = Submenu::with_items(
+        app,
+        "桌面挂件",
+        true,
+        &[&w_show, &w_hide, &w_clear],
+    )?;
+
+    let auto_on = crate::autostart::is_enabled();
+    let autostart = CheckMenuItem::with_id(
+        app,
+        "autostart",
+        "开机启动",
+        true,
+        auto_on,
+        None::<&str>,
+    )?;
+    let sep3 = PredefinedMenuItem::separator(app)?;
+    let quit = MenuItem::with_id(app, "quit", "退出", true, None::<&str>)?;
+
+    Menu::with_items(
+        app,
+        &[
+            &open,
+            &sep1,
+            &home,
+            &todo,
+            &schedule,
+            &weather,
+            &pomo,
+            &feed,
+            &mail,
+            &notice,
+            &settings,
+            &sep2,
+            &widgets,
+            &autostart,
+            &sep3,
+            &quit,
+        ],
+    )
+}
+
+/// 显示并聚焦主窗口（从托盘/菜单/激活事件进来都走这里）。
+pub fn show_main(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.unminimize();
+        let _ = w.show();
+        let _ = w.set_focus();
+    }
+}
+
+/// 跳转到某个路由：先把窗口拉出来，再让渲染层切页。
+pub fn navigate(app: &AppHandle, to: &str) {
+    show_main(app);
+    let _ = app.emit("app-navigate", to.to_string());
+}
+
+/// 重建菜单 + 角标 + tooltip。计数没变就什么都不做，避免每 30 秒白重建。
+/// 从库里取一次计数快照。单独成函数是为了让 State 守卫在本函数内结束，
+/// 不把借用带出去（否则稍后在闭包里再借用 app 会编译不过）。
+fn snapshot(app: &AppHandle) -> Counts {
+    let state = app.state::<AppState>();
+    let arc = std::sync::Arc::clone(&state.conn);
+    let guard = arc.lock();
+    let out = match guard.as_deref() {
+        Ok(conn) => counts(conn),
+        Err(_) => Counts::default(),
+    };
+    drop(guard);
+    out
+}
+
+pub fn refresh(app: &AppHandle) {
+    let Some(tray) = app.tray_by_id(TRAY_ID) else { return };
+    let state = app.state::<AppState>();
+    let c = snapshot(app);
+    let sig = c.signature();
+    let changed = {
+        let mut last = match state.tray_state.lock() {
+            Ok(l) => l,
+            Err(_) => return,
+        };
+        if last.as_deref() == Some(sig.as_str()) {
+            false
+        } else {
+            *last = Some(sig);
+            true
+        }
+    };
+    if !changed {
+        return;
+    }
+    if let Ok(menu) = build_menu(app, &c) {
+        let _ = tray.set_menu(Some(menu));
+    }
+    let _ = tray.set_tooltip(Some(tooltip(&c)));
+    // 角标：0 就还原成原始图标，避免残留旧数字
+    let icon = match app.default_window_icon() {
+        Some(base) => crate::badge::compose(base, c.badge()).or_else(|| Some(base.clone())),
+        None => None,
+    };
+    if let Some(icon) = icon {
+        let _ = tray.set_icon(Some(icon));
+    }
+}
+
+/// 给设置页 / 自测用的托盘快照：计数、角标数字、tooltip 与菜单项文案。
+pub fn info(app: &AppHandle) -> serde_json::Value {
+    let c = snapshot(app);
+    serde_json::json!({
+        "enabled": app.tray_by_id(TRAY_ID).is_some(),
+        "tip": tooltip(&c),
+        "badge": c.badge(),
+        "counts": {
+            "todo": c.todo,
+            "schedule": c.schedule,
+            "notice": c.notice,
+            "feed": c.feed,
+            "mail": c.mail,
+            "pomodoro": c.pomo.map(|(name, remain)| json!({ "phase": name, "remain": remain })),
+        },
+        "items": [
+            nav_label("待办", c.todo),
+            nav_label("日程", c.schedule),
+            nav_label("信息流", c.feed),
+            nav_label("邮件", c.mail),
+            nav_label("通知", c.notice),
+        ],
+        "autostart": crate::autostart::is_enabled(),
+    })
+}
+
+/// 建托盘：菜单点击统一在这里分派。
+pub fn init(app: &AppHandle) -> tauri::Result<()> {
+    let c = snapshot(app);
+    let menu = build_menu(app, &c)?;
+    let mut builder = tauri::tray::TrayIconBuilder::with_id(TRAY_ID)
+        .menu(&menu)
+        .show_menu_on_left_click(false)
+        .tooltip(tooltip(&c))
+        .on_menu_event(|app, ev| {
+            let id = ev.id().as_ref().to_string();
+            match id.as_str() {
+                "open" => show_main(app),
+                "quit" => app.exit(0),
+                "autostart" => {
+                    let next = !crate::autostart::is_enabled();
+                    if let Err(e) = crate::autostart::set_enabled(next) {
+                        eprintln!("[autostart] {} -> {} 失败：{}", !next, next, e);
+                    }
+                    // 设置页与托盘共用同一份设置字段，两边保持同步
+                    let state = app.state::<AppState>();
+                    if let Ok(conn) = state.conn.lock() {
+                        let _ = crate::domains::settings::handle(
+                            &conn,
+                            "set",
+                            &json!({ "window": { "launchAtLogin": next } }),
+                        );
+                    }
+                    let _ = app.emit("settings-changed", "window");
+                    refresh(app);
+                }
+                "widget:show" => {
+                    let _ = crate::domains::widget::handle(app, &app.state::<AppState>(), "showAll", &json!({}));
+                }
+                "widget:hide" => {
+                    let _ = crate::domains::widget::handle(app, &app.state::<AppState>(), "hideAll", &json!({}));
+                }
+                "widget:clear" => {
+                    let _ = crate::domains::widget::handle(app, &app.state::<AppState>(), "removeAll", &json!({}));
+                }
+                other if other.starts_with("nav:") => navigate(app, &other[4..]),
+                _ => {}
+            }
+        })
+        .on_tray_icon_event(|tray, event| {
+            if let TrayIconEvent::Click {
+                button: MouseButton::Left,
+                button_state: MouseButtonState::Up,
+                ..
+            } = event
+            {
+                // 左键切换显示/隐藏，和旧版一致
+                let app = tray.app_handle();
+                if let Some(w) = app.get_webview_window("main") {
+                    let visible = w.is_visible().unwrap_or(false);
+                    if visible && w.is_focused().unwrap_or(false) {
+                        let _ = w.hide();
+                    } else {
+                        show_main(app);
+                    }
+                }
+            }
+        });
+    if let Some(icon) = app.default_window_icon() {
+        builder = builder.icon(icon.clone());
+    }
+    builder.build(app)?;
+    // 立刻带上角标（启动时可能已经有未读）
+    refresh(app);
+    Ok(())
+}

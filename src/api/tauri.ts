@@ -79,7 +79,14 @@ function listen(event: string, cb: (payload: unknown) => void): () => void {
   let dropped = false
   const g = window as unknown as { __TAURI_INTERNALS__?: Internals & { transformCallback?: (cb: (p: unknown) => void) => number } }
   const t = g.__TAURI_INTERNALS__
-  const handler = typeof t?.transformCallback === 'function' ? t.transformCallback((payload) => cb(payload)) : 0
+  // Tauri 把事件包成 { event, payload, id } 交给回调，业务层只要 payload
+  const unwrap = (raw: unknown): unknown => {
+    if (raw && typeof raw === 'object' && 'event' in (raw as Record<string, unknown>) && 'payload' in (raw as Record<string, unknown>)) {
+      return (raw as { payload: unknown }).payload
+    }
+    return raw
+  }
+  const handler = typeof t?.transformCallback === 'function' ? t.transformCallback((raw) => cb(unwrap(raw))) : 0
   it.invoke('plugin:event|listen', { event, target: { kind: 'Any' }, handler })
     .then((id) => {
       eventId = typeof id === 'number' ? id : null
