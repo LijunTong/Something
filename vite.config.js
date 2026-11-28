@@ -48,6 +48,19 @@ export default defineConfig({
   server: {
     port: 5173,
     strictPort: false,
+    // 首屏用到的模块在 dev server 启动时先转译好（只预热，不打包）。
+    // `tauri dev` 先编 Rust（约 2 秒）再开窗口，这段时间正好够预热；
+    // 否则窗口要等 vite 按需逐个转译整张首屏模块图，骨架就得多停几秒。
+    warmup: {
+      clientFiles: [
+        './src/main.ts',
+        './src/App.vue',
+        './src/components/Shell.vue',
+        './src/components/BootSkeleton.vue',
+        './src/views/Home.vue',
+        './src/stores/app.ts'
+      ]
+    },
     // TK_HMR=0 时彻底关掉渲染层热更新（页面不再自动刷新，改动后手动 F5）。
     // 默认保留 HMR：只换模块，不重启窗口、不抢焦点。
     hmr: process.env.TK_HMR === '0' ? false : undefined,

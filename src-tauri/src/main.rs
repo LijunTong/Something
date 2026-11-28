@@ -71,6 +71,17 @@ fn data_dir() -> PathBuf {
     }
 }
 
+/// 首帧骨架画好后由 index.html 调用：显示主窗口。
+/// 窗口在 tauri.conf.json 里是 visible:false，显示时机挪到这里，
+/// 用户看到的第一帧就是骨架，而不是一片还没上内容的纯色底。
+#[tauri::command]
+fn boot_ready(app: tauri::AppHandle) {
+    if let Some(win) = app.get_webview_window("main") {
+        let _ = win.show();
+        let _ = win.set_focus();
+    }
+}
+
 /// 启动时窗口底色该用深还是浅：设置里存的是「浅色 / 深色 / 跟随系统」，
 /// 跟随系统时读注册表的 AppsUseLightTheme（拿不到就按浅色处理）。
 fn startup_theme_is_dark(conn: &Connection) -> bool {
@@ -261,9 +272,23 @@ fn main() {
                 });
             }
 
-            // 开机启动拉起时不弹窗口，直接待在托盘；手动启动才显示主窗口
+            // 开机启动拉起时不弹窗口，直接待在托盘；手动启动也不在这里 show：
+            // 这一刻 WebView 还没画出 index.html，先 show 会让用户看到一整块纯色底（窗口底色），
+            // 像闪了一下。改由页面在首帧骨架画完后调用 boot_ready 命令显示窗口；
+            // 下面留一个兜底，页面脚本因资源错误没跑起来时 1.5 秒后照样显示。
             if !std::env::args().any(|a| a == "--autostart") {
-                tray::show_main(&handle);
+                match app.get_webview_window("main") {
+                    Some(win) => {
+                        std::thread::spawn(move || {
+                            std::thread::sleep(std::time::Duration::from_millis(1500));
+                            if !win.is_visible().unwrap_or(false) {
+                                let _ = win.show();
+                                let _ = win.set_focus();
+                            }
+                        });
+                    }
+                    None => tray::show_main(&handle),
+                }
             }
 
             // 托盘/任务栏角标每秒对齐一次：番茄钟专注中要逐秒倒数，
@@ -283,7 +308,7 @@ fn main() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![api::api_call])
+        .invoke_handler(tauri::generate_handler![api::api_call, boot_ready])
         .run(tauri::generate_context!())
         .expect("Tauri 应用启动失败");
 }

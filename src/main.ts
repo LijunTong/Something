@@ -33,8 +33,16 @@ app.use(pinia)
 app.use(router)
 app.mount('#app')
 
-// index.html 里的首帧引导块（避免挂载前白屏）到这里功成身退。
+// 启动耗时探针：dev 下把三段（模块就绪 / 已挂载 / 数据就绪）打到控制台，
+// 便于分辨「慢在 vite 逐个下发模块」还是「慢在本地数据」。生产构建不输出。
+const bootT0 = performance.now()
+if (import.meta.env.DEV) console.info('[boot] 模块就绪 ' + Math.round(bootT0) + 'ms')
+
+// index.html 里的首帧骨架块（避免挂载前白屏）到这里功成身退。
 document.getElementById('boot')?.remove()
+if (import.meta.env.DEV) console.info('[boot] 已挂载 ' + Math.round(performance.now()) + 'ms')
 
 const store = useAppStore(pinia)
-void store.init()
+void store.init().then(() => {
+  if (import.meta.env.DEV) console.info('[boot] 本地数据就绪 ' + Math.round(performance.now()) + 'ms')
+})

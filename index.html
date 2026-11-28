@@ -6,15 +6,15 @@
   <meta name="dsh-design" content="desktop windows" />
   <title>几件事</title>
   <style>
-    /* 首帧兜底：Vue 还没挂载时（WebView2 出第一帧 + 3.4MB bundle 解析要几百毫秒），
-       这一层先画出应用外壳的轮廓——210px 侧栏、60px 顶栏、顶栏下沿一条加载细线。
-       挂载后由 App.vue 的 BootSkeleton 接管（同一套栅格），再接真界面，
-       避免「黑屏 → 白屏 → 一行小字」的三段跳。
-       颜色取自 src/styles/tokens.css 的基准值：这一层在主题变量注入之前，只能写字面量。 */
+    /* 首帧骨架：Vue 还没挂载时先画出与真界面同一套栅格的占位块（侧栏 210px + 顶栏 60px + 卡片网格）。
+       这一层不能用 Naive 的 n-skeleton（组件还没挂载），只能内联写死形状，属 AGENTS.md「首帧兜底」例外；
+       颜色取自 src/styles/tokens.css 的基准值，因为主题变量此刻还没注入。
+       挂载后由 src/components/BootSkeleton.vue 接管，形状一致，肉眼看不到切换。 */
     :root {
       --boot-surface: #ffffff;
       --boot-border: #e5e7eb;
       --boot-text: #1f2937;
+      --boot-skel: #e9edf2;
       --boot-accent: #0f766e;
     }
     html { color-scheme: light; }
@@ -24,37 +24,48 @@
       --boot-surface: #1e293b;
       --boot-border: #334155;
       --boot-text: #e2e8f0;
+      --boot-skel: #334155;
     }
     html[data-theme="dark"], html[data-theme="dark"] body { background: #0f172a; }
 
-    /* 与 src/styles/app.css 的 .app-shell 同栅格：侧栏 210px、顶栏 60px（tokens.css 的 --sidebar-w/--topbar-h） */
+    /* 与 app.css 的 .app-shell 同栅格 */
     #boot {
       position: fixed; inset: 0; z-index: 9;
       display: grid; grid-template-columns: 210px minmax(0, 1fr);
       font: 15px/1.6 "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif;
       user-select: none;
     }
-    #boot .boot-side { position: relative; background: var(--boot-surface); }
-    #boot .boot-side::before { content: ""; position: absolute; right: 0; top: 0; bottom: 0; width: 1px; background: var(--boot-border); }
-    #boot .boot-brand {
+    #boot .side { position: relative; display: flex; flex-direction: column; background: var(--boot-surface); }
+    #boot .side::before { content: ""; position: absolute; right: 0; top: 0; bottom: 0; width: 1px; background: var(--boot-border); }
+    #boot .brand {
       display: flex; align-items: center; gap: 9px; height: 60px; padding: 0 16px; margin-bottom: 10px;
       border-bottom: 1px solid var(--boot-border); color: var(--boot-text); font-weight: 650;
     }
     /* 品牌标占位：与 .brand-mark 同尺寸（34px），真标接上时不发生位移 */
-    #boot .boot-mark { width: 34px; height: 34px; border-radius: 8px; background: var(--boot-accent); opacity: .16; }
-    #boot .boot-main { display: flex; flex-direction: column; min-width: 0; }
-    #boot .boot-top { position: relative; height: 60px; background: var(--boot-surface); border-bottom: 1px solid var(--boot-border); }
-    /* 加载细线：贴着顶栏下沿走，只表示「在准备本地数据」，不放假内容 */
-    #boot .boot-bar { position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; overflow: hidden; }
-    #boot .boot-bar::after {
-      content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 34%;
-      background: var(--boot-accent); animation: boot-bar 1.4s cubic-bezier(.4, 0, .2, 1) infinite;
+    #boot .mark { width: 34px; height: 34px; border-radius: 8px; background: var(--boot-accent); opacity: .16; }
+    #boot .nav { display: flex; flex-direction: column; gap: 2px; padding: 0 8px; }
+    #boot .row { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 10px; }
+    #boot .dot { width: 17px; height: 17px; border-radius: 4px; }
+    #boot .bar { height: 11px; border-radius: 4px; }
+    #boot .dot, #boot .bar { background: var(--boot-skel); animation: boot-pulse 1.5s ease-in-out infinite; }
+    #boot .main { display: flex; flex-direction: column; min-width: 0; }
+    #boot .top {
+      display: flex; align-items: center; justify-content: flex-end; gap: 10px;
+      height: 60px; padding: 0 12px; background: var(--boot-surface); border-bottom: 1px solid var(--boot-border);
     }
-    @keyframes boot-bar { from { transform: translateX(-105%); } to { transform: translateX(320%); } }
+    #boot .sq { width: 22px; height: 22px; border-radius: 6px; background: var(--boot-skel); animation: boot-pulse 1.5s ease-in-out infinite; }
+    #boot .content { padding: 24px 28px 32px; }
+    #boot .head { display: flex; flex-direction: column; gap: 9px; margin-bottom: 16px; }
+    #boot .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+    #boot .card {
+      display: flex; flex-direction: column; gap: 9px; padding: 16px;
+      border: 1px solid var(--boot-border); border-radius: 12px; background: var(--boot-surface);
+    }
+    @keyframes boot-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
   </style>
   <script>
     // 主题存在数据库里，挂载前读不到；这里用上次渲染时写进 localStorage 的值兜底，
-    // 让深色主题的用户不会先被闪一下浅色。强调色同理，用于品牌标占位与加载细线。
+    // 让深色主题的用户不会先被闪一下浅色。强调色用于品牌标占位。
     try {
       var saved = localStorage.getItem('tk.theme')
       var dark = saved ? saved === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches
@@ -67,9 +78,49 @@
 <body>
   <div id="app"></div>
   <div id="boot" role="status" aria-label="正在准备本地数据">
-    <div class="boot-side"><div class="boot-brand"><span class="boot-mark"></span>几件事</div></div>
-    <div class="boot-main"><div class="boot-top"><div class="boot-bar"></div></div></div>
+    <div class="side">
+      <div class="brand"><span class="mark"></span>几件事</div>
+      <div class="nav">
+        <div class="row"><span class="dot"></span><span class="bar" style="width: 62%"></span></div>
+        <div class="row"><span class="dot"></span><span class="bar" style="width: 52%"></span></div>
+        <div class="row"><span class="dot"></span><span class="bar" style="width: 58%"></span></div>
+        <div class="row"><span class="dot"></span><span class="bar" style="width: 46%"></span></div>
+        <div class="row"><span class="dot"></span><span class="bar" style="width: 62%"></span></div>
+        <div class="row"><span class="dot"></span><span class="bar" style="width: 50%"></span></div>
+        <div class="row"><span class="dot"></span><span class="bar" style="width: 56%"></span></div>
+        <div class="row"><span class="dot"></span><span class="bar" style="width: 44%"></span></div>
+      </div>
+    </div>
+    <div class="main">
+      <div class="top"><span class="sq"></span><span class="sq"></span><span class="sq"></span><span class="sq"></span></div>
+      <div class="content">
+        <div class="head"><span class="bar" style="width: 152px; height: 22px"></span><span class="bar" style="width: 236px"></span></div>
+        <div class="grid">
+          <div class="card"><span class="bar" style="width: 44%; height: 13px"></span><span class="bar" style="width: 78%"></span><span class="bar" style="width: 58%"></span><span class="bar" style="width: 68%"></span></div>
+          <div class="card"><span class="bar" style="width: 44%; height: 13px"></span><span class="bar" style="width: 64%"></span><span class="bar" style="width: 72%"></span><span class="bar" style="width: 46%"></span></div>
+          <div class="card"><span class="bar" style="width: 44%; height: 13px"></span><span class="bar" style="width: 78%"></span><span class="bar" style="width: 58%"></span><span class="bar" style="width: 68%"></span></div>
+          <div class="card"><span class="bar" style="width: 44%; height: 13px"></span><span class="bar" style="width: 64%"></span><span class="bar" style="width: 72%"></span><span class="bar" style="width: 46%"></span></div>
+          <div class="card"><span class="bar" style="width: 44%; height: 13px"></span><span class="bar" style="width: 78%"></span><span class="bar" style="width: 58%"></span><span class="bar" style="width: 68%"></span></div>
+          <div class="card"><span class="bar" style="width: 44%; height: 13px"></span><span class="bar" style="width: 64%"></span><span class="bar" style="width: 72%"></span><span class="bar" style="width: 46%"></span></div>
+        </div>
+      </div>
+    </div>
   </div>
+  <script>
+    // 骨架的 DOM 已经解析完（这段脚本就在 #boot 之后），立刻让窗口露面：
+    // 窗口在 conf 里是 visible:false，显示时机挪到这里，用户看到的第一帧就是骨架，
+    // 不存在「先一块纯色底、再刷出内容」的闪动。
+    // 用 setTimeout 而不是 requestAnimationFrame：窗口隐藏时 rAF 可能被 WebView2 挂起。
+    setTimeout(function () {
+      try {
+        var internals = window.__TAURI_INTERNALS__
+        if (internals && internals.invoke) {
+          internals.invoke('boot_ready', {})
+          console.info('[boot] 首帧骨架已上屏 ' + Math.round(performance.now()) + 'ms')
+        }
+      } catch (e) {}
+    }, 0)
+  </script>
   <script type="module" src="/src/main.ts"></script>
 </body>
 </html>
