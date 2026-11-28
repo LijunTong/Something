@@ -398,7 +398,7 @@ npm run dev                                  # 起开发模式（Vite + Rust，�
 | `npm run tauri:dev` | 同 `npm run dev`（旧名保留） |
 | `npm run tauri:build` | 出 NSIS 安装包（等价于 `npm run build` + `cargo tauri build`） |
 
-`dev` / `tauri:dev` / `tauri:build` 这三个脚本内部已经处理好两件容易踩的事：把 `%USERPROFILE%\.cargo\bin` 临时加进 `PATH`（Rust 装了但没在 PATH 里），以及把 WebView2 用户数据目录指到 `tmp/wv-dev`（避免和安装版抢同一个数据目录而报 `0x800700AA`）。
+前置条件只有一条：`%USERPROFILE%\.cargo\bin` 在 `PATH` 里（Rust 装完默认就在，拉取时用 `where cargo` 确认）。`dev` / `tauri:dev` 脚本另外把 WebView2 用户数据目录指到 `tmp/wv-dev`，避免和安装版抢同一个数据目录而报 `0x800700AA`。
 
 常见环境问题：
 
