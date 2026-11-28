@@ -145,27 +145,6 @@ fn query(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
         .collect();
     groups.push(json!({ "module": "feed", "label": "信息流", "items": items }));
 
-    let parcels = db::query(
-        conn,
-        "SELECT id, company, tracking_no, alias, status FROM parcel WHERE tracking_no LIKE ? ESCAPE '\\' OR COALESCE(alias,'') LIKE ? ESCAPE '\\' ORDER BY updated_at DESC LIMIT ?",
-        &[arg(), arg(), db::argi(Some(LIMIT))],
-    )?;
-    let items: Vec<Value> = parcels
-        .into_iter()
-        .map(|r| {
-            let title = {
-                let alias = str_of(&r, "alias");
-                if alias.is_empty() { str_of(&r, "trackingNo") } else { alias }
-            };
-            json!({
-                "id": r.get("id").cloned().unwrap_or(Value::Null),
-                "title": title,
-                "meta": join_meta(&[str_of(&r, "company"), str_of(&r, "trackingNo"), str_of(&r, "status")]),
-                "target": "/parcel"
-            })
-        })
-        .collect();
-    groups.push(json!({ "module": "parcel", "label": "快递", "items": items }));
 
     let cities = db::query(
         conn,

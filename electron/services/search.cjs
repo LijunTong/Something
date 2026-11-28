@@ -72,16 +72,6 @@ function query(dto) {
   }))
   groups.push({ module: 'feed', label: '信息流', items })
 
-  const parcels = pick(
-    "SELECT id, company, tracking_no, alias, status FROM parcel WHERE tracking_no LIKE ? ESCAPE '\\' OR COALESCE(alias,'') LIKE ? ESCAPE '\\' ORDER BY updated_at DESC LIMIT ?",
-    [like, like, LIMIT]
-  ).map((r) => ({
-    id: r.id, title: r.alias || r.tracking_no,
-    meta: [r.company || '', r.tracking_no, r.status].filter(Boolean).join(' · '),
-    target: '/parcel'
-  }))
-  groups.push({ module: 'parcel', label: '快递', items: parcels })
-
   const cities = pick(
     "SELECT id, name, adm1, adm2 FROM weather_city WHERE name LIKE ? ESCAPE '\\' ORDER BY is_home DESC, sort ASC LIMIT ?",
     [like, LIMIT]

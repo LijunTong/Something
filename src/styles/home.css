@@ -109,10 +109,6 @@
   justify-content: center;
 }
 
-/* 快递卡 */
-.hc-parcel-row { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; align-items: center; gap: 9px; min-height: 50px; }
-.hc-parcel-main { display: flex; flex-direction: column; min-width: 0; }
-
 /* 信息流卡 */
 .hc-feed-item { padding: 6px 0; }
 .hc-feed-row { display: flex; align-items: center; gap: 8px; }

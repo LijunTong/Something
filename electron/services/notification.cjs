@@ -52,18 +52,15 @@ function writeDismissedMap(map) {
     .run('noticeDismissed', JSON.stringify(map))
 }
 
-/** 由日程/待办/快递/邮件派生今日提醒，纯规则匹配。 */
+/** 由日程/待办/邮件派生今日提醒，纯规则匹配。 */
 function derived() {
   const t = now()
   const out = []
   let schedules = []
   let overdue = []
-  let parcels = []
   let mails = []
   try { schedules = get().prepare('SELECT id, title, start_at, remind_min, place FROM schedule WHERE start_at >= ? AND start_at <= ? ORDER BY start_at ASC LIMIT 5').all(t - HOUR, t + 12 * HOUR) } catch (e) { schedules = [] }
   try { overdue = get().prepare("SELECT id, title, due_at FROM todo WHERE status IN ('未开始','进行中') AND due_at IS NOT NULL AND due_at < ? ORDER BY due_at ASC LIMIT 3").all(t) } catch (e) { overdue = [] }
-  // 派生提醒的时间基准必须稳定（用记录自身的时间戳），否则每次调用都等于当前时间，已读标记无法生效
-  try { parcels = get().prepare("SELECT id, company, status, pickup_code, station, eta_at, updated_at FROM parcel WHERE archived = 0 AND status = '待取件' LIMIT 3").all() } catch (e) { parcels = [] }
   try { mails = get().prepare('SELECT COUNT(*) AS n, COALESCE(MAX(sent_at), 0) AS latest FROM mail WHERE read = 0 AND important = 1').get() } catch (e) { mails = { n: 0, latest: 0 } }
 
   schedules.forEach(function (s) {
@@ -82,13 +79,6 @@ function derived() {
       title: copy.title, body: copy.body, at: x.due_at, derived: true
     })
   })
-  parcels.forEach(function (p) {
-    const copy = notifyText.parcel(p)
-    out.push({
-      id: 'parcel:' + p.id, module: 'parcel', level: copy.level,
-      title: copy.title, body: copy.body, at: Number(p.updated_at) || t - 60000, derived: true
-    })
-  })
   if (mails && mails.n > 0) {
     const copy = notifyText.mailDigest(mails, t)
     out.push({
@@ -104,7 +94,7 @@ function derived() {
 
 function today() {
   const real = rows(40)
-  // 事件通知引擎写入的行与派生提醒说的是同一件事（同一日程/待办/快递/重要邮件），
+  // 事件通知引擎写入的行与派生提醒说的是同一件事（同一日程/待办/重要邮件），
   // 已有真实行时不再重复展示派生条目；两条通道共用同一套 id 前缀，这里按前缀判断。
   const realIds = real.map(function (r) { return String(r.id) })
   const merged = real.concat(derived().filter(function (d) {
@@ -191,7 +181,7 @@ function markRead(id) {
   if (!id) return false
   const key = String(id)
   return withTx(function () {
-    // 先按落库行匹配：事件通知引擎的 id 也带冒号（sch:/todo:/ev:/parcel:），
+    // 先按落库行匹配：事件通知引擎的 id 也带冒号（sch:/todo:/ev:），
     // 不能用「有没有冒号」判断它是派生条目，否则单条已读永远走不到 UPDATE。
     const row = get().prepare('SELECT id FROM notification WHERE id = ?').get(key)
     if (row) return get().prepare('UPDATE notification SET read = 1 WHERE id = ?').run(key).changes > 0

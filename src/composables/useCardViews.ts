@@ -3,7 +3,6 @@ import WeatherCard from '@/components/home/WeatherCard.vue'
 import ScheduleCard from '@/components/home/ScheduleCard.vue'
 import TodoCard from '@/components/home/TodoCard.vue'
 import PomodoroCard from '@/components/home/PomodoroCard.vue'
-import ParcelCard from '@/components/home/ParcelCard.vue'
 import FeedCard from '@/components/home/FeedCard.vue'
 import MailCard from '@/components/home/MailCard.vue'
 import NoticeCard from '@/components/home/NoticeCard.vue'
@@ -18,7 +17,6 @@ export const CARD_VIEWS: Record<CardKey, Component> = {
   schedule: ScheduleCard,
   todo: TodoCard,
   pomodoro: PomodoroCard,
-  parcel: ParcelCard,
   feed: FeedCard,
   mail: MailCard,
   notice: NoticeCard

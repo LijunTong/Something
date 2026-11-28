@@ -13,12 +13,12 @@ const weatherDigest = require('./weatherDigest.cjs')
 
 const MODULE_LABEL = {
   weather: '天气', schedule: '日程', todo: '待办',
-  pomodoro: '番茄钟', parcel: '快递', mail: '邮件', system: '系统'
+  pomodoro: '番茄钟', mail: '邮件', system: '系统'
 }
 /** 点击通知后落到哪个页面 */
 const MODULE_ROUTE = {
   weather: '/weather', schedule: '/schedule', todo: '/todo',
-  pomodoro: '/pomodoro', parcel: '/parcel', mail: '/mail', system: '/settings'
+  pomodoro: '/pomodoro', mail: '/mail', system: '/settings'
 }
 const EMIT_KEY = 'notifyEmitted'
 const SCAN_MS = 60000
@@ -46,7 +46,7 @@ function cfg() {
     // 每个模块一条提示音；缺省全部蜂鸣
     sounds: {
       weather: '蜂鸣', schedule: '蜂鸣', todo: '蜂鸣',
-      pomodoro: '蜂鸣', parcel: '蜂鸣', mail: '蜂鸣'
+      pomodoro: '蜂鸣', mail: '蜂鸣'
     }
   }, saved)
 }
@@ -300,8 +300,6 @@ function scanWeatherDigest() {
 }
 
 function safeScan() {
-  // 快递入口已隐藏（src/lib/features.ts 的 PARCEL_ENABLED=false），不再扫描快递状态；
-  // 历史通知仍按 MODULE_LABEL / MODULE_ROUTE 保留「快递」标签与跳转。
   const steps = [scanSchedules, scanTodos, scanMails, scanWeatherAlerts, scanWeatherDigest]
   steps.forEach(function (fn) {
     try { fn() } catch (e) { logger.warn('notify', 'scan_failed', { step: fn.name, message: e && e.message }) }

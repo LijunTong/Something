@@ -11,7 +11,6 @@ import BrandMark from './BrandMark.vue'
 import NotifyHost from './NotifyHost.vue'
 import SearchDialog from './SearchDialog.vue'
 import { matchesCombo } from '@/lib/shortcut'
-import { PARCEL_ENABLED } from '@/lib/features'
 
 const route = useRoute()
 const router = useRouter()
@@ -24,12 +23,8 @@ const navAll = [
   { path: '/todo', label: '待办', icon: 'i-check', badge: 'todo' },
   { path: '/pomodoro', label: '番茄钟', icon: 'i-timer' },
   { path: '/feed', label: '信息流', icon: 'i-rss', badge: 'feed' },
-  { path: '/parcel', label: '快递', icon: 'i-box' },
   { path: '/mail', label: '邮件', icon: 'i-mail' }
 ]
-
-/** 快递接口没有免费额度，入口先整体隐藏；见 src/lib/features.ts，改回 true 即恢复 */
-const nav = navAll.filter((item) => PARCEL_ENABLED || item.path !== '/parcel')
 
 /** 「系统」分区：通知属于应用级入口，排在设置之前 */
 const sysNav = [
@@ -117,6 +112,22 @@ function closeWindow() {
   void call(() => bridge().window.close(), true)
 }
 
+// 无边框窗口的双击最大化：Electron 走 -webkit-app-region 由 Chromium 自带，WebView2 里
+// 原生双击只会派发两组 mousedown/click（detail 恒为 1，不触发 dblclick），所以按间隔自己判定。
+let lastTopbarDown = 0
+function onTopbarDown(e: MouseEvent) {
+  if (e.button !== 0) return
+  // 顶栏右侧按钮区不参与，避免连点两次搜索/关闭被误判成双击标题栏
+  if ((e.target as HTMLElement | null)?.closest('.top-actions')) return
+  const now = Date.now()
+  if (now - lastTopbarDown < 380) {
+    lastTopbarDown = 0
+    void toggleMaxWindow()
+    return
+  }
+  lastTopbarDown = now
+}
+
 function onGlobalKey(e: KeyboardEvent) {
   if (showSearch.value) return
   const combo = store.settings?.shortcuts?.search || 'Ctrl+K'
@@ -160,7 +171,7 @@ function badgeOf(item: { badge?: string }): number {
       <nav class="nav">
         <n-scrollbar style="height:100%">
           <div class="nav-inner">
-            <a v-for="item in nav" :key="item.path" class="nav-item" :class="{ active: route.path === item.path }" :href="'#' + item.path" :title="item.label">
+            <a v-for="item in navAll" :key="item.path" class="nav-item" :class="{ active: route.path === item.path }" :href="'#' + item.path" :title="item.label">
               <svg><use :href="'#' + item.icon"/></svg><span>{{ item.label }}</span>
               <span v-if="badgeOf(item)" class="nav-count">{{ badgeOf(item) }}</span>
             </a>
@@ -194,7 +205,9 @@ function badgeOf(item: { badge?: string }): number {
       </div>
     </aside>
     <div class="workspace">
-      <header v-if="!immersive" class="topbar">
+      <!-- data-tauri-drag-region：Tauri/WebView2 下靠该属性拖动无边框窗口；
+           Electron 下仍走 app.css 里的 -webkit-app-region，两套互不干扰 -->
+      <header v-if="!immersive" class="topbar" data-tauri-drag-region @mousedown="onTopbarDown">
         <div class="top-actions">
           <n-button class="win-btn" size="tiny" quaternary aria-label="搜索" title="搜索（Ctrl K）" @click="showSearch = true">
             <template #icon><svg viewBox="0 0 24 24"><use href="#i-search" /></svg></template>

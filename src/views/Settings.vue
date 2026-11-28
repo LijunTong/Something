@@ -43,7 +43,6 @@ const MODULE_ROUTES: Record<string, string> = {
   schedule: '/schedule',
   pomodoro: '/pomodoro',
   feed: '/feed',
-  parcel: '/parcel',
   mail: '/mail',
   notice: '/'
 }

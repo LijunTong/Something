@@ -7,7 +7,6 @@ import { NButton, NCard, NSelect, NSwitch, NTag, useMessage } from 'naive-ui'
 import { useSettings } from '@/composables/useSettings'
 import { DEFAULT_SOUND, SOUND_OPTIONS, playNotifySound } from '@/composables/useNotifySound'
 import type { NotifySetting, NotifySoundModule } from '@/types/api'
-import { PARCEL_ENABLED } from '@/lib/features'
 
 const { settings, save } = useSettings()
 const message = useMessage()
@@ -17,12 +16,8 @@ const MODULES: Array<{ key: NotifySoundModule; label: string; hint: string }> = 
   { key: 'schedule', label: '日程提醒', hint: '按每条日程的提前分钟数提醒' },
   { key: 'todo', label: '待办到期', hint: '提醒时间到点、到期与逾期' },
   { key: 'pomodoro', label: '番茄结束', hint: '专注结束与休息结束' },
-  { key: 'parcel', label: '快递状态', hint: '派送中、待取件、已签收' },
   { key: 'mail', label: '新邮件', hint: '重要未读邮件汇总' }
 ]
-
-/** 快递入口已隐藏（见 src/lib/features.ts），分模块开关里也不再出现 */
-const SHOWN_MODULES = MODULES.filter((m) => PARCEL_ENABLED || m.key !== 'parcel')
 
 /** 两条通道都关掉时，分模块开关没有意义 */
 const anyChannel = computed(() => Boolean(settings.value.notify.desktop || settings.value.notify.inApp))
@@ -91,7 +86,7 @@ function patchSound(key: NotifySoundModule, value: string) {
     </div>
     <SectionTitle title="分模块通知" />
     <div>
-      <div v-for="m in SHOWN_MODULES" :key="m.key" class="set-field">
+      <div v-for="m in MODULES" :key="m.key" class="set-field">
         <span class="set-field-key">{{ m.label }}</span>
         <div class="set-inline">
           <n-select

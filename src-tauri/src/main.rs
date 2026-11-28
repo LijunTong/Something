@@ -7,7 +7,6 @@ mod domains;
 mod mail_net;
 mod mcp_server;
 mod net;
-mod parcel_api;
 mod rss;
 mod update;
 mod util;

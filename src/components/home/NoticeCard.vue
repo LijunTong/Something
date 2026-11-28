@@ -15,7 +15,7 @@ const loading = ref(false)
 const marking = ref(false)
 
 const ICONS: Record<string, string> = {
-  schedule: '#i-clock', todo: '#i-check', parcel: '#i-box', mail: '#i-mail', weather: '#i-sun'
+  schedule: '#i-clock', todo: '#i-check', mail: '#i-mail', weather: '#i-sun'
 }
 
 const list = computed(() => items.value.slice(0, 3))

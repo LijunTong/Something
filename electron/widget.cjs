@@ -11,7 +11,7 @@
 const { BrowserWindow, screen } = require('electron')
 const logger = require('./log/logger.cjs')
 
-const CARD_KEYS = ['weather', 'schedule', 'todo', 'pomodoro', 'feed', 'parcel', 'mail', 'notice']
+const CARD_KEYS = ['weather', 'schedule', 'todo', 'pomodoro', 'feed', 'mail', 'notice']
 // 上限压住「每窗一个渲染进程」的内存开销：6 个挂件 ≈ 300~500MB
 const MAX_WIDGETS = 6
 const DEFAULT_W = 360
@@ -344,7 +344,7 @@ function createWidgetService(deps) {
         sandbox: false,
         webSecurity: true,
         spellcheck: false,
-        // 番茄钟倒计时、快递/邮件轮询在挂件里也要走真实节奏，不能被后台降频
+        // 番茄钟倒计时、邮件轮询在挂件里也要走真实节奏，不能被后台降频
         backgroundThrottling: false
       }
     })

@@ -18,12 +18,12 @@ const DEFAULTS = {
   notify: {
     inApp: true, desktop: true, systemOnlyAway: true,
     weather: true, schedule: true, todo: true,
-    pomodoro: true, parcel: false, mail: true,
+    pomodoro: true, mail: true,
     dndOn: false, dndStart: '22:00', dndEnd: '08:00', privacy: 'summary',
     // 每个模块的提示音，默认蜂鸣；渲染层按名字播放 assets/sounds 里的音频
     sounds: {
       weather: '蜂鸣', schedule: '蜂鸣', todo: '蜂鸣',
-      pomodoro: '蜂鸣', parcel: '蜂鸣', mail: '蜂鸣'
+      pomodoro: '蜂鸣', mail: '蜂鸣'
     }
   },
   shortcuts: { search: 'Ctrl+K', newTodo: 'N', focus: 'F' },
@@ -51,11 +51,8 @@ const DEFAULTS = {
   // MCP：Agent 接入开关与端口。只监听 127.0.0.1，默认关闭；Token 在 INTERNAL_KEYS 里
   // port 为 null 表示没有手动指定，由主进程按环境取默认（开发 3927 / 安装版 3928，TK_MCP_PORT 优先）
   mcp: { enabled: false, port: null },
-  // 快递：provider 为选中的数据源（manual=手动维护）；autoRefreshMin 是后台自动刷新间隔（分钟，0 关闭）
-  // credentials 只是凭据状态位，由库里是否保存推算，真值不进 all()
-  parcel: { provider: 'manual', autoRefreshMin: 0, detectCompany: true, credentials: {} },
   // 首页卡片显隐：只影响首页展示，模块页与数据不受影响
-  modules: { dashboard: true, weather: true, schedule: true, todo: true, pomodoro: true, feed: true, parcel: true, mail: true, notice: true },
+  modules: { dashboard: true, weather: true, schedule: true, todo: true, pomodoro: true, feed: true, mail: true, notice: true },
   // 首页卡片布局：x/y 为网格坐标、w/h 为网格单位（行高 40px、间距 16px、列数 3/2/1 自适应）
   // 这份坐标与渲染层 packLayout(默认顺序) 的结果一致；旧数据只有 w/h 时由渲染层补齐坐标
   // locked 为 true 时首页不允许拖动与缩放
@@ -66,7 +63,6 @@ const DEFAULTS = {
       { key: 'schedule', x: 1, y: 0, w: 2, h: 6 },
       { key: 'todo', x: 0, y: 6, w: 1, h: 6 },
       { key: 'pomodoro', x: 1, y: 6, w: 1, h: 7 },
-      { key: 'parcel', x: 2, y: 6, w: 1, h: 6 },
       { key: 'feed', x: 0, y: 12, w: 1, h: 6 },
       { key: 'mail', x: 1, y: 13, w: 2, h: 6 },
       { key: 'notice', x: 0, y: 18, w: 1, h: 5 }
@@ -85,8 +81,6 @@ const DEFAULTS = {
 // 内部键：不进 all()，避免凭据或内部游标泄漏到渲染层
 const INTERNAL_KEYS = [
   'weatherKey', 'qweatherJwt',
-  // 快递数据源凭据：按数据源分别存一条，键名含 key，日志里自动脱敏
-  'parcelKey_kuaidi100', 'parcelKey_kdniao', 'parcelKey_juhe',
   'noticeReadAt', 'noticeDerivedRead', 'noticeDismissed', 'notifyEmitted',
   // MCP Bearer Token：等同计划写权限，绝不进 all()
   'mcpToken'
@@ -99,7 +93,6 @@ const TABLES = [
   'pomodoro_session', 'pomodoro_state',
   'weather_city', 'weather_cache',
   'feed_group', 'feed_source', 'feed_item',
-  'parcel', 'parcel_track',
   'mail_account', 'mail_folder', 'mail', 'mail_rule', 'mail_attachment',
   'notification', 'app_setting'
 ]
@@ -133,10 +126,6 @@ function readAll() {
   if (out.weather && typeof out.weather === 'object') {
     Object.assign(out.weather, weatherStatus())
   }
-  // 快递数据源同理：只合并「是否已配置」，凭据本身留在 INTERNAL_KEYS 里
-  if (out.parcel && typeof out.parcel === 'object') {
-    Object.assign(out.parcel, parcelStatus())
-  }
   // 历史配置清理：快捷添加已移除；视图切换区间收敛为 Ctrl+1-2
   if (out.shortcuts && typeof out.shortcuts === 'object') {
     delete out.shortcuts.quickAdd
@@ -166,8 +155,6 @@ function set(dto) {
         const merged = base
           ? Object.assign({}, prev && typeof prev === 'object' ? prev : {}, dto[k] && typeof dto[k] === 'object' ? dto[k] : {})
           : dto[k]
-        // credentials 是派生状态，渲染层回传时丢掉，避免把状态位写进库里
-        if (k === 'parcel' && merged && typeof merged === 'object') delete merged.credentials
         writeKey(k, merged)
       }
       get().prepare('INSERT INTO operation_log (action, detail, created_at) VALUES (?,?,?)')
@@ -243,7 +230,6 @@ function storage() {
         schedule: num('SELECT COUNT(*) AS v FROM schedule'),
         mail: mailRows,
         feed: num('SELECT COUNT(*) AS v FROM feed_item'),
-        parcel: num('SELECT COUNT(*) AS v FROM parcel'),
         city: num('SELECT COUNT(*) AS v FROM weather_city'),
         notification: num('SELECT COUNT(*) AS v FROM notification')
       },
@@ -527,18 +513,17 @@ function clearCache() {
   }
 }
 
-/** 清空回收站：已删除待办 + 已归档包裹。 */
+/** 清空回收站：已删除待办 + 已删除清单。 */
 function clearTrash() {
   try {
     return withTx(function () {
       const d = get()
-      // 待办采用硬删除，没有回收站表；这里清理已取消任务、已归档包裹与已删除清单
+      // 待办采用硬删除，没有回收站表；这里清理已取消任务与已删除清单
       const todos = d.prepare("DELETE FROM todo WHERE status = '取消'").run().changes
-      const parcels = d.prepare('DELETE FROM parcel WHERE archived = 1').run().changes
       const lists = d.prepare('DELETE FROM todo_list WHERE deleted_at IS NOT NULL').run().changes
       d.prepare('INSERT INTO operation_log (action, detail, created_at) VALUES (?,?,?)')
-        .run('settings.clearTrash', 'todos=' + todos + ' parcels=' + parcels + ' lists=' + lists, now())
-      return { todos: todos, parcels: parcels, lists: lists }
+        .run('settings.clearTrash', 'todos=' + todos + ' lists=' + lists, now())
+      return { todos: todos, lists: lists }
     })
   } catch (err) {
     return fail('clearTrash failed', err, {})
@@ -780,115 +765,11 @@ function setMcp(dto) {
   return all.mcp
 }
 
-/* ---------- 快递数据源凭据 ---------- */
-
-// 每个数据源一条凭据，JSON 明文存放（键名在 INTERNAL_KEYS 里，不会出现在 all()）
-const PARCEL_CRED_KEYS = {
-  kuaidi100: 'parcelKey_kuaidi100',
-  kdniao: 'parcelKey_kdniao',
-  juhe: 'parcelKey_juhe'
-}
-
-function parcelCredKey(provider) {
-  const key = String(provider || '')
-  const name = PARCEL_CRED_KEYS[key]
-  if (!name) throw new Error('未知的快递数据源：' + (key || '空'))
-  return name
-}
-
-/** 读某个数据源的凭据明文对象；没有则 null */
-function readParcelCredential(provider) {
-  try {
-    const name = PARCEL_CRED_KEYS[String(provider || '')]
-    if (!name) return null
-    const row = get().prepare('SELECT value FROM app_setting WHERE key = ?').get(name)
-    if (!row) return null
-    const plain = secret.unpack(row.value)
-    if (!plain) return null
-    const cred = JSON.parse(plain)
-    return cred && typeof cred === 'object' ? cred : null
-  } catch (e) {
-    return null
-  }
-}
-
-function maskTail(value) {
-  const text = String(value || '')
-  return text ? '••••' + text.slice(-4) : ''
-}
-
-/** 单个数据源的配置状态：哪些字段已填、尾号提示（不回传完整凭据） */
-function parcelCredentialStatus(provider) {
-  const cred = readParcelCredential(provider) || {}
-  const filled = []
-  const hints = {}
-  Object.keys(cred).forEach(function (k) {
-    const text = String(cred[k] || '')
-    if (!text) return
-    filled.push(k)
-    hints[k] = maskTail(text)
-  })
-  return { set: filled.length > 0, filled: filled, hints: hints }
-}
-
-function parcelStatus() {
-  const credentials = {}
-  Object.keys(PARCEL_CRED_KEYS).forEach(function (p) { credentials[p] = parcelCredentialStatus(p) })
-  return { credentials: credentials }
-}
-
-/** 保存凭据：values 里的空串表示清掉该字段；全部为空时删除整条记录 */
-function setParcelCredential(dto) {
-  try {
-    return withTx(function () {
-      const provider = String((dto && dto.provider) || '')
-      const name = parcelCredKey(provider)
-      const values = (dto && dto.values) || {}
-      const next = Object.assign({}, readParcelCredential(provider) || {})
-      Object.keys(values).forEach(function (k) {
-        const text = String(values[k] == null ? '' : values[k]).trim()
-        if (text) next[k] = text
-        else delete next[k]
-      })
-      if (!Object.keys(next).length) {
-        get().prepare('DELETE FROM app_setting WHERE key = ?').run(name)
-      } else {
-        get().prepare('INSERT OR REPLACE INTO app_setting (key,value) VALUES (?,?)').run(name, secret.pack(JSON.stringify(next)))
-      }
-      return parcelStatus()
-    })
-  } catch (err) {
-    return fail('setParcelCredential failed', err, {})
-  }
-}
-
-function clearParcelCredential(dto) {
-  try {
-    return withTx(function () {
-      const name = parcelCredKey(String((dto && dto.provider) || ''))
-      get().prepare('DELETE FROM app_setting WHERE key = ?').run(name)
-      return parcelStatus()
-    })
-  } catch (err) {
-    return fail('clearParcelCredential failed', err, {})
-  }
-}
-
-/** 明文回显：设置面板点「显示已保存」时才调 */
-function revealParcelCredential(dto) {
-  const provider = String((dto && dto.provider) || '')
-  parcelCredKey(provider)
-  return { provider: provider, values: readParcelCredential(provider) || {} }
-}
-
 module.exports = {
   all: readAll, get: getOne, set: set, defaults: DEFAULTS,
   storage: storage, backup: backup, backups: backups, restore: restore, autoBackup: autoBackup,
   exportData: exportData, clearCache: clearCache, clearTrash: clearTrash, resetAll: resetAll,
   setWeatherKey: setWeatherKey, setWeatherJwt: setWeatherJwt, clearWeatherJwt: clearWeatherJwt,
   revealSecret: revealSecret, migratePlain: migratePlain, testWeather: testWeather,
-  readParcelCredential: readParcelCredential, setParcelCredential: setParcelCredential,
-  clearParcelCredential: clearParcelCredential, revealParcelCredential: revealParcelCredential,
-  parcelStatus: parcelStatus,
   mcpToken: mcpToken, ensureMcpToken: ensureMcpToken, rotateMcpToken: rotateMcpToken, setMcp: setMcp
 }

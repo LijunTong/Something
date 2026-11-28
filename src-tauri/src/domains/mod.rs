@@ -4,7 +4,6 @@ pub mod mail;
 pub mod mcp;
 pub mod notification;
 pub mod notify_text;
-pub mod parcel;
 pub mod pomodoro;
 pub mod project;
 pub mod schedule;

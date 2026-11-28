@@ -10,9 +10,9 @@ fn defaults() -> Value {
         "notify": {
             "inApp": true, "desktop": true, "systemOnlyAway": true,
             "weather": true, "schedule": true, "todo": true,
-            "pomodoro": true, "parcel": false, "mail": true,
+            "pomodoro": true, "mail": true,
             "dndOn": false, "dndStart": "22:00", "dndEnd": "08:00", "privacy": "summary",
-            "sounds": { "weather": "蜂鸣", "schedule": "蜂鸣", "todo": "蜂鸣", "pomodoro": "蜂鸣", "parcel": "蜂鸣", "mail": "蜂鸣" }
+            "sounds": { "weather": "蜂鸣", "schedule": "蜂鸣", "todo": "蜂鸣", "pomodoro": "蜂鸣", "mail": "蜂鸣" }
         },
         "shortcuts": { "search": "Ctrl+K", "newTodo": "N", "focus": "F" },
         "window": { "closeToTray": true, "minimizeToTray": false, "launchAtLogin": false },
@@ -26,8 +26,7 @@ fn defaults() -> Value {
         "feed": { "defaultInterval": 360, "keepContent": true },
         "mail": { "autoSyncMin": 15 },
         "mcp": { "enabled": false, "port": null },
-        "parcel": { "provider": "manual", "autoRefreshMin": 0, "detectCompany": true, "credentials": {} },
-        "modules": { "dashboard": true, "weather": true, "schedule": true, "todo": true, "pomodoro": true, "feed": true, "parcel": true, "mail": true, "notice": true },
+        "modules": { "dashboard": true, "weather": true, "schedule": true, "todo": true, "pomodoro": true, "feed": true, "mail": true, "notice": true },
         "home": {
             "locked": false,
             "layout": [
@@ -35,7 +34,6 @@ fn defaults() -> Value {
                 { "key": "schedule", "x": 1, "y": 0, "w": 2, "h": 6 },
                 { "key": "todo", "x": 0, "y": 6, "w": 1, "h": 6 },
                 { "key": "pomodoro", "x": 1, "y": 6, "w": 1, "h": 7 },
-                { "key": "parcel", "x": 2, "y": 6, "w": 1, "h": 6 },
                 { "key": "feed", "x": 0, "y": 12, "w": 1, "h": 6 },
                 { "key": "mail", "x": 1, "y": 13, "w": 2, "h": 6 },
                 { "key": "notice", "x": 0, "y": 18, "w": 1, "h": 5 }
@@ -48,9 +46,6 @@ fn defaults() -> Value {
 const INTERNAL_KEYS: &[&str] = &[
     "weatherKey",
     "qweatherJwt",
-    "parcelKey_kuaidi100",
-    "parcelKey_kdniao",
-    "parcelKey_juhe",
     "noticeReadAt",
     "noticeDerivedRead",
     "noticeDismissed",
@@ -103,6 +98,27 @@ fn read_all(conn: &Connection) -> Result<Value, ApiError> {
     if let Some(Value::Object(sc)) = out.get_mut("shortcuts") {
         sc.remove("quickAdd");
         sc.remove("viewSwitch");
+    }
+    // 物流功能已整体移除（见 migrations/015、016）：旧库里残留的快递键在读取时一并丢掉，
+    // 免得渲染层拿到 modules.parcel / home.layout[].key='parcel' 这类死字段。
+    if let Some(Value::Object(mods)) = out.get_mut("modules") {
+        mods.remove("parcel");
+    }
+    if let Some(Value::Object(home)) = out.get_mut("home") {
+        if let Some(Value::Array(layout)) = home.get_mut("layout") {
+            layout.retain(|c| c.get("key").and_then(|v| v.as_str()) != Some("parcel"));
+        }
+    }
+    if let Some(Value::Object(notify)) = out.get_mut("notify") {
+        notify.remove("parcel");
+        if let Some(Value::Object(sounds)) = notify.get_mut("sounds") {
+            sounds.remove("parcel");
+        }
+    }
+    if let Some(Value::Object(w)) = out.get_mut("widgets") {
+        if let Some(Value::Array(items)) = w.get_mut("items") {
+            items.retain(|c| c.get("card").and_then(|v| v.as_str()) != Some("parcel"));
+        }
     }
     Ok(Value::Object(out))
 }

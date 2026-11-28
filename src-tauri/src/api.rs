@@ -40,7 +40,6 @@ pub fn api_call(
                 "project" => crate::domains::project::handle(&conn, &method, &p),
                 "weather" => crate::domains::weather::handle(&conn, &method, &p),
                 "feed" => crate::domains::feed::handle(&conn, &method, &p),
-                "parcel" => crate::domains::parcel::handle(&conn, &method, &p),
                 "mail" => crate::domains::mail::handle(&conn, &method, &p),
                 unknown => Err(ApiError::not_migrated(&format!("{}:{}", unknown, method))),
             }

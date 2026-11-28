@@ -115,35 +115,6 @@ fn derived(conn: &Connection) -> Result<Vec<Value>, ApiError> {
         }
     }
 
-    if let Ok(list) = db::query(
-        conn,
-        "SELECT id, company, status, pickup_code, station, eta_at, updated_at FROM parcel WHERE archived = 0 AND status = '待取件' LIMIT 3",
-        &[],
-    ) {
-        for p in list {
-            let updated_at = p.get("updatedAt").and_then(|v| v.as_i64()).unwrap_or(0);
-            let copy = nt::parcel(
-                &opt_str(&p, "company").unwrap_or_default(),
-                &opt_str(&p, "status").unwrap_or_default(),
-                opt_str(&p, "pickupCode").as_deref(),
-                opt_str(&p, "station").as_deref(),
-                p.get("etaAt").and_then(|v| v.as_i64()).unwrap_or(0),
-                updated_at,
-                t,
-                off,
-            );
-            out.push(json!({
-                "id": format!("parcel:{}", opt_str(&p, "id").unwrap_or_default()),
-                "module": "parcel",
-                "level": copy.level,
-                "title": copy.title,
-                "body": copy.body,
-                "at": if updated_at > 0 { updated_at } else { t - 60_000 },
-                "derived": true,
-            }));
-        }
-    }
-
     if let Ok(Some(m)) = db::query_one(
         conn,
         "SELECT COUNT(*) AS n, COALESCE(MAX(sent_at),0) AS latest FROM mail WHERE read = 0 AND important = 1",

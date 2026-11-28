@@ -7,7 +7,7 @@ import type { AllSettings } from '@/types/api'
 
 const FALLBACK: AllSettings = {
   appearance: { theme: '浅色', accent: '#0f766e', font: '中', sidebarExpand: true },
-  notify: { inApp: true, desktop: true, systemOnlyAway: true, weather: true, schedule: true, todo: true, pomodoro: true, parcel: false, mail: true, dndOn: false, dndStart: '22:00', dndEnd: '08:00', privacy: 'summary', sounds: { weather: '蜂鸣', schedule: '蜂鸣', todo: '蜂鸣', pomodoro: '蜂鸣', parcel: '蜂鸣', mail: '蜂鸣' } },
+  notify: { inApp: true, desktop: true, systemOnlyAway: true, weather: true, schedule: true, todo: true, pomodoro: true, mail: true, dndOn: false, dndStart: '22:00', dndEnd: '08:00', privacy: 'summary', sounds: { weather: '蜂鸣', schedule: '蜂鸣', todo: '蜂鸣', pomodoro: '蜂鸣', mail: '蜂鸣' } },
   shortcuts: { search: 'Ctrl+K', newTodo: 'N', focus: 'F' },
   window: { closeToTray: true, minimizeToTray: false, launchAtLogin: false },
   backup: { auto: true, path: '', freq: '每天', encrypted: false, keep: 10, passwordSet: false, lastAt: null, lastFile: null },
@@ -15,8 +15,7 @@ const FALLBACK: AllSettings = {
   feed: { defaultInterval: 360, keepContent: true },
   mail: { autoSyncMin: 15 },
   mcp: { enabled: false, port: null },
-  parcel: { provider: 'manual', autoRefreshMin: 0, detectCompany: true },
-  modules: { dashboard: true, weather: true, schedule: true, todo: true, pomodoro: true, feed: true, parcel: true, mail: true, notice: true },
+  modules: { dashboard: true, weather: true, schedule: true, todo: true, pomodoro: true, feed: true, mail: true, notice: true },
   home: {
     locked: false,
     layout: [
@@ -24,7 +23,6 @@ const FALLBACK: AllSettings = {
       { key: 'schedule', x: 1, y: 0, w: 2, h: 6 },
       { key: 'todo', x: 0, y: 6, w: 1, h: 6 },
       { key: 'pomodoro', x: 1, y: 6, w: 1, h: 7 },
-      { key: 'parcel', x: 2, y: 6, w: 1, h: 6 },
       { key: 'feed', x: 0, y: 12, w: 1, h: 6 },
       { key: 'mail', x: 1, y: 13, w: 2, h: 6 },
       { key: 'notice', x: 0, y: 18, w: 1, h: 5 }

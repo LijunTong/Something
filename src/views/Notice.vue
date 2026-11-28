@@ -12,7 +12,6 @@ import Shell from '@/components/Shell.vue'
 import { bridge, call, hasBridge } from '@/lib/ipc'
 import { log } from '@/lib/logger'
 import { useFocusQuery } from '@/composables/useFocusQuery'
-import { PARCEL_ENABLED } from '@/lib/features'
 import type { NotificationItem, NotifyCounts, NotifyPage } from '@/types/api'
 import '@/styles/notice.css'
 
@@ -20,14 +19,14 @@ const router = useRouter()
 const message = useMessage()
 
 const MODULE_LABEL: Record<string, string> = {
-  schedule: '日程', todo: '待办', pomodoro: '番茄钟', parcel: '快递', mail: '邮件', weather: '天气', system: '系统'
+  schedule: '日程', todo: '待办', pomodoro: '番茄钟', mail: '邮件', weather: '天气', system: '系统'
 }
 const MODULE_ICON: Record<string, string> = {
-  schedule: '#i-clock', todo: '#i-check', pomodoro: '#i-timer', parcel: '#i-box',
+  schedule: '#i-clock', todo: '#i-check', pomodoro: '#i-timer',
   mail: '#i-mail', weather: '#i-sun', system: '#i-bell'
 }
 const MODULE_ROUTE: Record<string, string> = {
-  schedule: '/schedule', todo: '/todo', pomodoro: '/pomodoro', parcel: '/parcel',
+  schedule: '/schedule', todo: '/todo', pomodoro: '/pomodoro',
   mail: '/mail', weather: '/weather', system: '/settings'
 }
 
@@ -36,14 +35,10 @@ const MODULE_OPTIONS = [
   { label: '日程', value: 'schedule' },
   { label: '待办', value: 'todo' },
   { label: '番茄钟', value: 'pomodoro' },
-  { label: '快递', value: 'parcel' },
   { label: '邮件', value: 'mail' },
   { label: '天气', value: 'weather' },
   { label: '系统', value: 'system' }
 ]
-
-/** 快递入口已隐藏（见 src/lib/features.ts），筛选里也不再出现；历史快递通知仍按原模块显示 */
-const MODULE_FILTER_OPTIONS = MODULE_OPTIONS.filter((o) => PARCEL_ENABLED || o.value !== 'parcel')
 
 const PAGE_SIZE = 60
 const items = ref<NotificationItem[]>([])
@@ -64,7 +59,7 @@ const {
   dismiss: dismissHint
 } = useFocusQuery()
 
-const NOTIFY_SOURCES = '日程 / 待办 / 番茄钟 / ' + (PARCEL_ENABLED ? '快递 / ' : '') + '邮件 / 天气'
+const NOTIFY_SOURCES = '日程 / 待办 / 番茄钟 / 邮件 / 天气'
 const subtitle = computed(() =>
   '共 ' + counts.value.total + ' 条 · 未读 ' + counts.value.unread + ' 条 · ' + NOTIFY_SOURCES + '统一在这里'
 )
@@ -264,7 +259,7 @@ onBeforeUnmount(() => {
           <n-radio-button :value="false">全部</n-radio-button>
           <n-radio-button :value="true">未读</n-radio-button>
         </n-radio-group>
-        <n-select class="nt-module" size="small" v-model:value="moduleFilter" :options="MODULE_FILTER_OPTIONS" />
+        <n-select class="nt-module" size="small" v-model:value="moduleFilter" :options="MODULE_OPTIONS" />
         <div class="nt-toolbar-end">
           <span class="nt-count">{{ items.length }} / {{ counts.total }} 条</span>
         </div>
@@ -273,7 +268,7 @@ onBeforeUnmount(() => {
       <n-spin :show="loading">
         <n-empty v-if="!items.length" class="nt-empty" description="没有符合条件的通知">
           <template #extra>
-            <span class="nt-muted">{{ PARCEL_ENABLED ? '日程、待办到期、番茄钟结束、快递状态与邮件都会在这里留下记录' : '日程、待办到期、番茄钟结束与邮件都会在这里留下记录' }}</span>
+            <span class="nt-muted">日程、待办到期、番茄钟结束与邮件都会在这里留下记录</span>
           </template>
         </n-empty>
 

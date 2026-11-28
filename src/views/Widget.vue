@@ -54,7 +54,6 @@ const CARD_PATH: Record<string, string> = {
   todo: '/todo',
   pomodoro: '/pomodoro',
   feed: '/feed',
-  parcel: '/parcel',
   mail: '/mail',
   notice: '/notice'
 }

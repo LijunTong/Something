@@ -6,7 +6,7 @@ import Shell from '@/components/Shell.vue'
 import { bridge, call, hasBridge } from '@/lib/ipc'
 import { cardView } from '@/composables/useCardViews'
 import { useWidgets } from '@/composables/useWidgets'
-import { CARD_META, ENABLED_CARD_KEYS, useHomeCards, type CardKey } from '@/composables/useHomeCards'
+import { CARD_META, CARD_KEYS, useHomeCards, type CardKey } from '@/composables/useHomeCards'
 import { CARD_SIZE, GAP_PX, MAX_H, ROW_PX, useHomeLayout } from '@/composables/useHomeLayout'
 import { triggerHomeRefresh } from '@/composables/useHomeRefresh'
 import CardSettingsPanel from '@/components/home/CardSettingsPanel.vue'
@@ -21,7 +21,7 @@ const { shown, hiddenCount } = useHomeCards()
  */
 const { cols, gridItems, locked, onGridLayoutUpdated, moveBy, resizeBy, commit, scheduleCommit, revert } = useHomeLayout(shown)
 const showCards = ref(false)
-const anyCard = computed(() => hiddenCount.value < ENABLED_CARD_KEYS.length)
+const anyCard = computed(() => hiddenCount.value < CARD_KEYS.length)
 
 /**
  * 拖动只从卡片标题区开始，且避开标题里的按钮、开关、输入框，避免误触。
@@ -78,7 +78,6 @@ const DOMAIN_CARD: Record<string, CardKey | undefined> = {
   schedule: 'schedule',
   pomodoro: 'pomodoro',
   feed: 'feed',
-  parcel: 'parcel',
   mail: 'mail',
   notification: 'notice',
   weather: 'weather'

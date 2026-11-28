@@ -136,51 +136,6 @@ pub fn todo_due(title: &str, due_at: i64, t: i64, off: i64) -> Copy {
     }
 }
 
-pub fn parcel(
-    company: &str,
-    status: &str,
-    pickup_code: Option<&str>,
-    station: Option<&str>,
-    eta_at: i64,
-    updated_at: i64,
-    t: i64,
-    off: i64,
-) -> Copy {
-    let (lead, level) = match status {
-        "派送中" => ("正在派送", "normal"),
-        "待取件" => ("到驿站了", "strong"),
-        "已签收" => ("已签收", "normal"),
-        other => (other, "normal"),
-    };
-    let mut bits: Vec<Option<String>> = Vec::new();
-    if status == "待取件" {
-        if let Some(c) = pickup_code.filter(|s| !s.is_empty()) {
-            bits.push(Some(format!("取件码 {}", c)));
-        }
-        bits.push(Some(station.filter(|s| !s.is_empty()).unwrap_or("驿站").to_string()));
-    } else if status == "已签收" {
-        bits.push(Some(format!(
-            "签收于 {}",
-            day_text(if updated_at > 0 { updated_at } else { t }, off)
-        )));
-        if let Some(s) = station.filter(|s| !s.is_empty()) {
-            bits.push(Some(s.to_string()));
-        }
-    } else {
-        if let Some(s) = station.filter(|s| !s.is_empty()) {
-            bits.push(Some(s.to_string()));
-        }
-        if eta_at > 0 {
-            bits.push(Some(format!("预计 {} 送达", day_text(eta_at, off))));
-        }
-    }
-    Copy {
-        level,
-        title: format!("{} · {}", lead, company),
-        body: join_bits(bits),
-    }
-}
-
 pub fn mail_digest(count: i64, latest: i64, t: i64, off: i64) -> Copy {
     Copy {
         level: if count >= 3 { "strong" } else { "normal" },

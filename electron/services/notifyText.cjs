@@ -1,5 +1,5 @@
 // 通知文案：一次事件的「标题 + 正文 + 强度」统一在这里生成。
-// 规则：时间在前、事项在后（还有 5 分钟 · 吃饭）；正文只放时间/地点/取件码这类事实，
+// 规则：时间在前、事项在后（还有 5 分钟 · 吃饭）；正文只放时间/地点这类事实，
 // 不复述「提前 N 分钟提醒」这类机制，也不编造动作。引擎与派生提醒共用同一套口径。
 const HOUR = 3600000
 const DAY = 86400000
@@ -97,32 +97,6 @@ function todoDue(x, t) {
     level: 'strong',
     title: '逾期 ' + gapText(left) + ' · ' + x.title,
     body: '原定 ' + clock(x.due_at) + ' 完成'
-  }
-}
-
-const PARCEL_STATUS = {
-  '派送中': { lead: '正在派送', level: 'normal' },
-  '待取件': { lead: '到驿站了', level: 'strong' },
-  '已签收': { lead: '已签收', level: 'normal' }
-}
-
-function parcel(p) {
-  const meta = PARCEL_STATUS[p.status] || { lead: p.status, level: 'normal' }
-  const bits = []
-  if (p.status === '待取件') {
-    if (p.pickup_code) bits.push('取件码 ' + p.pickup_code)
-    bits.push(p.station || '驿站')
-  } else if (p.status === '已签收') {
-    bits.push('签收于 ' + dayText(Number(p.updated_at) || Date.now()))
-    if (p.station) bits.push(p.station)
-  } else {
-    if (p.station) bits.push(p.station)
-    if (Number(p.eta_at)) bits.push('预计 ' + dayText(Number(p.eta_at)) + ' 送达')
-  }
-  return {
-    level: meta.level,
-    title: meta.lead + ' · ' + p.company,
-    body: bits.filter(Boolean).join(' · ') || null
   }
 }
 
@@ -255,6 +229,6 @@ module.exports = {
   clock: clock, dayText: dayText, gapText: gapText,
   scheduleReminder: scheduleReminder, scheduleToday: scheduleToday,
   todoRemind: todoRemind, todoDue: todoDue,
-  parcel: parcel, mailDigest: mailDigest, weatherAlert: weatherAlert, weatherDigest: weatherDigest,
+  mailDigest: mailDigest, weatherAlert: weatherAlert, weatherDigest: weatherDigest,
   pomodoroDone: pomodoroDone, pomodoroBreakOver: pomodoroBreakOver
 }
