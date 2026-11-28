@@ -45,7 +45,9 @@ function domainProxy(domain: string): Record<string, (p?: unknown) => Promise<En
     {
       get(_target, method) {
         const key = String(method)
-        if (key === 'then' || key === 'toJSON' || key === Symbol.toStringTag) return undefined
+        if (key === 'then' || key === 'toJSON' || key === String(Symbol.toStringTag)) return undefined
+        // 域内订阅（notification.onEvent 等）：Electron 版直接返回取消函数，这里保持一致。
+        if (/^on[A-Z]/.test(key)) return () => undefined
         let fn = cache.get(key)
         if (!fn) {
           fn = (p?: unknown) => call(domain, key, p)
@@ -72,6 +74,8 @@ export function installTauriBridge(): void {
       get(_target, domain) {
         const key = String(domain)
         if (key === 'then' || key === 'toJSON') return undefined
+        // preload 顶层的 onXxx(cb) 是事件订阅；Tauri 暂无事件通道，返回空取消函数。
+        if (/^on[A-Z]/.test(key)) return () => () => undefined
         let d = domains.get(key)
         if (!d) {
           d = domainProxy(key)

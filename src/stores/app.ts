@@ -53,8 +53,10 @@ export const useAppStore = defineStore('app', {
         this.settings = settings
         this.runtime = runtime
         await this.refreshTodos()
-        await this.refreshFeedUnread()
-        await this.refreshNoticeUnread()
+        // 未迁移的域（feed / notification）在 Tauri 版会抛错，这里逐个兜住，
+        // 不让角标数据缺失把整个启动流程中断。
+        await this.refreshFeedUnread().catch((e) => log.exception('store.feedUnread', e))
+        await this.refreshNoticeUnread().catch((e) => log.exception('store.noticeUnread', e))
         bridge().onDataChanged((p) => {
           if (p.domain === 'todo') void this.refreshTodos()
           if (p.domain === 'settings') void this.refreshSettings()

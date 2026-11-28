@@ -41,7 +41,9 @@ let cached: typeof window.api | null = null
 /** 取原生桥（已绑定 this）。只在首次访问时构造，之后复用。 */
 export function bridge(): typeof window.api {
   if (cached) return cached
-  cached = bindAll(window.api)
+  const bound = bindAll(window.api)
+  // Tauri 版的桥是 Proxy（没有自有键），bindAll 会得到空对象——此时保留原桥。
+  cached = Object.keys(bound).length > 0 ? bound : window.api
   return cached
 }
 
