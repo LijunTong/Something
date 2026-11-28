@@ -5,13 +5,13 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "dev": "set \"WEBVIEW2_USER_DATA_FOLDER=%CD%\\tmp\\wv-dev\" && tauri dev",
+    "dev": "set \"WEBVIEW2_USER_DATA_FOLDER=%CD%\\tmp\\wv-dev\" && set \"TK_DATA_DIR=%CD%\\.data\" && tauri dev",
     "dev:vite": "vite",
     "build": "vite build",
     "preview": "vite preview",
     "typecheck": "vue-tsc --noEmit",
     "tauri": "tauri",
-    "tauri:dev": "set \"WEBVIEW2_USER_DATA_FOLDER=%CD%\\tmp\\wv-dev\" && tauri dev",
+    "tauri:dev": "set \"WEBVIEW2_USER_DATA_FOLDER=%CD%\\tmp\\wv-dev\" && set \"TK_DATA_DIR=%CD%\\.data\" && tauri dev",
     "tauri:build": "tauri build --bundles nsis"
   },
   "devDependencies": {

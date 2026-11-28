@@ -114,6 +114,15 @@ const rootVars = computed(() => {
 })
 
 watch(rootVars, (v) => applyRootVars(v), { immediate: true })
+
+/**
+ * 主题在数据库里，index.html 的首帧兜底拿不到；这里落一份到 localStorage，
+ * 让下次启动在挂载前就能画出正确的深浅底色（否则深色用户先闪一下白屏）。
+ */
+watch(isDark, (dark) => {
+  document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light')
+  try { localStorage.setItem('tk.theme', dark ? 'dark' : 'light') } catch { /* 存储被禁用时忽略 */ }
+}, { immediate: true })
 onBeforeUnmount(() => {
   const el = document.documentElement
   Object.keys(rootVars.value).forEach((k) => el.style.removeProperty(k))

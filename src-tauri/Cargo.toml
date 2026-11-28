@@ -8,6 +8,12 @@ rust-version = "1.77"
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
+[features]
+# 生产构建必须带上：没有它 Tauri 会用 devUrl（localhost:5173）而不是内嵌 dist，
+# 直跑 target/release/something.exe 就会是一片白窗口。`cargo tauri build` 会自动加，
+# 只有手动 `cargo build --release` 时才需要显式 --features custom-protocol。
+custom-protocol = ["tauri/custom-protocol"]
+
 [dependencies]
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.59", features = ["Win32_UI_HiDpi", "Win32_Foundation", "Win32_System_Registry", "Win32_UI_WindowsAndMessaging"] }

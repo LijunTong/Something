@@ -286,7 +286,7 @@
 
 | 场景 | 默认端口 | 说明 |
 | --- | --- | --- |
-| 开发（`npm run dev` / 未打包） | `3927` | 数据目录 `<repo>/.data` |
+| 开发（`npm run dev` / 未打包） | `3927` | 数据目录 `.data`（`dev` 脚本自动设置 `TK_DATA_DIR`） |
 | 安装版 | `3928` | 数据目录 `%APPDATA%\Something`（或 exe 同级 `data/`） |
 | `TK_MCP_PORT` 环境变量 | 以变量为准 | 合法范围 1024-65535，设置面板会显示来源并锁住端口输入 |
 | 设置里手动改端口 | 以设置为准 | 点「应用」后立即重启监听 |
@@ -398,7 +398,7 @@ npm run dev                                  # 起开发模式（Vite + Rust，�
 | `npm run tauri:dev` | 同 `npm run dev`（旧名保留） |
 | `npm run tauri:build` | 出 NSIS 安装包（等价于 `npm run build` + `cargo tauri build`） |
 
-前置条件只有一条：`%USERPROFILE%\.cargo\bin` 在 `PATH` 里（Rust 装完默认就在，拉取时用 `where cargo` 确认）。`dev` / `tauri:dev` 脚本另外把 WebView2 用户数据目录指到 `tmp/wv-dev`，避免和安装版抢同一个数据目录而报 `0x800700AA`。
+前置条件只有一条：`%USERPROFILE%\.cargo\bin` 在 `PATH` 里（Rust 装完默认就在，拉取时用 `where cargo` 确认）。`dev` / `tauri:dev` 脚本还会设置两个目录：WebView2 用户数据目录 `tmp/wv-dev`（避免和安装版抢同一个目录而报 `0x800700AA`），以及应用数据目录 `TK_DATA_DIR=.data`（开发库落在仓库内，不碰安装版的真实库）。
 
 常见环境问题：
 
@@ -406,7 +406,8 @@ npm run dev                                  # 起开发模式（Vite + Rust，�
 - 首次 `npm run dev` 要编 debug 版依赖（约 3–5 分钟），之后增量只要几秒到几十秒；`src-tauri/Cargo.toml` 里 `[profile.dev] debug = false` 是为了绕开 cl 14.4x 在 `/Z7` 下编 sqlite3.c 报的 `D8050`。
 - 不要把 `target/release/something.exe` 直接在 target 目录里跑：WebView2 会报 `0x8000FFFF 灾难性故障`；复制到别的目录（如 `D:\Softwares\Something\`）或用安装包装好再跑。
 - 上一实例没退干净时 WebView2 报 `0x800700AA 资源在使用中`，先 `Stop-Process msedgewebview2,something`。
-- 开发数据目录可用 `TK_DATA_DIR` 指向仓库 `.data`，与安装版（`%APPDATA%\Something`）隔离。
+- 开发（`npm run dev`，debug 构建）的数据目录是仓库内 `.data`（`dev` 脚本设 `TK_DATA_DIR=%CD%\.data`，直接跑 debug exe 时 `data_dir()` 也默认取它），与安装版的 `%APPDATA%\Something` 完全隔离；要换目录用 `TK_DATA_DIR` 覆盖。
+- 若启动的终端处于**受限沙箱**（低完整性级别，例如由 AI 代理代跑），即使目录在仓库内也可能写不进去：这种进程只能写低完整性标签的路径，`%APPDATA%\Something` 与 `.data` 都是中完整性标签，写第一条语句就报 `attempt to write a readonly database`（读没问题，所以界面能开、只有天气这类要写缓存的取数失败）。此时把 `TK_DATA_DIR` 指到 `tmp/` 下的子目录，或在自己的终端里跑 `npm run dev` 即可。
 
 ## 打包
 
@@ -420,9 +421,8 @@ npm run tauri:build          # = npm run build + cargo tauri build --bundles nsi
 
 ## 数据与日志位置
 
-- 数据库：`%APPDATA%\Something\toolkit.db`（WAL 模式）
+- 数据库：开发（debug）为仓库 `.data\toolkit.db`；安装版为 `%APPDATA%\Something\toolkit.db`（WAL 模式）；`TK_DATA_DIR` 覆盖优先，取不到 `TK_DATA_DIR` 与 `%APPDATA%` 时回退到 exe 所在目录
 - 日志：`%APPDATA%\Something\logs\app-YYYY-MM-DD.log`（按天切分、5MB 轮转、14 天保留、敏感字段脱敏）
-- 若 userData 目录不可写，会回退到应用目录下的 `.data/toolkit.db`
 - 设置页「数据与存储」面板可立即备份、导出 JSON/ICS/OPML/EML、从备份恢复、重置数据库
 
 ## 外部服务

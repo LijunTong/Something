@@ -5,9 +5,36 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="dsh-design" content="desktop windows" />
   <title>几件事</title>
+  <style>
+    /* 首帧兜底：Vue 还没挂载时（WebView2 起窗 + 3.4MB bundle 解析要几百毫秒），
+       这一层直接画出底色和引导块，避免用户看到一片白。颜色取自 src/styles/tokens.css 的基准值。 */
+    html { color-scheme: light; }
+    html, body { margin: 0; height: 100%; background: #f5f7fa; }
+    html[data-theme="dark"] { color-scheme: dark; }
+    html[data-theme="dark"], html[data-theme="dark"] body { background: #0f172a; }
+    #boot {
+      position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px;
+      font: 13px/1.6 system-ui, "Microsoft YaHei", sans-serif; color: #5f6b7a; user-select: none;
+    }
+    html[data-theme="dark"] #boot { color: #94a3b8; }
+    #boot .brand { font-size: 17px; font-weight: 600; letter-spacing: .04em; color: #1f2937; }
+    html[data-theme="dark"] #boot .brand { color: #e2e8f0; }
+    #boot .dots::after { content: ""; animation: boot-dots 1.2s steps(1, end) infinite; }
+    @keyframes boot-dots { 0% { content: ""; } 25% { content: "·"; } 50% { content: "··"; } 75% { content: "···"; } }
+  </style>
+  <script>
+    // 主题存在数据库里，挂载前读不到；这里用上次渲染时写进 localStorage 的值兜底，
+    // 让深色主题的用户不会先被闪一下白屏。
+    try {
+      var saved = localStorage.getItem('tk.theme')
+      var dark = saved ? saved === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches
+      if (dark) document.documentElement.setAttribute('data-theme', 'dark')
+    } catch (e) {}
+  </script>
 </head>
 <body>
   <div id="app"></div>
+  <div id="boot"><div class="brand">几件事</div><div>正在加载<span class="dots"></span></div></div>
   <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

@@ -33,5 +33,8 @@ app.use(pinia)
 app.use(router)
 app.mount('#app')
 
+// index.html 里的首帧引导块（避免挂载前白屏）到这里功成身退。
+document.getElementById('boot')?.remove()
+
 const store = useAppStore(pinia)
 void store.init()

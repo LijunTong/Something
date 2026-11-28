@@ -39,12 +39,27 @@ pub struct AppState {
     pub tray_state: Mutex<Option<String>>,
 }
 
-/// 与 Electron 版 app.getPath('userData') 一致：%APPDATA%\Something。
-/// 开发/自测时可用 TK_DATA_DIR 指向仓库内 `.data`（与 Electron 未打包时同一目录），不污染用户数据。
+/// 仓库内 `.data`：debug 构建（`cargo build` / `tauri dev`）的固定数据目录。
+/// 编译期就知道仓库位置，所以不依赖 cwd，也不依赖环境变量。
+fn dev_data_dir() -> Option<PathBuf> {
+    let manifest = PathBuf::from(option_env!("CARGO_MANIFEST_DIR")?);
+    let root = manifest.parent().unwrap_or(&manifest);
+    Some(root.join(".data"))
+}
+
+/// 安装版与 Electron 版 app.getPath('userData') 一致：%APPDATA%\Something。
+/// 开发（debug）默认用仓库 `.data`：与安装版数据隔离，也避开受限沙箱对 %APPDATA% 的写限制
+/// （那种情况下 SQLite 读得开、一写就报 "attempt to write a readonly database"）。
+/// TK_DATA_DIR 仍然优先，可指向任意目录（自测用临时库）。
 fn data_dir() -> PathBuf {
     if let Ok(p) = std::env::var("TK_DATA_DIR") {
         if !p.is_empty() {
             return PathBuf::from(p);
+        }
+    }
+    if cfg!(debug_assertions) {
+        if let Some(dir) = dev_data_dir() {
+            return dir;
         }
     }
     match std::env::var("APPDATA") {
@@ -53,6 +68,33 @@ fn data_dir() -> PathBuf {
             .ok()
             .and_then(|p| p.parent().map(|d| d.to_path_buf()))
             .unwrap_or_else(|| PathBuf::from(".")),
+    }
+}
+
+#[cfg(test)]
+mod data_dir_tests {
+    use super::*;
+
+    /// debug 构建（cargo test / cargo build / tauri dev）必须落在仓库 `.data`，
+    /// 不再落到 %APPDATA%\Something —— 受限沙箱里那里只读，一写就报 readonly database。
+    #[test]
+    fn debug_build_uses_repo_dot_data() {
+        let dir = dev_data_dir().expect("编译期应注入 CARGO_MANIFEST_DIR");
+        assert_eq!(
+            dir.file_name().and_then(|s| s.to_str()),
+            Some(".data"),
+            "dev_data_dir 应指向 .data，实际 {}",
+            dir.display()
+        );
+        let repo = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .expect("src-tauri 应有上级目录")
+            .to_path_buf();
+        assert_eq!(dir, repo.join(".data"));
+
+        if cfg!(debug_assertions) && std::env::var("TK_DATA_DIR").is_err() {
+            assert_eq!(data_dir(), repo.join(".data"), "debug 默认数据目录应是仓库 .data");
+        }
     }
 }
 
