@@ -1,5 +1,5 @@
 //! 邮件领域：账户、文件夹、列表、详情、已读/星标/删除、规则（对齐 electron/services/mail.cjs 本地部分）。
-//! 同步（IMAP）、发信（SMTP）、连接测试依赖网络与 mailNet.cjs，尚未移植。
+//! 同步（IMAP）、发信（SMTP）、连接测试、账户管理与草稿转发给 `crate::mail_net`（对齐 mailNet.cjs）。
 use crate::db::{self, ApiError};
 use rusqlite::Connection;
 use serde_json::{json, Value};
@@ -341,10 +341,7 @@ pub fn handle(conn: &Connection, method: &str, p: &Value) -> Result<Value, ApiEr
         "saveRule" => save_rule(conn, p),
         "toTodoInfo" => to_todo_info(conn, p),
         "sync" | "send" | "addAccount" | "updateAccount" | "removeAccount" | "testAccount"
-        | "revealSecret" | "saveDraft" => Err(ApiError::new(
-            "NOT_MIGRATED",
-            &format!("mail:{} 需要 IMAP/SMTP 网络能力，尚未迁移", method),
-        )),
+        | "revealSecret" | "saveDraft" => crate::mail_net::handle(conn, method, p),
         other => Err(ApiError::not_migrated(&format!("mail:{}", other))),
     }
 }
