@@ -457,3 +457,49 @@ pub fn handle(conn: &rusqlite::Connection, method: &str, p: &serde_json::Value) 
         other => Err(crate::db::ApiError::not_migrated(&format!("pomodoro:{}", other))),
     }
 }
+
+/// 带 AppHandle 的入口：看相位的跃迁决定要不要提醒。
+///
+/// 番茄钟的「结束」有两种触发路径（点完成、计时到点自动 tick），都发生在 Rust 侧，
+/// 在这里统一比对调用前后的 phase，比前端各自埋点更不容易漏。
+pub fn handle_with(
+    app: &tauri::AppHandle,
+    conn: &Connection,
+    method: &str,
+    p: &Value,
+) -> Result<Value, ApiError> {
+    let before = read_state(conn).ok();
+    let r = handle(conn, method, p)?;
+    let after = read_state(conn).ok();
+    if let (Some(b), Some(a)) = (before, after) {
+        if b.phase != a.phase {
+            let copy = match (b.phase.as_str(), a.phase.as_str()) {
+                ("running", "break") => {
+                    let min = (b.planned_sec / 60).max(1);
+                    Some((
+                        format!("专注 {} 分钟完成", min),
+                        format!("休息 {} 分钟，起来走两步", (a.planned_sec / 60).max(1)),
+                    ))
+                }
+                ("break", "idle") => Some((
+                    "休息结束".to_string(),
+                    "回到桌前，开始下一轮".to_string(),
+                )),
+                _ => None,
+            };
+            if let Some((title, body)) = copy {
+                let _ = crate::domains::notify::push(
+                    Some(app),
+                    conn,
+                    &serde_json::json!({
+                        "module": "pomodoro",
+                        "level": "normal",
+                        "title": title,
+                        "body": body,
+                    }),
+                );
+            }
+        }
+    }
+    Ok(r)
+}

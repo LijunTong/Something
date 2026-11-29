@@ -37,6 +37,16 @@ pub fn clock(ts: i64, off: i64) -> String {
     format!("{:02}:{:02}", h, mi)
 }
 
+/// 到点/逾期类正文里的「原定 … 完成」：当天只说几点，隔天补上日期，
+/// 否则「原定 23:59 完成」这种句子读者无法判断是哪天的事。
+pub fn when_text(ts: i64, now: i64, off: i64) -> String {
+    if (ts + off).div_euclid(86_400_000) == (now + off).div_euclid(86_400_000) {
+        clock(ts, off)
+    } else {
+        format!("{} {}", day_text(ts, off), clock(ts, off))
+    }
+}
+
 pub fn day_text(ts: i64, off: i64) -> String {
     let (_, m, d, _, _) = parts(ts, off);
     format!("{}/{}", m, d)
@@ -113,25 +123,25 @@ pub fn todo_due(title: &str, due_at: i64, t: i64, off: i64) -> Copy {
         Copy {
             level: "strong",
             title: format!("还有 {}截止 · {}", gap_text(left), title),
-            body: Some(format!("{} 前完成", clock(due_at, off))),
+            body: Some(format!("{} 前完成", when_text(due_at, t, off))),
         }
     } else if left > 0 {
         Copy {
             level: "strong",
             title: format!("快截止了 · {}", title),
-            body: Some(format!("{} 前完成", clock(due_at, off))),
+            body: Some(format!("{} 前完成", when_text(due_at, t, off))),
         }
     } else if left > -60_000 {
         Copy {
             level: "strong",
             title: format!("到点了 · {}", title),
-            body: Some(format!("原定 {} 完成", clock(due_at, off))),
+            body: Some(format!("原定 {} 完成", when_text(due_at, t, off))),
         }
     } else {
         Copy {
             level: "strong",
             title: format!("逾期 {} · {}", gap_text(left), title),
-            body: Some(format!("原定 {} 完成", clock(due_at, off))),
+            body: Some(format!("原定 {} 完成", when_text(due_at, t, off))),
         }
     }
 }

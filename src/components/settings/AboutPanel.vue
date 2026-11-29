@@ -12,7 +12,7 @@ const message = useMessage()
 const store = useAppStore()
 const s = updateState()
 const prefs = updatePrefsSnapshot
-const info = ref<{ version: string; userData: string; db: string } | null>(null)
+const info = ref<{ version: string; engine?: string; dataDir?: string; dbFile?: string; schemaVersion?: number } | null>(null)
 const showLicense = ref(false)
 
 // 版本号唯一来源：tauri.conf.json 的 version，运行时由 Rust 侧返回
@@ -103,8 +103,9 @@ async function ignoreLatest() {
     <n-descriptions :column="1" label-placement="left" size="small">
       <n-descriptions-item label="作者">Joont</n-descriptions-item>
       <n-descriptions-item label="版本号">{{ versionText }}</n-descriptions-item>
-      <n-descriptions-item label="数据目录">{{ info?.userData || '未在 Electron 中运行' }}</n-descriptions-item>
-      <n-descriptions-item label="数据库文件">{{ info?.db || '—' }}</n-descriptions-item>
+      <n-descriptions-item label="数据目录">{{ info?.dataDir || '—' }}</n-descriptions-item>
+      <n-descriptions-item label="数据库文件">{{ info?.dbFile || '—' }}</n-descriptions-item>
+      <n-descriptions-item label="数据库版本">{{ info?.schemaVersion ? 'v' + info.schemaVersion : '—' }}</n-descriptions-item>
       <n-descriptions-item label="技术栈">Tauri 2 + Vue 3 + Naive UI + SQLite（rusqlite）</n-descriptions-item>
     </n-descriptions>
 

@@ -63,7 +63,7 @@ fn opt_str(v: &Value, k: &str) -> Option<String> {
 }
 
 /// 派生提醒：日程 / 逾期待办 / 待取件快递 / 未读重要邮件。
-fn derived(conn: &Connection) -> Result<Vec<Value>, ApiError> {
+pub(crate) fn derived(conn: &Connection) -> Result<Vec<Value>, ApiError> {
     let t = db::now_ms();
     let off = local_offset(conn);
     let mut out: Vec<Value> = Vec::new();
@@ -105,6 +105,28 @@ fn derived(conn: &Connection) -> Result<Vec<Value>, ApiError> {
             let copy = nt::todo_due(&opt_str(&x, "title").unwrap_or_default(), due_at, t, off);
             out.push(json!({
                 "id": format!("todo:{}", opt_str(&x, "id").unwrap_or_default()),
+                "module": "todo",
+                "level": copy.level,
+                "title": copy.title,
+                "body": copy.body,
+                "at": due_at,
+                "derived": true,
+            }));
+        }
+    }
+
+    // 待办：24 小时内到期（还没逾期）也提醒一次，别等到逾期才说话
+    if let Ok(list) = db::query(
+        conn,
+        "SELECT id, title, due_at FROM todo WHERE status IN ('未开始','进行中') AND due_at IS NOT NULL \
+           AND due_at >= ? AND due_at < ? ORDER BY due_at ASC LIMIT 3",
+        &[db::argi(Some(t)), db::argi(Some(t + 24 * HOUR))],
+    ) {
+        for x in list {
+            let due_at = x.get("dueAt").and_then(|v| v.as_i64()).unwrap_or(0);
+            let copy = nt::todo_due(&opt_str(&x, "title").unwrap_or_default(), due_at, t, off);
+            out.push(json!({
+                "id": format!("todo-due:{}", opt_str(&x, "id").unwrap_or_default()),
                 "module": "todo",
                 "level": copy.level,
                 "title": copy.title,
@@ -295,10 +317,27 @@ fn create(conn: &Connection, dto: &Value) -> Result<Value, ApiError> {
 /// 后台任务（天气播报等）写应用内通知的唯一入口：与用户手动创建共用同一张表，
 /// 前端通知中心照常展示、计数、标记已读。
 pub fn push_system(conn: &Connection, module: &str, title: &str, body: &str, level: &str) -> Result<String, ApiError> {
-    let v = create(
-        conn,
-        &json!({ "module": module, "title": title, "body": body, "level": level }),
-    )?;
+    push_system_id(conn, "", module, title, body, level)
+}
+
+/// 同上，但允许调用方指定落库 id。
+///
+/// 提醒调度器把派生条目的 id（如 `todo-due:todo_xxx`）原样带进来，这样
+/// `unified()` 会把「已推送的真实行」与「仍然活着的派生条目」按 id 判成同一条，
+/// 通知中心只显示一次，而不是推一条、旁边再挂一条一模一样的派生项。
+pub fn push_system_id(
+    conn: &Connection,
+    id: &str,
+    module: &str,
+    title: &str,
+    body: &str,
+    level: &str,
+) -> Result<String, ApiError> {
+    let mut dto = json!({ "module": module, "title": title, "body": body, "level": level });
+    if !id.is_empty() {
+        dto["id"] = json!(id);
+    }
+    let v = create(conn, &dto)?;
     Ok(v.as_str().unwrap_or_default().to_string())
 }
 
@@ -418,22 +457,6 @@ fn detail(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
         .unwrap_or(Value::Null))
 }
 
-/// 自检：发一条测试通知。
-/// Tauri 侧还没有桌面通知通道（Electron 用的是主进程 new Notification()，Rust 这边没有等价物），
-/// 所以只能落到应用内：写一条真实的 notification 行，让「通知中心」立刻能看到效果，
-/// 同时用 shown=false + reason=IN_APP_ONLY 告诉设置页「只走了应用内这一条通道」。
-fn test_notify(conn: &Connection) -> Result<Value, ApiError> {
-    let id = create(
-        conn,
-        &json!({
-            "module": "system",
-            "title": "测试通知",
-            "body": "这是一条来自「几件事」的测试通知"
-        }),
-    )?;
-    Ok(json!({ "shown": false, "reason": "IN_APP_ONLY", "id": id }))
-}
-
 pub fn handle(conn: &Connection, method: &str, p: &Value) -> Result<Value, ApiError> {
     match method {
         "today" => Ok(Value::Array(today(conn)?)),
@@ -446,9 +469,31 @@ pub fn handle(conn: &Connection, method: &str, p: &Value) -> Result<Value, ApiEr
         "markRead" => mark_read(conn, p),
         "clearRead" => clear_read(conn),
         "get" => detail(conn, p),
-        "test" => test_notify(conn),
-        // 事件推送引擎（系统通知/去重/免打扰）尚未移植，push 先返回 ok 兜住调用
-        "push" => Ok(json!({ "shown": false, "reason": "NOT_MIGRATED" })),
         other => Err(ApiError::not_migrated(&format!("notification:{}", other))),
+    }
+}
+
+/// 带 AppHandle 的入口：test / push 要出浮层与系统 toast，得走事件推送引擎。
+pub fn handle_with(
+    app: &tauri::AppHandle,
+    conn: &Connection,
+    method: &str,
+    p: &Value,
+) -> Result<Value, ApiError> {
+    match method {
+        // 自检：强制推一条，跳过去重与模块开关，让设置页能立刻看到两条通道的结果。
+        "test" => crate::domains::notify::push(
+            Some(app),
+            conn,
+            &json!({
+                "module": "system",
+                "title": "测试通知",
+                "body": "这是一条来自「几件事」的测试通知",
+                "level": "normal",
+                "force": true,
+            }),
+        ),
+        "push" => crate::domains::notify::push(Some(app), conn, p),
+        other => handle(conn, other, p),
     }
 }

@@ -25,6 +25,11 @@ const TOP_EVENTS: Record<string, string> = {
   onWidgetDragOut: 'widget-drag-out',
 }
 
+/** 域内订阅：<domain>.<method> → Tauri 事件名。没登记的一律造空取消函数。 */
+const DOMAIN_EVENTS: Record<string, string> = {
+  'notification.onEvent': 'notification-event',
+}
+
 function internals(): Internals | null {
   const g = window as unknown as { __TAURI_INTERNALS__?: Internals }
   const it = g.__TAURI_INTERNALS__
@@ -55,8 +60,12 @@ function domainProxy(domain: string): Record<string, (p?: unknown) => Promise<En
       get(_target, method) {
         const key = String(method)
         if (key === 'then' || key === 'toJSON' || key === String(Symbol.toStringTag)) return undefined
-        // 域内订阅（notification.onEvent 等）：Electron 版直接返回取消函数，这里保持一致。
-        if (/^on[A-Z]/.test(key)) return () => undefined
+        // 域内订阅：登记过的走真事件监听（返回取消函数），其余造空取消函数兜住调用。
+        if (/^on[A-Z]/.test(key)) {
+          const event = DOMAIN_EVENTS[`${domain}.${key}`]
+          if (!event) return () => undefined
+          return (cb: (payload: unknown) => void) => listen(event, cb)
+        }
         let fn = cache.get(key)
         if (!fn) {
           fn = (p?: unknown) => call(domain, key, p)

@@ -8,6 +8,7 @@ use rusqlite::types::{Value as SqValue, ValueRef};
 use rusqlite::{params_from_iter, Connection};
 use serde_json::{json, Map, Value};
 use std::path::Path;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 const MIGRATIONS: &[&str] = &[
     include_str!("../../migrations/001_init.sql"),
@@ -300,8 +301,20 @@ pub fn query_one(conn: &Connection, sql: &str, p: &[Value]) -> rusqlite::Result<
     Ok(query(conn, sql, p)?.into_iter().next())
 }
 
+/// 全库写操作序号：api_call 用它判断「这次调用到底改没改数据」，
+/// 改了才向前端广播 data-changed（比按方法名猜哪些是写操作可靠）。
+static WRITE_SEQ: AtomicU64 = AtomicU64::new(0);
+
+pub fn write_seq() -> u64 {
+    WRITE_SEQ.load(Ordering::Relaxed)
+}
+
 pub fn exec(conn: &Connection, sql: &str, p: &[Value]) -> rusqlite::Result<usize> {
-    conn.execute(sql, params_from_iter(p.iter().map(to_sq)))
+    let n = conn.execute(sql, params_from_iter(p.iter().map(to_sq)))?;
+    if n > 0 {
+        WRITE_SEQ.fetch_add(1, Ordering::Relaxed);
+    }
+    Ok(n)
 }
 
 pub fn scalar_i64(conn: &Connection, sql: &str, p: &[Value]) -> rusqlite::Result<i64> {

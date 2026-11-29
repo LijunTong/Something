@@ -12,6 +12,8 @@ const router = useRouter()
 const message = useMessage()
 const rows = ref<MailRow[]>([])
 const accounts = ref<MailAccount[]>([])
+/** 与邮件页口径一致：只统计已启用的账户（停用账户不该算进「N 个账户」）。 */
+const enabledCount = computed(() => accounts.value.filter((a) => a.enabled !== false).length)
 const loading = ref(false)
 
 function hhmm(ts: number | null): string {
@@ -102,7 +104,7 @@ watch(refreshTick, () => { void load() })
         <!-- 只有标题文字进邮件页，卡片其它区域不跳转 -->
         <n-button text size="small" @click="router.push('/mail')">邮件 · 本地未读 {{ unread }}</n-button>
         <span class="hc-status">
-          <i class="hc-dot" :class="accounts.length ? 'is-ok' : 'is-warn'" />{{ accounts.length ? accounts.length + ' 个账户' : '未配置账户' }}
+          <i class="hc-dot" :class="enabledCount ? 'is-ok' : 'is-warn'" />{{ enabledCount ? enabledCount + ' 个账户' : '未配置账户' }}
         </span>
       </div>
     </template>

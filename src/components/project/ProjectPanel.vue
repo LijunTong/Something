@@ -248,8 +248,8 @@ function confirmRemoveProject() {
                       <n-tag v-if="t.status === '进行中'" size="tiny" :bordered="false" type="info">进行中</n-tag>
                       <n-tag v-if="t.status === '已阻塞'" size="tiny" :bordered="false" type="error">已阻塞</n-tag>
                       <n-tag v-if="t.priority === '高'" size="tiny" :bordered="false" type="error">高</n-tag>
-                      <n-tag v-if="t.hasTodo" size="tiny" :bordered="false" type="info">待办</n-tag>
-                      <n-tag v-if="t.hasSchedule" size="tiny" :bordered="false" type="success">日程</n-tag>
+                      <n-tag v-if="t.hasTodo" size="tiny" :bordered="false" type="info" title="已转为待办，两处共享同一条记录">已转待办</n-tag>
+                      <n-tag v-if="t.hasSchedule" size="tiny" :bordered="false" type="success" title="已转为日程，两处共享同一条记录">已转日程</n-tag>
                       <small v-if="tagText(t)" class="proj-task-tags">{{ tagText(t) }}</small>
                       <small v-if="t.status === '已阻塞' && t.blockedReason" class="hc-muted">阻塞：{{ t.blockedReason }}</small>
                     </div>

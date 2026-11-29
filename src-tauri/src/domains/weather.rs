@@ -260,6 +260,21 @@ fn local_hour(ts: i64, off: i64) -> (i64, i64) {
     (day, hour)
 }
 
+/// 播报里的温度/概率取整：接口给的是 24.0 / 24.3 这种浮点，念出来太机械（"24.0°C"）。
+fn deg(v: Option<&Value>) -> String {
+    match v {
+        Some(Value::Number(n)) => {
+            if let Some(f) = n.as_f64() {
+                format!("{}", f.round() as i64)
+            } else {
+                "—".into()
+            }
+        }
+        Some(other) => other.to_string(),
+        None => "—".into(),
+    }
+}
+
 /// 一条播报的正文：城市、实况、今日高低温、降水概率、风力。
 fn broadcast_text(snap: &Value) -> String {
     let name = snap.get("name").and_then(|v| v.as_str()).unwrap_or("");
@@ -270,12 +285,12 @@ fn broadcast_text(snap: &Value) -> String {
         .and_then(|a| a.first())
         .cloned()
         .unwrap_or_else(|| json!({}));
-    let temp = now.get("temp").map(|v| v.to_string()).unwrap_or_else(|| "—".into());
+    let temp = deg(now.get("temp"));
     let cond = now.get("cond").and_then(|v| v.as_str()).unwrap_or("—");
     let wind = now.get("wind").and_then(|v| v.as_str()).unwrap_or("");
-    let hi = today.get("hi").map(|v| v.to_string()).unwrap_or_else(|| "—".into());
-    let lo = today.get("lo").map(|v| v.to_string()).unwrap_or_else(|| "—".into());
-    let pop = today.get("pop").map(|v| v.to_string()).unwrap_or_else(|| "0".into());
+    let hi = deg(today.get("hi"));
+    let lo = deg(today.get("lo"));
+    let pop = deg(today.get("pop"));
     let alerts = snap.get("alerts").and_then(|v| v.as_array()).map(|a| a.len()).unwrap_or(0);
     let mut text = format!("{name} {cond} {temp}°C，今天 {lo}~{hi}°C，降水概率 {pop}%");
     if !wind.is_empty() {
@@ -290,12 +305,23 @@ fn broadcast_text(snap: &Value) -> String {
 
 /// 定时播报：到点生成一条应用内通知（module=weather），同一小时只发一次。
 /// 优先用缓存出稿（不因断网哑火），缓存缺失才真正请求一次天气接口。
-pub fn broadcast_tick(conn: &Connection) -> Result<Option<String>, ApiError> {
-    broadcast_tick_at(conn, db::now_ms())
+pub fn broadcast_tick(
+    app: &tauri::AppHandle,
+    conn: &Connection,
+) -> Result<Option<String>, ApiError> {
+    broadcast_tick_inner(Some(app), conn, db::now_ms())
 }
 
 /// 与 broadcast_tick 相同，但用传入的毫秒时间（单元测试可注入 9:00）。
 pub fn broadcast_tick_at(conn: &Connection, now: i64) -> Result<Option<String>, ApiError> {
+    broadcast_tick_inner(None, conn, now)
+}
+
+fn broadcast_tick_inner(
+    app: Option<&tauri::AppHandle>,
+    conn: &Connection,
+    now: i64,
+) -> Result<Option<String>, ApiError> {
     let all = crate::domains::settings::read_all(conn)?;
     let weather = all.get("weather").cloned().unwrap_or_else(|| json!({}));
     let notify = all.get("notify").cloned().unwrap_or_else(|| json!({}));
@@ -353,7 +379,12 @@ pub fn broadcast_tick_at(conn: &Connection, now: i64) -> Result<Option<String>, 
 
     let title = format!("天气播报 · {:02}:00", hour);
     let body = broadcast_text(&snap);
-    crate::domains::notification::push_system(conn, "weather", &title, &body, "normal")?;
+    // 走推送引擎：通知中心落一行 + 按设置出应用内浮层 / 系统 toast
+    crate::domains::notify::push(
+        app,
+        conn,
+        &json!({ "module": "weather", "level": "normal", "title": title, "body": body }),
+    )?;
     db::exec(
         conn,
         "INSERT OR REPLACE INTO app_setting (key,value) VALUES ('weatherBroadcastAt', ?)",

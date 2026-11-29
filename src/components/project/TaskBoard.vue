@@ -188,8 +188,9 @@ function colTagType(status: string): 'default' | 'info' | 'error' | 'success' {
                 :bordered="false"
                 :color="{ color: (tg.color || 'var(--primary)') + '22', textColor: tg.color || 'var(--primary)' }"
               >{{ tg.name }}</n-tag>
-              <n-tag v-if="task.hasTodo" size="tiny" :bordered="false" type="info">待办</n-tag>
-              <n-tag v-if="task.hasSchedule" size="tiny" :bordered="false" type="success">日程</n-tag>
+              <!-- 这两个是「已转出」关联标记，不是任务状态：列标题已经说明状态了 -->
+              <n-tag v-if="task.hasTodo" size="tiny" :bordered="false" type="info" title="已转为待办，两处共享同一条记录">已转待办</n-tag>
+              <n-tag v-if="task.hasSchedule" size="tiny" :bordered="false" type="success" title="已转为日程，两处共享同一条记录">已转日程</n-tag>
             </div>
           </article>
         </section>

@@ -173,7 +173,10 @@ fn main() {
     // 无头探针实例：不注册单实例、不建托盘、不显示窗口，跑完直接退出。
     // 只在测试脚本里设 TK_PROBE_HIDDEN=1 时生效，正常启动行为不变。
     let probe_hidden = std::env::var("TK_PROBE_HIDDEN").ok().as_deref() == Some("1");
-    let mut builder = tauri::Builder::default();
+    let mut builder = tauri::Builder::default()
+        // 系统 toast 的宿主插件：探针实例也要注册（否则推通知时会 panic），
+        // 单实例守卫才是只在正常启动时挂上。
+        .plugin(tauri_plugin_notification::init());
     if !probe_hidden {
         // 单实例：开机启动拉起后又手动点图标时，第二个进程立刻退出并把已有窗口拉到前面
         // （否则会出现两个托盘图标、两套挂件，两个进程共用一个库）
@@ -192,6 +195,8 @@ fn main() {
             // 先按库里的主题判断深浅：下面给窗口铺底色用，必须早于第一次 show
             let boot_dark = startup_theme_is_dark(&conn);
             let handle = app.handle().clone();
+            // 启动基线：本次启动前就存在的未读提醒只登记、不推送（setup 内的连接还没进 AppState）
+            crate::domains::notify::baseline(&conn);
             app.manage(AppState {
                 conn: Arc::new(Mutex::new(conn)),
                 data_dir: dir,
@@ -312,13 +317,30 @@ fn main() {
                 std::thread::spawn(move || loop {
                     let state = handle_bg.state::<AppState>();
                     let sent = match state.conn.lock() {
-                        Ok(conn) => crate::domains::weather::broadcast_tick(&conn).ok().flatten(),
+                        Ok(conn) => crate::domains::weather::broadcast_tick(&handle_bg, &conn).ok().flatten(),
                         Err(_) => None,
                     };
                     if let Some(text) = sent {
                         eprintln!("[weather] broadcast {}", text);
                     }
                     std::thread::sleep(std::time::Duration::from_secs(60));
+                });
+            }
+
+            // 提醒调度：每分钟扫一次通知中心的派生条目（日程临近、待办逾期、重要邮件），
+            // 没推过的才推（去重 12 小时），按设置决定走浮层还是系统 toast。
+            {
+                let handle_bg = handle.clone();
+                std::thread::spawn(move || loop {
+                    std::thread::sleep(std::time::Duration::from_secs(60));
+                    let state = handle_bg.state::<AppState>();
+                    let conn = state.conn.lock();
+                    if let Ok(conn) = conn {
+                        let n = crate::domains::notify::scan(&handle_bg, &conn);
+                        if n > 0 {
+                            eprintln!("[notify] pushed {}", n);
+                        }
+                    }
                 });
             }
 

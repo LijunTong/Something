@@ -452,7 +452,19 @@ export interface Api {
   /** 拖动中的卡片被拖出主窗口：回推一次，渲染层负责收尾与创建 */
   onWidgetDragOut(cb: (payload: { card: WidgetItem['card'] }) => void): () => void
   system: {
-    info(): Promise<IpcResult<{ version: string; userData: string; defaultUserData: string; dataSource: string; db: string }>>
+    info(): Promise<
+      IpcResult<{
+        appVersion: string
+        version: string
+        platform: string
+        arch: string
+        engine: string
+        electronVersion: string | null
+        dataDir: string
+        dbFile: string
+        schemaVersion: number
+      }>
+    >
     /** 检查更新：读 GitHub 最新正式发布并与当前版本比对 */
     checkUpdate(): Promise<IpcResult<UpdateCheckResult>>
     /** 自动更新：返回当前下载/安装进度快照，面板重挂载时恢复显示 */

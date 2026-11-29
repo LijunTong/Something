@@ -11,7 +11,7 @@ interface State {
   todoLists: TodoListRow[]
   todoStats: TodoStats | null
   settings: AllSettings | null
-  runtime: { version: string; userData: string; db: string } | null
+  runtime: { version: string; engine?: string; dataDir?: string; dbFile?: string; schemaVersion?: number } | null
   /** 信息流未读数：只做侧栏角标展示，正文列表仍归信息流页 */
   feedUnread: number
   /** 通知未读数：侧栏「通知」角标，与通知页、首页卡片同一口径 */
@@ -49,7 +49,17 @@ export const useAppStore = defineStore('app', {
       }
       this.loading = true
       try {
-        const [settings, runtime] = await Promise.all([call(() => bridge().settings.all(), null as unknown as AllSettings), call(() => bridge().system.info(), { version: 'dev', userData: '', defaultUserData: '', dataSource: 'default', db: '' })])
+        const [settings, runtime] = await Promise.all([call(() => bridge().settings.all(), null as unknown as AllSettings), call(() => bridge().system.info(), {
+          version: 'dev',
+          appVersion: 'dev',
+          platform: 'win32',
+          arch: 'x64',
+          engine: 'tauri',
+          electronVersion: null,
+          dataDir: '',
+          dbFile: '',
+          schemaVersion: 0,
+        })])
         this.settings = settings
         this.runtime = runtime
         await this.refreshTodos()

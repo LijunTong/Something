@@ -3,6 +3,7 @@ pub mod log;
 pub mod mail;
 pub mod mcp;
 pub mod notification;
+pub mod notify;
 pub mod notify_text;
 pub mod pomodoro;
 pub mod project;
