@@ -4,7 +4,7 @@
 // 人工补充单独存一列，重新汇总不会冲掉；导出时两者拼成一份 Markdown 落到数据目录 exports/。
 import { computed, onMounted, ref, watch } from 'vue'
 import {
-  NButton, NCard, NEmpty, NH2, NH3, NInput, NRadioButton, NRadioGroup, NScrollbar, NTag, NText, useMessage
+  NButton, NCard, NEmpty, NH2, NH3, NInput, NModal, NRadioButton, NRadioGroup, NScrollbar, NTag, NText, useMessage
 } from 'naive-ui'
 import Shell from '@/components/Shell.vue'
 import { call, hasBridge } from '@/lib/ipc'
@@ -23,6 +23,9 @@ const history = ref<ReportRow[]>([])
 const manual = ref('')
 const busy = ref('')
 const exporting = ref('')
+/** 导出成功后弹窗展示的文件信息：文件名 + 路径 + 目录，供「打开目录 / 打开文档」直接用 */
+const exported = ref<{ name: string; path: string; dir: string } | null>(null)
+const exportOpen = ref(false)
 
 const autoText = computed(() => current.value?.autoMarkdown || '')
 
@@ -32,9 +35,9 @@ const autoText = computed(() => current.value?.autoMarkdown || '')
  */
 type Block = { type: 'h1' | 'h2' | 'h3' | 'li' | 'p'; text: string }
 
-const blocks = computed<Block[]>(() => {
+function toBlocks(text: string): Block[] {
   const out: Block[] = []
-  for (const raw of autoText.value.split('\n')) {
+  for (const raw of text.split('\n')) {
     const line = raw.trimEnd()
     if (!line) continue
     if (line.startsWith('### ')) out.push({ type: 'h3', text: line.slice(4) })
@@ -45,6 +48,19 @@ const blocks = computed<Block[]>(() => {
     else out.push({ type: 'p', text: line })
   }
   return out
+}
+
+const blocks = computed<Block[]>(() => toBlocks(autoText.value))
+
+/**
+ * 左侧预览 = 自动汇总 + 人工补充。
+ * 直接取输入框里的草稿（不是已保存值），所以边写边看、保存后也立刻在同一处显示；
+ * 自动汇总重新生成时它跟着换，但补充内容仍保留在右侧输入框里。
+ */
+const previewBlocks = computed<Block[]>(() => {
+  const draft = manual.value.trim()
+  if (!draft) return blocks.value
+  return [...blocks.value, { type: 'h2', text: '补充' }, ...toBlocks(draft)]
 })
 const periodText = computed(() => {
   const row = current.value
@@ -119,7 +135,11 @@ async function exportMarkdown() {
       message.error('导出失败')
       return
     }
-    message.success('已导出到 ' + res.path)
+    const sep = Math.max(res.path.lastIndexOf('/'), res.path.lastIndexOf('\\'))
+    const dir = res.dir || res.path.slice(0, sep)
+    const name = res.name || res.path.slice(sep + 1)
+    exported.value = { name, path: res.path, dir }
+    exportOpen.value = true
     const withFinal = await call(() => window.api.report.get({ id: row.id }), row)
     current.value = withFinal
   } catch (err) {
@@ -127,6 +147,13 @@ async function exportMarkdown() {
     message.error('导出失败：' + String(err))
   } finally {
     exporting.value = ''
+  }
+}
+
+async function openTarget(path: string, label: string) {
+  const ok = await call(() => window.api.system.openPath(path), false)
+  if (!ok) {
+    message.warning(`没能打开${label}，可以到导出目录手动查看`)
   }
 }
 
@@ -201,9 +228,9 @@ onMounted(async () => {
         </template>
         <n-scrollbar style="max-height: calc(100vh - 300px)">
           <div class="rp-doc">
-            <template v-for="(b, i) in blocks" :key="i">
+            <template v-for="(b, i) in previewBlocks" :key="i">
               <n-h2 v-if="b.type === 'h1'" class="rp-h1">{{ b.text }}</n-h2>
-              <n-h3 v-else-if="b.type === 'h2'">{{ b.text }}</n-h3>
+              <n-h3 v-else-if="b.type === 'h2'" class="rp-sub">{{ b.text }}</n-h3>
               <strong v-else-if="b.type === 'h3'">{{ b.text }}</strong>
               <div v-else-if="b.type === 'li'" class="rp-li">
                 <span class="rp-dot" />
@@ -246,5 +273,31 @@ onMounted(async () => {
         </n-button>
       </div>
     </n-card>
+
+    <!-- 导出成功：文件名 + 图标，两个动作分别是打开所在目录 / 用系统默认程序打开文档 -->
+    <n-modal
+      v-model:show="exportOpen"
+      preset="card"
+      title="导出成功"
+      class="rp-export-modal"
+      :bordered="false"
+      :style="{ width: '420px' }"
+    >
+      <div class="rp-export">
+        <n-text type="primary" class="rp-export-icon">
+          <svg aria-hidden="true"><use href="#i-file-md" /></svg>
+        </n-text>
+        <div class="rp-export-meta">
+          <strong class="rp-export-name">{{ exported?.name }}</strong>
+          <n-text depth="3" class="rp-export-path">{{ exported?.path }}</n-text>
+        </div>
+      </div>
+      <template #footer>
+        <div class="rp-export-actions">
+          <n-button @click="exported && openTarget(exported.dir, '导出目录')">打开导出目录</n-button>
+          <n-button type="primary" @click="exported && openTarget(exported.path, '文档')">打开文档</n-button>
+        </div>
+      </template>
+    </n-modal>
   </Shell>
 </template>

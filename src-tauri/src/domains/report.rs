@@ -419,7 +419,13 @@ fn export(conn: &Connection, data_dir: &Path, p: &Value) -> Result<Value, ApiErr
         "UPDATE report SET final_markdown = ?, updated_at = ? WHERE id = ?",
         &[json!(text), json!(db::now_ms()), json!(id)],
     )?;
-    Ok(json!({ "path": path.to_string_lossy(), "markdown": text }))
+    // name / dir 一起回给前端：导出成功弹窗要显示文件名，并提供「打开目录 / 打开文档」
+    Ok(json!({
+        "path": path.to_string_lossy(),
+        "name": name,
+        "dir": dir.to_string_lossy(),
+        "markdown": text,
+    }))
 }
 
 pub fn handle(conn: &Connection, data_dir: &Path, method: &str, p: &Value) -> Result<Value, ApiError> {

@@ -52,6 +52,48 @@
   gap: 8px;
 }
 
+/* 人工补充出现在预览里时的小标题间距 */
+.rp-sub {
+  margin-top: 6px;
+}
+
+/* 导出成功弹窗：左图标右文件名，底部两个动作 */
+.rp-export {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.rp-export-icon {
+  display: inline-flex;
+  flex: none;
+  width: 44px;
+  height: 44px;
+}
+
+.rp-export-icon svg {
+  width: 44px;
+  height: 44px;
+}
+
+.rp-export-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.rp-export-name,
+.rp-export-path {
+  word-break: break-all;
+}
+
+.rp-export-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
 @media (max-width: 1180px) {
   .rp-split {
     grid-template-columns: minmax(0, 1fr);

@@ -361,8 +361,8 @@ export interface Api {
     list(dto?: { kind?: 'daily' | 'weekly' | 'monthly'; limit?: number }): Promise<IpcResult<{ items: ReportRow[] }>>
     get(dto: { id: string }): Promise<IpcResult<ReportRow>>
     remove(dto: { id: string }): Promise<IpcResult<boolean>>
-    /** 导出 Markdown 到数据目录 exports/，返回文件路径与正文 */
-    export(dto: { id: string }): Promise<IpcResult<{ path: string; markdown: string }>>
+    /** 导出 Markdown 到数据目录 exports/，返回文件路径、文件名、目录与正文 */
+    export(dto: { id: string }): Promise<IpcResult<{ path: string; name: string; dir: string; markdown: string }>>
   }
   mcp: {
     status(): Promise<IpcResult<McpStatus>>
