@@ -72,7 +72,7 @@ pub fn api_call(
                 "project" => crate::domains::project::handle(&conn, &method, &p),
                 "report" => crate::domains::report::handle(&conn, &state.data_dir, &method, &p),
                 "weather" => crate::domains::weather::handle(&conn, &method, &p),
-                "feed" => crate::domains::feed::handle(&conn, &method, &p),
+                "feed" => crate::domains::feed::handle_logged(&conn, Some(&state.data_dir), &method, &p),
                 "mail" => crate::domains::mail::handle(&conn, &method, &p),
                 unknown => Err(ApiError::not_migrated(&format!("{}:{}", unknown, method))),
             }

@@ -358,7 +358,11 @@ fn remove_items(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
 
 /// 抓取订阅源并落库（对齐 electron/services/feed.cjs 的 refresh）。
 /// 单个源失败只记账，不影响其他源；guid 幂等、content_hash 变化才更新。
-fn refresh(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
+fn refresh(
+    conn: &Connection,
+    data_dir: Option<&std::path::Path>,
+    p: &Value,
+) -> Result<Value, ApiError> {
     let source_id = p.get("sourceId").and_then(|v| v.as_str()).unwrap_or("").to_string();
     let sources = if source_id.is_empty() {
         db::query(conn, "SELECT * FROM feed_source WHERE enabled = 1", &[])?
@@ -379,12 +383,21 @@ fn refresh(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
     for source in &sources {
         let sid = source.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
         let url = source.get("url").and_then(|v| v.as_str()).unwrap_or("").to_string();
+        let title = source.get("title").and_then(|v| v.as_str()).unwrap_or("").to_string();
         let etag = source.get("etag").and_then(|v| v.as_str()).map(|s| s.to_string());
         let last_fetch = source.get("lastFetchAt").and_then(|v| v.as_i64());
         let fetched = match crate::rss::fetch_feed(&url, etag.as_deref(), last_fetch) {
             Ok(v) => v,
             Err(e) => {
                 failed += 1;
+                if let Some(dir) = data_dir {
+                    crate::domains::log::note(
+                        dir,
+                        "error",
+                        "feed",
+                        &format!("抓取订阅源失败 {} {}({})：{}", title, url, e.code, e.message),
+                    );
+                }
                 errors.push(json!({ "sourceId": sid, "url": url, "message": e.message }));
                 continue;
             }
@@ -405,6 +418,14 @@ fn refresh(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
         let head = fetched.xml.trim_start().to_ascii_lowercase();
         if head.starts_with("<html") || head.starts_with("<!doctype html") {
             failed += 1;
+            if let Some(dir) = data_dir {
+                crate::domains::log::note(
+                    dir,
+                    "error",
+                    "feed",
+                    &format!("抓取订阅源失败 {} {}(RETURNED_HTML)：返回的是网页而不是 RSS", title, url),
+                );
+            }
             errors.push(json!({ "sourceId": sid, "url": url, "message": "RETURNED_HTML" }));
             continue;
         }
@@ -631,6 +652,16 @@ fn export_opml(conn: &Connection) -> Result<String, ApiError> {
 }
 
 pub fn handle(conn: &Connection, method: &str, p: &Value) -> Result<Value, ApiError> {
+    handle_logged(conn, None, method, p)
+}
+
+/// 与 handle 相同，额外的 data_dir 用来把抓取失败写进 <数据目录>/logs（IPC 入口传入）。
+pub fn handle_logged(
+    conn: &Connection,
+    data_dir: Option<&std::path::Path>,
+    method: &str,
+    p: &Value,
+) -> Result<Value, ApiError> {
     match method {
         "groups" => groups(conn),
         "addGroup" => add_group(conn, p),
@@ -648,7 +679,7 @@ pub fn handle(conn: &Connection, method: &str, p: &Value) -> Result<Value, ApiEr
         "removeItems" => remove_items(conn, p),
         "toggleStar" => toggle_flag(conn, p, "starred"),
         "toggleLater" => toggle_flag(conn, p, "read_later"),
-        "refresh" => refresh(conn, p),
+        "refresh" => refresh(conn, data_dir, p),
         // 与 Electron 一致：直接回 OPML 文本，渲染层拿它当 Blob 内容
         "exportOPML" => Ok(json!(export_opml(conn)?)),
         // 导入要解析 XML 并按 guid 去重落库，尚未迁移

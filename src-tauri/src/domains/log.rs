@@ -45,6 +45,19 @@ fn append(state: &crate::AppState, level: &str, scope: &str, message: &str) -> R
     Ok(())
 }
 
+/// 主进程内部模块直接落日志（不经 IPC），文件与格式和 handle 的 write/error 一致。
+/// 用于那些不该把错误抛到界面、但出问题时必须能查的路径（例如订阅源抓取失败）。
+pub fn note(data_dir: &std::path::Path, level: &str, scope: &str, message: &str) {
+    let dir = data_dir.join("logs");
+    let _ = std::fs::create_dir_all(&dir);
+    let path = dir.join(format!("{}.log", ymd(db::now_ms())));
+    let line = format!("{} [{}] {} {}
+", db::now_ms(), level, scope, message);
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(&path) {
+        let _ = f.write_all(line.as_bytes());
+    }
+}
+
 fn pick<'a>(p: &'a Value, keys: &[&str]) -> String {
     for k in keys {
         if let Some(v) = p.get(*k) {

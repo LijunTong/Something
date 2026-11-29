@@ -717,7 +717,9 @@ watch(unreadCount, (n) => store.setFeedUnread(n), { immediate: true })
               <a v-for="s in sourcesOf(g.id)" :key="s.id" class="fd-nav fd-nav-sub" :class="{ on: sourceId === s.id }" href="#" @click.prevent="toggleSource(s)">
                 <!-- 订阅图标默认取源站 favicon，取不到时 NAvatar 回退到首字 -->
                 <n-avatar class="fd-sub-icon" round :size="16" :src="siteIconUrl(s.url)">
-                  <template #fallback>{{ siteInitial(s.title, s.url) }}</template>
+                  <template #fallback>
+                    <span class="fd-sub-icon-inner">{{ siteInitial(s.title, s.url) }}</span>
+                  </template>
                 </n-avatar>
                 <span class="fd-nav-label">{{ s.title || s.url }}</span><span class="fd-nav-count">{{ sourceCount(s) }}</span>
               </a>
