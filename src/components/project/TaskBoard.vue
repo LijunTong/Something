@@ -61,11 +61,10 @@ function dueText(ts: number | null): string {
 function taskOptions(task: ProjectTaskRow): DropdownOption[] {
   // 已完成的任务不再提供转待办 / 转日程
   const items: DropdownOption[] = [{ label: '编辑', key: 'edit' }]
+  // 已转出过的不再重复列灰项，只留下面的「解除关联」，菜单更短、没有点击无反应的项。
   if (task.status !== '已完成') {
-    items.push(
-      { label: task.hasTodo ? '已转待办' : '转为待办', key: 'todo', disabled: !!task.hasTodo },
-      { label: task.hasSchedule ? '已转日程' : '转为日程', key: 'schedule', disabled: !!task.hasSchedule }
-    )
+    if (!task.hasTodo) items.push({ label: '转为待办', key: 'todo' })
+    if (!task.hasSchedule) items.push({ label: '转为日程', key: 'schedule' })
   }
   if (task.hasTodo) items.push({ label: '解除待办关联', key: 'unlinkTodo' })
   if (task.hasSchedule) items.push({ label: '解除日程关联', key: 'unlinkSchedule' })

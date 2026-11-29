@@ -308,14 +308,28 @@ async function onTaskSave(payload: Record<string, unknown>, editing: ProjectTask
   }
 }
 
-async function onRemoveTask(task: ProjectTaskRow) {
-  try {
-    await call(() => bridge().project.removeTask({ id: task.id }))
-    await afterTaskChange(task.projectId)
-  } catch (e) {
-    log.exception('projects.removeTask', e)
-    message.error('删除失败：' + ((e as Error).message || '未知错误'))
-  }
+/** 删除任务统一在这里确认：看板与项目详情的「删除任务」都落到这一个弹窗 */
+function onRemoveTask(task: ProjectTaskRow) {
+  const linked: string[] = []
+  if (task.hasTodo) linked.push('待办')
+  if (task.hasSchedule) linked.push('日程')
+  const tail = linked.length ? '，已关联的' + linked.join('与') + '也会一起删除。' : '。'
+  dialog.warning({
+    title: '删除任务',
+    content: '「' + task.title + '」会被删除' + tail,
+    positiveText: '删除',
+    negativeText: '取消',
+    onPositiveClick: async () => {
+      try {
+        await call(() => bridge().project.removeTask({ id: task.id }))
+        await afterTaskChange(task.projectId)
+        message.success('任务已删除')
+      } catch (e) {
+        log.exception('projects.removeTask', e)
+        message.error('删除失败：' + ((e as Error).message || '未知错误'))
+      }
+    }
+  })
 }
 
 /* ---------- 转待办 / 转日程 / 解除关联 ---------- */

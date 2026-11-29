@@ -1565,13 +1565,42 @@ fn move_task(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
     update_task(conn, &json!({ "id": id, "status": status }))
 }
 
+/// 删除任务：连带删掉由它转换出的待办与日程（前端确认框已明确提示会一起删除），
+/// 否则待办/日程会变成无主数据留在清单与日历里。
 fn remove_task(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
     let id = s_of(p.get("id"));
+    let row = db::query_one(
+        conn,
+        "SELECT todo_id, schedule_id FROM project_task WHERE id = ?",
+        &[json!(id.clone())],
+    )?
+    .ok_or_else(|| ApiError::not_found("项目任务"))?;
+    let text = |v: Option<&Value>| v.and_then(|x| x.as_str()).filter(|s| !s.is_empty()).map(str::to_string);
+    let todo_id = text(row.get("todoId"));
+    let mut schedule_id = text(row.get("scheduleId"));
+    if schedule_id.is_none() {
+        if let Some(tid) = &todo_id {
+            let trow = db::query_one(conn, "SELECT schedule_id FROM todo WHERE id = ?", &[json!(tid)])?;
+            schedule_id = trow.and_then(|r| text(r.get("scheduleId")));
+        }
+    }
+    if let Some(sid) = &schedule_id {
+        // 先解绑所有引用，再删日程本身；todo 也会随任务一起删，这里解绑只是保持中间状态一致。
+        unlink_schedule(conn, sid)?;
+        db::exec(conn, "DELETE FROM schedule WHERE id = ?", &[json!(sid)])?;
+    }
+    if let Some(tid) = &todo_id {
+        db::exec(conn, "DELETE FROM todo WHERE id = ?", &[json!(tid)])?;
+    }
     let n = db::exec(conn, "DELETE FROM project_task WHERE id = ?", &[json!(id.clone())])?;
     if n == 0 {
         return Err(ApiError::not_found("项目任务"));
     }
-    Ok(json!({ "id": id }))
+    Ok(json!({
+        "id": id,
+        "deletedTodo": todo_id.is_some(),
+        "deletedSchedule": schedule_id.is_some(),
+    }))
 }
 
 fn board(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
@@ -2052,6 +2081,31 @@ mod project_tests {
         schedule::handle(&conn, "remove", &json!({ "id": sch_id })).expect("删日程");
         let after = task_row(&conn, &tid).expect("删日程后任务仍在");
         assert!(after.get("scheduleId").map(|v| v.is_null()).unwrap_or(true), "删日程后只解绑");
+
+        drop(conn);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn remove_task_cascades_into_linked_todo_and_schedule() {
+        let (dir, conn) = temp_db();
+        let pid = s_of(handle(&conn, "create", &json!({ "name": "级联删除", "startDate": "2026-01-01", "dueDate": "2026-12-31" })).unwrap().get("id"));
+        let task = create_task(&conn, &json!({ "projectId": pid.clone(), "title": "整条链路" })).unwrap();
+        let tid = s_of(task.get("id"));
+        let conv = convert_to_schedule(&conn, &json!({ "id": tid.clone() })).unwrap();
+        let todo_id = s_of(conv.get("todoId"));
+        let sch_id = s_of(conv.get("scheduleId"));
+        assert!(!todo_id.is_empty() && !sch_id.is_empty(), "转日程会同时生成待办");
+
+        let res = remove_task(&conn, &json!({ "id": tid.clone() })).unwrap();
+        assert_eq!(res.get("deletedTodo").and_then(|v| v.as_bool()), Some(true));
+        assert_eq!(res.get("deletedSchedule").and_then(|v| v.as_bool()), Some(true));
+        let count = |sql: &str, id: &str| db::scalar_i64(&conn, sql, &[json!(id)]).unwrap();
+        assert_eq!(count("SELECT COUNT(*) FROM project_task WHERE id = ?", &tid), 0);
+        assert_eq!(count("SELECT COUNT(*) FROM todo WHERE id = ?", &todo_id), 0, "关联待办要一起删");
+        assert_eq!(count("SELECT COUNT(*) FROM schedule WHERE id = ?", &sch_id), 0, "关联日程要一起删");
+        // 同名清单/日历是转换时建的容器，不属于这条任务，保留
+        assert_eq!(count("SELECT COUNT(*) FROM todo_list WHERE name = ?", "级联删除"), 1);
 
         drop(conn);
         let _ = std::fs::remove_dir_all(&dir);

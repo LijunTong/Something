@@ -9,7 +9,7 @@
     /* 首帧骨架：Vue 还没挂载时先画出与真界面同一套栅格的占位块（侧栏 210px + 顶栏 60px + 卡片网格）。
        这一层不能用 Naive 的 n-skeleton（组件还没挂载），只能内联写死形状，属 AGENTS.md「首帧兜底」例外；
        颜色取自 src/styles/tokens.css 的基准值，因为主题变量此刻还没注入。
-       挂载后由 src/components/BootSkeleton.vue 接管，形状一致，肉眼看不到切换。 */
+       挂载后由 src/App.vue 移除 #boot，形状一致，肉眼看不到切换。 */
     :root {
       --boot-surface: #ffffff;
       --boot-border: #e5e7eb;

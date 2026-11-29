@@ -123,17 +123,7 @@ function onRowMenu(t: ProjectTaskRow, key: string) {
   else if (key === 'schedule') emit('convertSchedule', t)
   else if (key === 'unlinkTodo') emit('unlink', t, 'todo')
   else if (key === 'unlinkSchedule') emit('unlink', t, 'schedule')
-  else if (key === 'remove') confirmRemove(t)
-}
-
-function confirmRemove(t: ProjectTaskRow) {
-  dialog.warning({
-    title: '删除任务',
-    content: '「' + t.title + '」会被删除；已转换出的待办与日程不会跟着删。',
-    positiveText: '删除',
-    negativeText: '取消',
-    onPositiveClick: () => emit('removeTask', t)
-  })
+  else if (key === 'remove') emit('removeTask', t)
 }
 
 function confirmRemoveProject() {
