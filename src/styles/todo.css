@@ -91,7 +91,7 @@
 @media (min-width: 1500px) { .td-quad-body { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 /* 空态在区块内垂直居中，而不是贴在顶部 */
 .td-quad-body.is-empty { display: flex; align-items: center; justify-content: center; }
-.td-qcard { display: flex; flex-direction: column; gap: 4px; padding: 8px 9px; border-radius: 8px; background: var(--surface); cursor: grab; }
+.td-qcard { display: flex; flex-direction: column; gap: 3px; padding: 7px 8px; border-radius: 8px; background: var(--surface); cursor: grab; }
 /* 卡片只用于拖拽与勾选，点开详情走右侧「详情」按钮 */
 /* 卡片底色跟随所在象限的强调色（令牌在 App.vue 的 palette() 里生成），拖拽中显示抓取手势 */
 .td-quad-cell.quad-1 .td-qcard { background: var(--quad-1-card); }
@@ -100,11 +100,14 @@
 .td-quad-cell.quad-4 .td-qcard { background: var(--quad-4-card); }
 .td-qcard:active { cursor: grabbing; }
 .td-qcard.is-dragging { opacity: .45; }
-.td-qcard-top { display: flex; align-items: flex-start; gap: 6px; min-width: 0; }
+.td-qcard-top { display: flex; align-items: center; gap: 6px; min-width: 0; }
 /* 标题最多两行，超出省略：四象限里卡片高度要稳定，不能因标题长短参差 */
-.td-qcard-title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: var(--fs-12); font-weight: 600; line-height: 1.35; }
+.td-qcard-title { flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: var(--fs-12); font-weight: 600; line-height: 1.35; }
 .td-qcard.done .td-qcard-title { font-weight: 400; text-decoration: line-through; }
-.td-qcard-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: var(--fs-11); }
+.td-qcard-meta { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; overflow: hidden; white-space: nowrap; font-size: var(--fs-11); }
+/* 窄卡片里先保清单与截止时间，超出部分整体裁掉（各自的 title 里有完整内容） */
+.td-qcard-meta > span { flex: 0 0 auto; }
+.td-qcard-due { overflow: hidden; text-overflow: ellipsis; }
 .td-qcard-chip { padding: 0 6px; border-radius: 999px; background: var(--chip); }
 /* 逾期用危险色：这里没有对应的 Naive 组件可挂主题键，沿用 palette() 注入的 --danger */
 .td-qcard-overdue { color: var(--danger); }
