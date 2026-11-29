@@ -27,16 +27,18 @@ const options = computed(() => {
   }
   items.push({ label: '刷新', key: 'refresh' })
   if (wctx) {
+    // 挂件窗口只有 340px 高，窗口级操作平铺会撑出滚动条；
+    // 把三项窗口开关收进「窗口」子菜单，一级菜单压到 6 行以内。
     items.push({ type: 'divider', key: 'd-win' })
     items.push({
-      label: wctx.alwaysOnTop ? '取消总在最前' : '总在最前',
-      key: 'top'
+      label: '窗口',
+      key: 'win',
+      children: [
+        { label: wctx.alwaysOnTop ? '取消总在最前' : '总在最前', key: 'top' },
+        { label: wctx.locked ? '解锁位置与大小' : '锁定位置与大小', key: 'lock' },
+        { label: '恢复默认大小', key: 'size' }
+      ]
     })
-    items.push({
-      label: wctx.locked ? '解锁位置与大小' : '锁定位置与大小',
-      key: 'lock'
-    })
-    items.push({ label: '恢复默认大小', key: 'size' })
     items.push({ type: 'divider', key: 'd-open' })
     items.push({ label: '在仪表盘打开', key: 'open' })
     items.push({ type: 'divider', key: 'd-close' })

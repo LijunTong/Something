@@ -7,6 +7,8 @@ import { provideWidgetContext, type WidgetContext } from '@/lib/widgetContext'
 import { call, hasBridge } from '@/lib/ipc'
 import { useSettings } from '@/composables/useSettings'
 import { triggerHomeRefresh } from '@/composables/useHomeRefresh'
+// 图标 sprite 平时由 Shell 挂载；挂件窗口不经过 Shell，缺了它所有 <use href="#i-…"> 都是空白
+import Icons from '@/components/Icons.vue'
 import type { WidgetBoundsResult, WidgetItem, WidgetListResult } from '@/types/api'
 import '@/styles/widget.css'
 // 卡片内部排版（圆环/状态点/脚注/列表行）与首页共用同一份：挂件窗口原来只载入
@@ -417,6 +419,7 @@ onBeforeUnmount(() => {
     @pointerup="onShellPointerUp"
     @pointercancel="onShellPointerUp"
   >
+    <Icons />
     <div class="widget-body">
       <component :is="cardView(card)" v-if="cardOk" />
       <n-empty v-else description="这张卡片不认识" />

@@ -181,10 +181,10 @@ onBeforeUnmount(() => { if (timer) clearInterval(timer) })
         type="circle"
         status="info"
         :percentage="pct"
-        :stroke-width="5"
+        :stroke-width="6"
         :show-indicator="false"
         class="hc-dial-ring"
-        style="width: 84px; height: 84px"
+        style="width: 104px; height: 104px"
       />
       <!-- 环内两行：时间与今日进度。用 flex 居中，不受行高与基线影响，不会出现数字偏上偏左 -->
       <div class="hc-dial-text">

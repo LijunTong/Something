@@ -52,6 +52,19 @@ const visibleProjects = computed(() =>
 )
 /** 看板的项目下拉与快速添加只列未归档项目 */
 const activeProjects = computed(() => projects.value.filter((p) => !p.archivedAt))
+/**
+ * 任务抽屉的项目下拉：以未归档项目为主，但要把抽屉当前指向的项目补回来。
+ * 项目归档后 activeProjects 里没有它，n-select 匹配不到 value 就会直接回显原始 id
+ * （proj_18ec…），所以这里按 projects（includeArchived 拉过）补齐当前项。
+ */
+const drawerProjects = computed(() => {
+  const list = activeProjects.value.map((p) => ({ id: p.id, name: p.name, dueDate: p.dueDate }))
+  const curId = drawerProjectId.value
+  if (!curId || list.some((x) => x.id === curId)) return list
+  const cur = projects.value.find((p) => p.id === curId)
+  if (cur) list.push({ id: cur.id, name: cur.name, dueDate: cur.dueDate })
+  return list
+})
 
 /* ---------- 读取 ---------- */
 async function loadProjects() {
@@ -643,7 +656,7 @@ const subtitle = computed(() => {
       :task="drawerTask"
       :project-id="drawerProjectId"
       :default-due-at="drawerDefaultDue"
-      :projects="activeProjects.map((p) => ({ id: p.id, name: p.name, dueDate: p.dueDate }))"
+      :projects="drawerProjects"
       :project-locked="drawerLocked"
       :tags="tags"
       :create-tag="onCreateTag"
