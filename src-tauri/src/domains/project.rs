@@ -1622,6 +1622,64 @@ fn board(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
 
 // --------------------------- 转待办 / 转日程 / 解绑 ---------------------------
 
+
+/// 转出的待办/日程归到「同名项目」的清单/日历：没有就顺手建一个，
+/// 这样待办页按清单、日程页按日历一分组就能看到某个项目的全部任务。
+fn project_group(conn: &Connection, task: &Value) -> Option<(String, String)> {
+    let pid = s_of(task.get("projectId"));
+    if pid.is_empty() {
+        return None;
+    }
+    db::query_one(conn, "SELECT name, color FROM project WHERE id = ?", &[json!(pid)])
+        .ok()
+        .flatten()
+        .and_then(|p| {
+            let name = s_of(p.get("name"));
+            if name.is_empty() {
+                None
+            } else {
+                Some((name, s_of(p.get("color"))))
+            }
+        })
+}
+
+fn named_list(conn: &Connection, name: &str) -> Result<String, ApiError> {
+    if let Some(row) = db::query_one(
+        conn,
+        "SELECT id FROM todo_list WHERE name = ? AND deleted_at IS NULL ORDER BY sort ASC LIMIT 1",
+        &[json!(name)],
+    )? {
+        return Ok(s_of(row.get("id")));
+    }
+    let id = db::uid("list");
+    let sort = db::scalar_i64(conn, "SELECT COALESCE(MAX(sort), 0) + 1 FROM todo_list", &[])?;
+    db::exec(
+        conn,
+        "INSERT INTO todo_list (id, name, sort) VALUES (?, ?, ?)",
+        &[json!(id.clone()), json!(name), json!(sort)],
+    )?;
+    Ok(id)
+}
+
+fn named_calendar(conn: &Connection, name: &str, color: &str) -> Result<String, ApiError> {
+    if let Some(row) = db::query_one(
+        conn,
+        "SELECT id FROM schedule_calendar WHERE name = ? ORDER BY sort ASC LIMIT 1",
+        &[json!(name)],
+    )? {
+        return Ok(s_of(row.get("id")));
+    }
+    let id = db::uid("cal");
+    let sort = db::scalar_i64(conn, "SELECT COALESCE(MAX(sort), 0) + 1 FROM schedule_calendar", &[])?;
+    let color = if color.is_empty() { "#0f766e" } else { color };
+    db::exec(
+        conn,
+        "INSERT INTO schedule_calendar (id, name, color, visible, sort) VALUES (?, ?, ?, 1, ?)",
+        &[json!(id.clone()), json!(name), json!(color), json!(sort)],
+    )?;
+    Ok(id)
+}
+
 fn convert_to_todo(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
     let id = s_of(p.get("id"));
     let task = task_row(conn, &id)?;
@@ -1643,7 +1701,13 @@ fn convert_to_todo(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
         "进行中" | "已阻塞" => "进行中",
         _ => "未开始",
     };
-    let patch = json!({
+    // 清单用项目名：转了以后在待办页按清单分组即可看出属于哪个项目
+    let group = project_group(conn, &task);
+    let list_id = match &group {
+        Some((name, _)) => Some(named_list(conn, name)?),
+        None => None,
+    };
+    let mut patch = json!({
         "title": task.get("title").cloned().unwrap_or(Value::Null),
         "note": task.get("notes").cloned().unwrap_or(Value::Null),
         "priority": task.get("priority").cloned().unwrap_or(Value::Null),
@@ -1652,6 +1716,9 @@ fn convert_to_todo(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
         "sourceType": "project_task",
         "sourceRef": id.clone(),
     });
+    if let Some(list_id) = list_id {
+        patch["listId"] = json!(list_id);
+    }
     let todo_row = todo::create_raw(conn, &patch)?;
     let todo_id = todo_row.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
     if todo_id.is_empty() {
@@ -1681,13 +1748,17 @@ fn convert_to_schedule(conn: &Connection, p: &Value) -> Result<Value, ApiError> 
     let now = db::now_ms();
     let start = db::i64v(&task, "dueAt").filter(|v| *v > 0).unwrap_or(now + 3_600_000);
     let end = start + 3_600_000;
-    let payload = json!({
+    // 日程分类同样用项目名（没有同名日历时自动建一个，颜色沿用项目色）
+    let mut payload = json!({
         "title": task.get("title").cloned().unwrap_or(Value::Null),
         "startAt": start,
         "endAt": end,
         "note": task.get("notes").cloned().unwrap_or(Value::Null),
         "remindMin": db::i64v(&task, "remindBefore").unwrap_or(10),
     });
+    if let Some((name, color)) = project_group(conn, &task) {
+        payload["calendarId"] = json!(named_calendar(conn, &name, &color)?);
+    }
     let sch = schedule::create_raw(conn, &payload)?;
     let sch_id = sch.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
     if sch_id.is_empty() {
@@ -1915,6 +1986,16 @@ mod project_tests {
         let conv = handle(&conn, "convertToTodo", &json!({ "id": tid })).expect("转待办");
         let todo_id = conv.get("todoId").and_then(|v| v.as_str()).unwrap().to_string();
         assert!(!todo_id.is_empty(), "转待办要拿到 todo id");
+        // 待办清单用项目名
+        let list_name = db::query_one(
+            &conn,
+            "SELECT l.name AS name FROM todo t JOIN todo_list l ON l.id = t.list_id WHERE t.id = ?",
+            &[json!(todo_id.clone())],
+        )
+        .unwrap()
+        .and_then(|r| r.get("name").and_then(|v| v.as_str()).map(|v| v.to_string()))
+        .unwrap_or_default();
+        assert_eq!(list_name, "移植测试项目", "转出的待办应落进同名清单");
 
         // 待办完成 → 项目任务也完成
         todo::handle(&conn, "update", &json!({ "id": todo_id, "status": "已完成" })).expect("完成待办");
@@ -1944,6 +2025,15 @@ mod project_tests {
         let conv = handle(&conn, "convertToSchedule", &json!({ "id": tid })).expect("转日程");
         let sch_id = conv.get("scheduleId").and_then(|v| v.as_str()).unwrap().to_string();
         assert!(!sch_id.is_empty(), "转日程要拿到 schedule id");
+        let cal_name = db::query_one(
+            &conn,
+            "SELECT c.name AS name FROM schedule s JOIN schedule_calendar c ON c.id = s.calendar_id WHERE s.id = ?",
+            &[json!(sch_id.clone())],
+        )
+        .unwrap()
+        .and_then(|r| r.get("name").and_then(|v| v.as_str()).map(|v| v.to_string()))
+        .unwrap_or_default();
+        assert_eq!(cal_name, "日程联动", "转出的日程应落进同名日历");
 
         let start = 1_800_000_000_000i64;
         schedule::handle(&conn, "update", &json!({ "id": sch_id, "startAt": start, "endAt": start + 600_000 }))

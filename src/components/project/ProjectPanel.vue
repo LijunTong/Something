@@ -85,19 +85,16 @@ function overdue(t: ProjectTaskRow): boolean {
 
 /** 任务行只展示一个时间：已完成的给完成时间，其余给截止时间 */
 function timeText(t: ProjectTaskRow): string {
-  if (t.status === '已完成' && t.completedAt) return '完成 ' + stamp(t.completedAt)
+  if (t.status === '已完成' && t.completedAt) return stamp(t.completedAt)
   if (t.dueAt) return stamp(t.dueAt)
   return ''
 }
 
+/** 统一成「11月22日 14:42」：任务列表和报告里看到的是同一个时间口径 */
 function stamp(ts: number): string {
   const d = new Date(ts)
-  const now = new Date()
   const hm = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0')
-  if (d.toDateString() === now.toDateString()) return '今天 ' + hm
-  const tomorrow = new Date(now.getTime() + 86_400_000)
-  if (d.toDateString() === tomorrow.toDateString()) return '明天 ' + hm
-  return d.getMonth() + 1 + '/' + d.getDate() + ' ' + hm
+  return d.getMonth() + 1 + '月' + d.getDate() + '日 ' + hm
 }
 
 /** 快速添加继承项目目标日期：提示里写明，避免加完才发现没截止 */
@@ -107,13 +104,12 @@ const quickDue = computed(() => {
 })
 
 function rowMenu(t: ProjectTaskRow): DropdownOption[] {
-  // 已完成的任务状态已闭环，不再提供转待办 / 转日程
+  // 已完成的任务状态已闭环；已转出的待办/日程也只留「解除关联」，
+  // 不再重复列出灰掉的「已转待办 / 已转日程」，菜单更短、没有无效项。
   const items: DropdownOption[] = [{ label: '编辑', key: 'edit' }]
   if (t.status !== '已完成') {
-    items.push(
-      { label: t.hasTodo ? '已转待办' : '转为待办', key: 'todo', disabled: !!t.hasTodo },
-      { label: t.hasSchedule ? '已转日程' : '转为日程', key: 'schedule', disabled: !!t.hasSchedule }
-    )
+    if (!t.hasTodo) items.push({ label: '转为待办', key: 'todo' })
+    if (!t.hasSchedule) items.push({ label: '转为日程', key: 'schedule' })
   }
   if (t.hasTodo) items.push({ label: '解除待办关联', key: 'unlinkTodo' })
   if (t.hasSchedule) items.push({ label: '解除日程关联', key: 'unlinkSchedule' })

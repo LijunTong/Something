@@ -104,8 +104,11 @@ fn day_text_at(ms: i64, off: i64) -> String {
     format!("{:04}-{:02}-{:02}", y, m, d)
 }
 
-fn hhmm_at(ms: i64, off: i64) -> String {
-    crate::domains::notify_text::clock(ms, off)
+/// 完成时间统一带日期：「11月22日 14:42」
+fn md_hm_at(ms: i64, off: i64) -> String {
+    let days = (ms + off).div_euclid(DAY);
+    let (_, m, d) = crate::domains::notify_text::civil_from_days(days);
+    format!("{}月{}日 {}", m, d, crate::domains::notify_text::clock(ms, off))
 }
 
 /// 自动汇总：把周期内「做了什么」整理成 Markdown
@@ -196,14 +199,14 @@ fn build_auto(conn: &Connection, kind: &str, start: i64, end: i64, label: &str) 
             out.push_str(&format!(
                 "- {} · {}\n",
                 s_of(r.get("title")),
-                hhmm_at(r.get("doneAt").and_then(|v| v.as_i64()).unwrap_or(0), off)
+                md_hm_at(r.get("doneAt").and_then(|v| v.as_i64()).unwrap_or(0), off)
             ));
         }
         for r in &done_task {
             out.push_str(&format!(
                 "- {} · {}（{}）\n",
                 s_of(r.get("title")),
-                hhmm_at(r.get("completedAt").and_then(|v| v.as_i64()).unwrap_or(0), off),
+                md_hm_at(r.get("completedAt").and_then(|v| v.as_i64()).unwrap_or(0), off),
                 s_of(r.get("projectName"))
             ));
         }
