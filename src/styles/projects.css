@@ -73,14 +73,14 @@
 .proj-tasks-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .proj-tasks-add { display: flex; align-items: center; gap: 6px; margin-left: auto; }
 .proj-quick-input { width: 300px; }
-.proj-task-group { display: flex; flex-direction: column; gap: 2px; margin-top: 8px; }
-.proj-task-group-head { display: flex; align-items: center; gap: 6px; padding: 2px 0; }
+.proj-timeline { margin-top: 10px; }
 .proj-task-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: 32px; padding: 0 2px; }
 .proj-task-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .proj-task-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
 .proj-task-title { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; cursor: pointer; }
-.proj-task-time { white-space: nowrap; min-width: 84px; text-align: right; }
-.proj-task-ops { display: flex; align-items: center; gap: 8px; }
+.proj-task-time { white-space: nowrap; min-width: 76px; text-align: right; }
+/* 固定右侧操作区宽度：有的任务没有时间，不留位置「···」会左右跳 */
+.proj-task-ops { display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-width: 104px; }
 .proj-task-row.is-done .proj-task-title { opacity: 0.65; }
 
 @media (max-width: 940px) {

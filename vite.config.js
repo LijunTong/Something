@@ -52,13 +52,29 @@ export default defineConfig({
     // `tauri dev` 先编 Rust（约 2 秒）再开窗口，这段时间正好够预热；
     // 否则窗口要等 vite 按需逐个转译整张首屏模块图，骨架就得多停几秒。
     warmup: {
+      // 每个路由页都预热。dev 下页面按需转译，本机首次转译一页的模块图要 7–13 秒
+      // （esbuild 服务不可用，退化到进程内 transformSync），不预热就会出现
+      //「点左侧菜单等约十秒」。预热把这段时间挪到启动阶段，tauri dev 正好在编译 Rust。
       clientFiles: [
         './src/main.ts',
         './src/App.vue',
         './src/components/Shell.vue',
         './src/components/BootSkeleton.vue',
+        './src/components/SearchDialog.vue',
+        './src/components/NotifyHost.vue',
+        './src/stores/app.ts',
         './src/views/Home.vue',
-        './src/stores/app.ts'
+        './src/views/Weather.vue',
+        './src/views/Schedule.vue',
+        './src/views/Todo.vue',
+        './src/views/Projects.vue',
+        './src/views/Pomodoro.vue',
+        './src/views/Feed.vue',
+        './src/views/Mail.vue',
+        './src/views/Reports.vue',
+        './src/views/Notice.vue',
+        './src/views/Settings.vue',
+        './src/views/Widget.vue'
       ]
     },
     // TK_HMR=0 时彻底关掉渲染层热更新（页面不再自动刷新，改动后手动 F5）。

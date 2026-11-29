@@ -256,27 +256,39 @@ const drawerTask = ref<ProjectTaskRow | null>(null)
 const drawerProjectId = ref('')
 /** 新建任务时的默认截止：跟着项目目标日期走，编辑已有任务时为空 */
 const drawerDefaultDue = ref<number | null>(null)
+/** 从项目明细打开时项目只读（置灰），顶部「新建任务」可自由选项目 */
+const drawerLocked = ref(false)
 
 function openTaskCreate() {
   const pid = filterProject.value || detail.value?.id || projects.value[0]?.id
-  openTaskCreateFor(pid || '')
+  openTaskCreateFor(pid || '', false)
 }
 
-/** 从项目弹窗里点「详细添加」时，直接锁定当前项目 */
-function openTaskCreateFor(pid: string) {
+/** 从项目弹窗里点「详细添加」时锁定当前项目；顶部「新建任务」传 false 可自由选 */
+function openTaskCreateFor(pid: string, locked = true) {
   if (!pid) {
     message.warning('先建一个项目')
     return
   }
   drawerTask.value = null
   drawerProjectId.value = pid
+  drawerLocked.value = locked
   drawerDefaultDue.value = projectDueMs(projects.value.find((p) => p.id === pid) || (detail.value?.id === pid ? detail.value : null))
   drawerShow.value = true
+}
+
+/** 抽屉里换项目：新建任务的默认截止跟着新项目走；任务保存后按新项目刷新 */
+function onDrawerProjectChange(pid: string) {
+  drawerProjectId.value = pid
+  const p = projects.value.find((x) => x.id === pid)
+  if (!p && detail.value?.id !== pid) return
+  drawerDefaultDue.value = projectDueMs(p || detail.value)
 }
 
 function openTaskEdit(task: ProjectTaskRow) {
   drawerTask.value = task
   drawerProjectId.value = task.projectId
+  drawerLocked.value = false
   drawerDefaultDue.value = null
   drawerShow.value = true
 }
@@ -285,8 +297,10 @@ async function onTaskSave(payload: Record<string, unknown>, editing: ProjectTask
   try {
     if (editing) await call(() => bridge().project.updateTask(payload as never))
     else await call(() => bridge().project.createTask(payload as never))
+    const pid = typeof payload.projectId === 'string' ? payload.projectId : drawerProjectId.value
+    drawerProjectId.value = pid
     drawerShow.value = false
-    await afterTaskChange(drawerProjectId.value)
+    await afterTaskChange(pid)
     message.success(editing ? '任务已保存' : '任务已创建')
   } catch (e) {
     log.exception('projects.saveTask', e)
@@ -615,8 +629,11 @@ const subtitle = computed(() => {
       :task="drawerTask"
       :project-id="drawerProjectId"
       :default-due-at="drawerDefaultDue"
+      :projects="activeProjects.map((p) => ({ id: p.id, name: p.name }))"
+      :project-locked="drawerLocked"
       :tags="tags"
       :create-tag="onCreateTag"
+      @project-change="onDrawerProjectChange"
       @rename-tag="onRenameTag"
       @remove-tag="onRemoveTag"
       @save="onTaskSave"

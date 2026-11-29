@@ -13,6 +13,10 @@ const props = defineProps<{
   projectId: string
   /** 新建任务时默认带出的截止时间（通常取项目目标日期当天 23:59） */
   defaultDueAt?: number | null
+  /** 可切换的项目列表；为空表示只有当前项目 */
+  projects?: Array<{ id: string; name: string }>
+  /** 从项目明细打开详细新建时锁定项目，只允许查看 */
+  projectLocked?: boolean
   tags: ProjectTagRow[]
   /** 父组件负责真正建标签，返回新标签 id 以便在这里直接选中 */
   createTag?: (name: string) => Promise<string>
@@ -20,6 +24,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   (e: 'update:show', v: boolean): void
   (e: 'save', payload: Record<string, unknown>, editing: ProjectTaskRow | null): void
+  (e: 'projectChange', projectId: string): void
   (e: 'renameTag', tag: ProjectTagRow, name: string): void
   (e: 'removeTag', tag: ProjectTagRow): void
 }>()
@@ -30,6 +35,7 @@ const TASK_STATUS = ['待办', '进行中', '已阻塞', '已完成', '已取消
 const PRIORITY = ['高', '中', '低', '无']
 
 const form = ref({
+  projectId: '',
   title: '',
   notes: '',
   status: '待办',
@@ -42,6 +48,13 @@ const form = ref({
 })
 
 const tagOptions = computed(() => props.tags.map((t) => ({ label: t.name, value: t.id })))
+const projectOptions = computed(() => (props.projects || []).map((p) => ({ label: p.name, value: p.id })))
+
+/** 抽屉里换项目时通知父组件：新建任务要跟着换成新项目的默认截止 */
+function onProjectChange(id: string) {
+  form.value.projectId = id
+  emit('projectChange', id)
+}
 
 /**
  * 标签下拉同时支持「选已有」与「输入新建」：n-select 的 tag 模式把输入值当成字符串回传，
@@ -106,12 +119,21 @@ function confirmRemoveTag(tag: ProjectTagRow) {
 
 const editing = computed(() => props.task)
 
+// 换项目后父组件会重算默认截止；编辑已有任务时不覆盖用户填的值
+watch(
+  () => props.defaultDueAt,
+  (v) => {
+    if (!props.task && props.show && v != null) form.value.dueAt = v
+  }
+)
+
 watch(
   () => props.show,
   (v) => {
     if (!v) return
     const t = props.task
     form.value = {
+      projectId: t?.projectId || props.projectId,
       title: t?.title || '',
       notes: t?.notes || '',
       status: t?.status || '待办',
@@ -141,7 +163,7 @@ function submit() {
     return
   }
   const payload: Record<string, unknown> = {
-    projectId: props.projectId,
+    projectId: form.value.projectId || props.projectId,
     title,
     notes: form.value.notes,
     status: form.value.status,
@@ -161,6 +183,15 @@ function submit() {
   <n-drawer :show="show" :width="460" @update:show="(v: boolean) => emit('update:show', v)">
     <n-drawer-content :title="editing ? '编辑项目任务' : '新建项目任务'" closable>
       <n-form label-placement="top" size="small">
+        <n-form-item label="项目">
+          <n-select
+            :value="form.projectId"
+            :options="projectOptions"
+            :disabled="projectLocked"
+            placeholder="选择项目"
+            @update:value="onProjectChange"
+          />
+        </n-form-item>
         <n-form-item label="标题">
           <n-input v-model:value="form.title" placeholder="要做什么" />
         </n-form-item>

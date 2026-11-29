@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import {
   NButton, NCard, NCheckbox, NDescriptions, NDescriptionsItem, NDivider, NDropdown, NEmpty, NInput, NModal,
-  NProgress, NSpin, NTag, NText, useDialog, useThemeVars
+  NProgress, NSpin, NTag, NText, NTimeline, NTimelineItem, useDialog, useThemeVars
 } from 'naive-ui'
 import type { DropdownOption } from 'naive-ui'
 import type { ProjectRow, ProjectTaskRow } from '@/types/api'
@@ -38,12 +38,28 @@ const themeVars = useThemeVars()
 const quick = ref('')
 
 const tasks = computed<ProjectTaskRow[]>(() => props.detail?.tasks || [])
-const groups = computed(() => {
-  const order = ['进行中', '待办', '已阻塞', '已完成', '已取消']
-  return order
-    .map((status) => ({ status, items: tasks.value.filter((t) => t.status === status) }))
-    .filter((g) => g.items.length)
+/**
+ * 时间轴排序：未完成在前（进行中 → 待办 → 已阻塞，同组按截止早的在前），
+ * 已完成按完成时间正序接在后面；已取消不进入时间轴，只在统计里计数。
+ */
+const OPEN_RANK: Record<string, number> = { '进行中': 0, '待办': 1, '已阻塞': 2 }
+const timeline = computed<ProjectTaskRow[]>(() => {
+  const open = tasks.value
+    .filter((t) => t.status !== '已完成' && t.status !== '已取消')
+    .sort((a, b) => (OPEN_RANK[a.status] ?? 3) - (OPEN_RANK[b.status] ?? 3) || (a.dueAt ?? Infinity) - (b.dueAt ?? Infinity))
+  const done = tasks.value
+    .filter((t) => t.status === '已完成')
+    .sort((a, b) => (a.completedAt ?? 0) - (b.completedAt ?? 0))
+  return [...open, ...done]
 })
+
+/** 时间轴节点颜色复用 Naive 的语义色：完成=success、阻塞=error、进行中=info */
+function timelineType(t: ProjectTaskRow): 'default' | 'info' | 'success' | 'error' {
+  if (t.status === '已完成') return 'success'
+  if (t.status === '已阻塞') return 'error'
+  if (t.status === '进行中') return 'info'
+  return 'default'
+}
 
 function tagText(t: ProjectTaskRow): string {
   return (t.tags || []).map((x) => x.name).join(' · ')
@@ -142,7 +158,6 @@ function confirmRemoveProject() {
   >
     <n-card
       class="proj-detail-card"
-      size="small"
       :bordered="false"
       closable
       @close="emit('update:show', false)"
@@ -215,53 +230,59 @@ function confirmRemoveProject() {
               </div>
             </div>
 
-            <n-empty v-if="!tasks.length" size="small" description="还没有任务，先加一条" />
+            <n-empty v-if="!timeline.length" size="small" description="还没有任务，先加一条" />
 
-            <section v-for="g in groups" :key="g.status" class="proj-task-group">
-              <div class="proj-task-group-head">
-                <span class="hc-muted">{{ g.status }}</span>
-                <n-tag size="small" :bordered="false">{{ g.items.length }}</n-tag>
-              </div>
-              <div v-for="t in g.items" :key="t.id" class="proj-task-row" :class="{ 'is-done': t.status === '已完成' }">
-                <n-checkbox
-                  :checked="t.status === '已完成'"
-                  :disabled="t.status === '已取消'"
-                  @update:checked="(v: boolean) => emit('toggleTask', t, v)"
-                />
-                <div class="proj-task-main">
-                  <span
-                    class="proj-task-title"
-                    role="button"
-                    tabindex="0"
-                    @click="emit('editTask', t)"
-                    @keydown.enter="emit('editTask', t)"
-                  >{{ t.title }}</span>
-                  <div class="proj-task-meta">
-                    <n-tag v-if="t.priority === '高'" size="tiny" :bordered="false" type="error">高</n-tag>
-                    <n-tag v-if="t.hasTodo" size="tiny" :bordered="false" type="info">待办</n-tag>
-                    <n-tag v-if="t.hasSchedule" size="tiny" :bordered="false" type="success">日程</n-tag>
-                    <small v-if="tagText(t)" class="proj-task-tags">{{ tagText(t) }}</small>
-                    <small v-if="t.status === '已阻塞' && t.blockedReason" class="hc-muted">阻塞：{{ t.blockedReason }}</small>
+            <!-- 竖型时间轴：待办与已完成合并成一条时间线，未完成在上、完成按时间接在后面 -->
+            <n-timeline v-else class="proj-timeline">
+              <n-timeline-item
+                v-for="t in timeline"
+                :key="t.id"
+                :type="timelineType(t)"
+              >
+                <div class="proj-task-row" :class="{ 'is-done': t.status === '已完成' }">
+                  <n-checkbox
+                    :checked="t.status === '已完成'"
+                    @update:checked="(v: boolean) => emit('toggleTask', t, v)"
+                  />
+                  <div class="proj-task-main">
+                    <span
+                      class="proj-task-title"
+                      role="button"
+                      tabindex="0"
+                      @click="emit('editTask', t)"
+                      @keydown.enter="emit('editTask', t)"
+                    >{{ t.title }}</span>
+                    <div class="proj-task-meta">
+                      <n-tag v-if="t.status === '进行中'" size="tiny" :bordered="false" type="info">进行中</n-tag>
+                      <n-tag v-if="t.status === '已阻塞'" size="tiny" :bordered="false" type="error">已阻塞</n-tag>
+                      <n-tag v-if="t.priority === '高'" size="tiny" :bordered="false" type="error">高</n-tag>
+                      <n-tag v-if="t.hasTodo" size="tiny" :bordered="false" type="info">待办</n-tag>
+                      <n-tag v-if="t.hasSchedule" size="tiny" :bordered="false" type="success">日程</n-tag>
+                      <small v-if="tagText(t)" class="proj-task-tags">{{ tagText(t) }}</small>
+                      <small v-if="t.status === '已阻塞' && t.blockedReason" class="hc-muted">阻塞：{{ t.blockedReason }}</small>
+                    </div>
+                  </div>
+                  <div class="proj-task-ops">
+                    <!-- 逾期借 n-text 的 error 态取色，不在样式里写死颜色 -->
+                    <n-text
+                      v-if="timeText(t)"
+                      class="proj-task-time"
+                      :type="overdue(t) ? 'error' : 'default'"
+                      depth="3"
+                    >{{ timeText(t) }}</n-text>
+                    <n-dropdown
+                      trigger="click"
+                      :options="rowMenu(t)"
+                      @select="(k: string | number) => onRowMenu(t, String(k))"
+                    >
+                      <n-button size="tiny" quaternary circle title="任务操作">
+                        <svg class="proj-ico" aria-hidden="true"><use href="#i-more" /></svg>
+                      </n-button>
+                    </n-dropdown>
                   </div>
                 </div>
-                <div class="proj-task-ops">
-                  <!-- 逾期借 n-text 的 error 态取色，不在样式里写死颜色 -->
-                  <n-text
-                    v-if="timeText(t)"
-                    class="proj-task-time"
-                    :type="overdue(t) ? 'error' : 'default'"
-                    depth="3"
-                  >{{ timeText(t) }}</n-text>
-                  <n-dropdown
-                    trigger="click"
-                    :options="rowMenu(t)"
-                    @select="(k: string | number) => onRowMenu(t, String(k))"
-                  >
-                    <n-button size="tiny" text>···</n-button>
-                  </n-dropdown>
-                </div>
-              </div>
-            </section>
+              </n-timeline-item>
+            </n-timeline>
           </section>
         </div>
       </n-spin>
