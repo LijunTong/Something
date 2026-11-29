@@ -96,11 +96,11 @@ function palette(dark: boolean, accent: string): Record<string, string> {
     '--quad-2-bg': mixColor(surface, primary, dark ? 0.16 : 0.07),
     '--quad-3-bg': mixColor(surface, dark ? '#f87171' : '#dc2626', dark ? 0.12 : 0.055),
     '--quad-4-bg': dark ? '#1b2536' : '#f8fafc',
-    // 四象限卡片底色：在同一象限的强调色上再压一层，让卡片从区块底色里跳出来（深浅色各自配比）
-    '--quad-1-card': mixColor(surface, dark ? '#fb923c' : '#c2410c', dark ? 0.36 : 0.15),
-    '--quad-2-card': mixColor(surface, primary, dark ? 0.32 : 0.13),
-    '--quad-3-card': mixColor(surface, dark ? '#f87171' : '#dc2626', dark ? 0.28 : 0.11),
-    '--quad-4-card': mixColor(surface, dark ? '#94a3b8' : '#64748b', dark ? 0.16 : 0.08),
+    // 四象限卡片底色：只做极轻的一层同色提示，避免整屏四色卡片晃眼（区块底色承担分区识别）
+    '--quad-1-card': mixColor(surface, dark ? '#fb923c' : '#c2410c', dark ? 0.08 : 0.025),
+    '--quad-2-card': mixColor(surface, primary, dark ? 0.08 : 0.025),
+    '--quad-3-card': mixColor(surface, dark ? '#f87171' : '#dc2626', dark ? 0.07 : 0.02),
+    '--quad-4-card': mixColor(surface, dark ? '#94a3b8' : '#64748b', dark ? 0.05 : 0.015),
     '--shadow-card': dark ? '0 1px 2px rgba(0,0,0,.4)' : '0 1px 2px rgba(0,0,0,.03)',
     '--shadow-hover': dark ? '0 2px 10px rgba(0,0,0,.45)' : '0 2px 8px rgba(15,118,110,.07)',
     '--overlay': dark ? 'rgba(2,6,23,.6)' : 'rgba(15,23,42,.38)',

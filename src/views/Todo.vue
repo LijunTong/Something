@@ -795,9 +795,10 @@ watch(activeListId, () => { void refreshPlanMeta() })
                       <span @click.stop><n-checkbox :checked="t.status === '已完成'" @update:checked="onToggle(t)" /></span>
                       <!-- 卡片是拖拽元素，Naive 的 tooltip 在拖拽过程中不会自动收起，这里用原生 title 补全被省略的标题 -->
                       <span class="td-qcard-title" :title="t.title">{{ t.title }}</span>
-                      <n-button text size="tiny" class="td-qcard-more" @click.stop="openTask(t)">详情</n-button>
+                      <!-- 详情按钮悬停才出现，默认把整行宽度让给标题 -->
+                      <span class="td-qcard-action"><n-button text size="tiny" @click.stop="openTask(t)">详情</n-button></span>
                     </div>
-                    <div v-if="t.listName || t.dueAt || t.subtasks.length" class="td-qcard-meta">
+                    <div v-if="t.listName || t.dueAt" class="td-qcard-meta">
                       <span v-if="t.listName" class="td-qcard-chip">{{ t.listName }}</span>
                       <span
                         v-if="t.dueAt"
@@ -805,11 +806,6 @@ watch(activeListId, () => { void refreshPlanMeta() })
                         :class="{ 'td-qcard-overdue': isOverdue(t) }"
                         :title="fmtDue(t.dueAt)"
                       >{{ fmtDue(t.dueAt) }}</span>
-                      <span
-                        v-if="t.subtasks.length"
-                        class="td-qcard-sub"
-                        :title="'子任务 ' + t.subtasks.filter((x) => x.done).length + '/' + t.subtasks.length"
-                      >{{ t.subtasks.filter((x) => x.done).length }}/{{ t.subtasks.length }}</span>
                     </div>
                   </div>
                   <n-empty v-if="!quadTodos(q).length" size="small" description="暂时没有" />

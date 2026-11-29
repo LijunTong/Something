@@ -100,18 +100,24 @@
 .td-quad-cell.quad-4 .td-qcard { background: var(--quad-4-card); }
 .td-qcard:active { cursor: grabbing; }
 .td-qcard.is-dragging { opacity: .45; }
-.td-qcard-top { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.td-qcard-top { position: relative; display: flex; align-items: center; gap: 6px; min-width: 0; }
 /* 标题最多两行，超出省略：四象限里卡片高度要稳定，不能因标题长短参差 */
 .td-qcard-title { flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: var(--fs-12); font-weight: 600; line-height: 1.35; }
 .td-qcard.done .td-qcard-title { font-weight: 400; text-decoration: line-through; }
 .td-qcard-meta { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; overflow: hidden; white-space: nowrap; font-size: var(--fs-11); }
-/* 窄卡片里先保清单与截止时间，超出部分整体裁掉（各自的 title 里有完整内容） */
 .td-qcard-meta > span { flex: 0 0 auto; }
-.td-qcard-due { overflow: hidden; text-overflow: ellipsis; }
+/* 截止时间靠右，清单名留在左边 */
+.td-qcard-due { margin-left: auto; overflow: hidden; text-overflow: ellipsis; }
 .td-qcard-chip { padding: 0 6px; border-radius: 999px; background: var(--chip); }
 /* 逾期用危险色：这里没有对应的 Naive 组件可挂主题键，沿用 palette() 注入的 --danger */
 .td-qcard-overdue { color: var(--danger); }
-.td-qcard-more { margin-left: auto; }
+.td-qcard-action { position: absolute; top: 0; right: 0; bottom: 0; display: flex; align-items: center; padding-left: 6px; visibility: hidden; }
+/* 悬停才出「详情」，默认不占标题宽度；底色与所在象限的卡片一致，盖住被省略的标题尾巴 */
+.td-quad-cell.quad-1 .td-qcard-action { background: var(--quad-1-card); }
+.td-quad-cell.quad-2 .td-qcard-action { background: var(--quad-2-card); }
+.td-quad-cell.quad-3 .td-qcard-action { background: var(--quad-3-card); }
+.td-quad-cell.quad-4 .td-qcard-action { background: var(--quad-4-card); }
+.td-qcard:hover .td-qcard-action { visibility: visible; }
 
 /* 详情抽屉里的「重要 / 紧急」开关行 */
 .td-quad-flags { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
