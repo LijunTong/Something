@@ -27,16 +27,19 @@ pub struct McpRuntime {
     pub server: Option<mcp_server::Server>,
 }
 
+/// `#[derive(Clone)]`：IPC 命令会把整份状态克隆一份丢进阻塞线程池执行，
+/// 所以每个字段都得是可克隆的（连接与运行期句柄都已经是 Arc）。
+#[derive(Clone)]
 pub struct AppState {
     pub conn: Arc<Mutex<Connection>>,
     pub data_dir: PathBuf,
     pub db_file: PathBuf,
     pub schema_version: i64,
-    pub mcp: Mutex<McpRuntime>,
+    pub mcp: Arc<Mutex<McpRuntime>>,
     /// 「拖出主窗口」监视的停止标志：每次 armDrag 换新的一份
-    pub widget_drag: Mutex<Option<Arc<std::sync::atomic::AtomicBool>>>,
+    pub widget_drag: Arc<Mutex<Option<Arc<std::sync::atomic::AtomicBool>>>>,
     /// 上一次托盘计数的签名字符串：不变就不重建菜单与角标
-    pub tray_state: Mutex<Option<String>>,
+    pub tray_state: Arc<Mutex<Option<String>>>,
 }
 
 /// 仓库内 `.data`：debug 构建（`cargo build` / `tauri dev`）的固定数据目录。
@@ -173,6 +176,23 @@ fn main() {
     // 无头探针实例：不注册单实例、不建托盘、不显示窗口，跑完直接退出。
     // 只在测试脚本里设 TK_PROBE_HIDDEN=1 时生效，正常启动行为不变。
     let probe_hidden = std::env::var("TK_PROBE_HIDDEN").ok().as_deref() == Some("1");
+    // 全局 panic 兜底：崩溃现场先写进当天的日志，再打到 stderr。
+    // release 是 panic=abort，钩子仍会在 abort 之前执行，所以崩溃能留在 <数据目录>/logs/<日期>.log 里。
+    let panic_dir = data_dir();
+    std::panic::set_hook(Box::new(move |info| {
+        let payload = info.payload();
+        let msg = payload
+            .downcast_ref::<&str>()
+            .map(|s| (*s).to_string())
+            .or_else(|| payload.downcast_ref::<String>().cloned())
+            .unwrap_or_else(|| "未知 panic（payload 不是字符串）".to_string());
+        let at = info
+            .location()
+            .map(|l| format!("{}:{}", l.file(), l.line()))
+            .unwrap_or_else(|| "未知位置".to_string());
+        crate::domains::log::note(&panic_dir, "error", "panic", &format!("{} @ {}", msg, at));
+        eprintln!("[panic] {} @ {}", msg, at);
+    }));
     let mut builder = tauri::Builder::default()
         // 系统 toast 的宿主插件：探针实例也要注册（否则推通知时会 panic），
         // 单实例守卫才是只在正常启动时挂上。
@@ -202,9 +222,9 @@ fn main() {
                 data_dir: dir,
                 db_file,
                 schema_version: ver,
-                mcp: Mutex::new(McpRuntime { server: None }),
-                widget_drag: Mutex::new(None),
-                tray_state: Mutex::new(None),
+                mcp: Arc::new(Mutex::new(McpRuntime { server: None })),
+                widget_drag: Arc::new(Mutex::new(None)),
+                tray_state: Arc::new(Mutex::new(None)),
             });
 
             // 窗口底色 = 页面底色：WebView2 吐出第一帧之前，用户看到的就是这块颜色。

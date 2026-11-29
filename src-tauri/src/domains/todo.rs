@@ -167,6 +167,9 @@ pub(crate) fn create_list_raw(conn: &Connection, p: &Value) -> Result<Value, Api
 
 pub(crate) fn create_raw(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
     let title = db::s(p, "title").ok_or_else(|| ApiError::invalid("title 必填"))?;
+    if title.trim().is_empty() {
+        return Err(ApiError::invalid("title 不能为空"));
+    }
     let id = db::uid("todo");
     let t = db::now_ms();
     let list_id = match db::s(p, "listId") {
@@ -239,6 +242,12 @@ pub(crate) fn update_raw(conn: &Connection, p: &Value) -> Result<Value, ApiError
     let id = db::s(p, "id").ok_or_else(|| ApiError::invalid("id 必填"))?;
     let cur = db::query_one(conn, "SELECT * FROM todo WHERE id = ?", &[json!(id)])?
         .ok_or_else(|| ApiError::new("TODO_NOT_FOUND", "待办不存在"))?;
+    // 标题不能改成空白：空串会让列表里出现一条点不中的行。
+    if let Some(t) = db::s(p, "title") {
+        if t.trim().is_empty() {
+            return Err(ApiError::invalid("title 不能为空"));
+        }
+    }
     let mut fields: Vec<String> = Vec::new();
     let mut args: Vec<Value> = Vec::new();
     for (k, col) in FIELD_MAP {
