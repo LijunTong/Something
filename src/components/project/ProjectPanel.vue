@@ -1,38 +1,38 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import {
-  NButton, NCard, NEmpty, NInput, NProgress, NSpin, NTag, NText, NDropdown, NDescriptions, NDescriptionsItem,
-  useDialog
+  NButton, NCard, NCheckbox, NDescriptions, NDescriptionsItem, NDivider, NDropdown, NEmpty, NInput, NModal,
+  NProgress, NSpin, NTag, NText, useDialog
 } from 'naive-ui'
 import type { DropdownOption } from 'naive-ui'
 import type { ProjectRow, ProjectTaskRow } from '@/types/api'
 
 /**
- * 项目详情面板：项目信息 + 任务列表（每行可转待办 / 转日程 / 解除关联）。
- * 面板宽度只有 320-440px，所以字段用单列 n-descriptions，操作收在标题下的一行工具栏里，
- * 避免标题和一堆按钮抢同一行把项目名挤成省略号。
+ * 项目详情弹窗：项目进度/统计 + 任务列表。
+ * 页面只保留卡片网格，点卡片打开这里；任务行默认只露勾选、标题和「···」，
+ * 转待办 / 转日程 / 解除关联全部收进「···」菜单，避免一行堆四五个按钮。
+ * 快速添加走标题输入框回车，详细添加打开项目任务抽屉（ProjectTaskDrawer）。
  */
 const props = defineProps<{
+  show: boolean
   detail: ProjectRow | null
   loading: boolean
 }>()
 const emit = defineEmits<{
+  (e: 'update:show', v: boolean): void
   (e: 'editProject', project: ProjectRow): void
   (e: 'archive', project: ProjectRow): void
   (e: 'remove', project: ProjectRow): void
-  (e: 'close'): void
   (e: 'addTask', title: string): void
+  (e: 'addTaskDetailed'): void
   (e: 'editTask', task: ProjectTaskRow): void
   (e: 'removeTask', task: ProjectTaskRow): void
+  (e: 'toggleTask', task: ProjectTaskRow, done: boolean): void
   (e: 'convertTodo', task: ProjectTaskRow): void
   (e: 'convertSchedule', task: ProjectTaskRow): void
   (e: 'unlink', task: ProjectTaskRow, what: 'todo' | 'schedule'): void
 }>()
 const dialog = useDialog()
-
-function tagText(t: ProjectTaskRow): string {
-  return (t.tags || []).map((x) => x.name).join(' · ')
-}
 const quick = ref('')
 
 const tasks = computed<ProjectTaskRow[]>(() => props.detail?.tasks || [])
@@ -43,6 +43,17 @@ const groups = computed(() => {
     .filter((g) => g.items.length)
 })
 
+function tagText(t: ProjectTaskRow): string {
+  return (t.tags || []).map((x) => x.name).join(' · ')
+}
+
+function priorityType(p: string): 'default' | 'info' | 'warning' | 'error' | 'success' {
+  if (p === '高') return 'error'
+  if (p === '中') return 'warning'
+  if (p === '低') return 'info'
+  return 'default'
+}
+
 function addQuick() {
   const title = quick.value.trim()
   if (!title) return
@@ -50,10 +61,19 @@ function addQuick() {
   quick.value = ''
 }
 
-function dueText(ts: number | null | undefined): string {
+function overdue(t: ProjectTaskRow): boolean {
+  return !!t.dueAt && t.dueAt < Date.now() && t.status !== '已完成' && t.status !== '已取消'
+}
+
+function dueText(ts: number | null): string {
   if (!ts) return ''
   const d = new Date(ts)
-  return d.getMonth() + 1 + '/' + d.getDate() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0')
+  const now = new Date()
+  const hm = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0')
+  if (d.toDateString() === now.toDateString()) return '今天 ' + hm
+  const tomorrow = new Date(now.getTime() + 86_400_000)
+  if (d.toDateString() === tomorrow.toDateString()) return '明天 ' + hm
+  return d.getMonth() + 1 + '/' + d.getDate() + ' ' + hm
 }
 
 function rowMenu(t: ProjectTaskRow): DropdownOption[] {
@@ -101,34 +121,42 @@ function confirmRemoveProject() {
 </script>
 
 <template>
-  <div class="proj-panel-wrap">
-    <n-spin :show="loading">
-      <n-empty v-if="!detail" description="从左边选一个项目，或者先新建" />
-      <template v-else>
-        <n-card size="small" class="proj-panel-head">
-          <template #header>
-            <div class="proj-panel-title">
-              <span class="proj-dot" :style="detail.color ? { background: detail.color } : undefined" />
-              <span class="proj-name">{{ detail.name }}</span>
-            </div>
-          </template>
-          <template #header-extra>
-            <n-button size="tiny" quaternary @click="emit('close')">收起</n-button>
-          </template>
+  <n-modal
+    :show="show"
+    :mask-closable="true"
+    @update:show="(v: boolean) => emit('update:show', v)"
+  >
+    <n-card
+      class="proj-detail-card"
+      size="small"
+      :bordered="false"
+      closable
+      @close="emit('update:show', false)"
+    >
+      <template #header>
+        <div v-if="detail" class="proj-detail-head">
+          <span class="proj-dot" :style="detail.color ? { background: detail.color } : undefined" />
+          <span class="proj-name">{{ detail.name }}</span>
+          <n-tag size="small" :bordered="false">{{ detail.status }}</n-tag>
+          <n-tag size="small" :bordered="false" :type="priorityType(detail.priority)">{{ detail.priority }}优先级</n-tag>
+          <n-tag v-if="detail.archivedAt" size="small" :bordered="false" type="warning">已归档</n-tag>
+        </div>
+        <div v-else class="proj-detail-head">项目详情</div>
+      </template>
 
-          <div class="proj-panel-toolbar">
-            <n-tag size="small" :bordered="false">{{ detail.status }}</n-tag>
-            <n-tag size="small" :bordered="false">{{ detail.priority }}优先级</n-tag>
-            <n-tag v-if="detail.archivedAt" size="small" :bordered="false" type="warning">已归档</n-tag>
-            <span class="proj-panel-actions">
-              <n-button size="tiny" @click="emit('editProject', detail)">编辑</n-button>
-              <n-button size="tiny" @click="emit('archive', detail)">{{ detail.archivedAt ? '取消归档' : '归档' }}</n-button>
-              <n-button size="tiny" type="error" quaternary @click="confirmRemoveProject">删除</n-button>
-            </span>
-          </div>
+      <template #header-extra>
+        <div v-if="detail" class="proj-detail-actions">
+          <n-button size="tiny" @click="emit('editProject', detail)">编辑</n-button>
+          <n-button size="tiny" @click="emit('archive', detail)">{{ detail.archivedAt ? '取消归档' : '归档' }}</n-button>
+          <n-button size="tiny" type="error" quaternary @click="confirmRemoveProject">删除</n-button>
+        </div>
+      </template>
 
-          <div class="proj-panel-body">
-            <div class="proj-panel-ring">
+      <n-spin :show="loading">
+        <n-empty v-if="!detail" description="项目不存在或已被删除" />
+        <div v-else class="proj-detail-body">
+          <div class="proj-detail-top">
+            <div class="proj-detail-ring">
               <div class="proj-ring">
                 <n-progress
                   type="circle"
@@ -143,13 +171,18 @@ function confirmRemoveProject() {
               </div>
               <small class="hc-muted">{{ detail.progressMode === 'manual' ? '手动进度' : '按完成比例' }}</small>
             </div>
-            <n-descriptions :column="1" label-placement="left" size="small" class="proj-panel-desc">
+
+            <n-descriptions :column="2" label-placement="left" size="small" class="proj-detail-desc">
               <n-descriptions-item label="任务">{{ detail.taskCount }} 条（取消 {{ detail.canceledCount }}）</n-descriptions-item>
-              <n-descriptions-item label="进度">已完成 {{ detail.doneCount }} · 进行中 {{ detail.doingCount }} · 阻塞 {{ detail.blockedCount }}</n-descriptions-item>
-              <n-descriptions-item label="专注">
+              <n-descriptions-item label="进度">
+                已完成 {{ detail.doneCount }} · 进行中 {{ detail.doingCount }} · 阻塞 {{ detail.blockedCount }}
+              </n-descriptions-item>
+              <n-descriptions-item label="目标日期">{{ detail.dueDate || '未设' }}</n-descriptions-item>
+              <n-descriptions-item label="开始日期">{{ detail.startDate || '未设' }}</n-descriptions-item>
+              <n-descriptions-item label="专注" :span="2">
                 本周 {{ detail.focusWeek || 0 }} · 近 7 天 {{ detail.focusMinutes || 0 }} · 累计 {{ detail.focusTotal || 0 }} 分钟
               </n-descriptions-item>
-              <n-descriptions-item v-if="(detail.focusByTask || []).length" label="专注最多">
+              <n-descriptions-item v-if="(detail.focusByTask || []).length" label="专注最多" :span="2">
                 <div class="proj-focus-list">
                   <div v-for="f in detail.focusByTask" :key="f.taskId" class="proj-focus-row">
                     <span class="proj-focus-name">{{ f.title }}</span>
@@ -157,50 +190,79 @@ function confirmRemoveProject() {
                   </div>
                 </div>
               </n-descriptions-item>
-              <n-descriptions-item label="目标日期">{{ detail.dueDate || '未设' }}</n-descriptions-item>
-              <n-descriptions-item label="仓库路径">{{ detail.repoPath || '未关联' }}</n-descriptions-item>
-              <n-descriptions-item label="说明">{{ detail.description || '—' }}</n-descriptions-item>
+              <n-descriptions-item label="仓库路径" :span="2">{{ detail.repoPath || '未关联' }}</n-descriptions-item>
+              <n-descriptions-item label="说明" :span="2">{{ detail.description || '—' }}</n-descriptions-item>
             </n-descriptions>
           </div>
-        </n-card>
 
-        <n-card size="small" class="proj-tasks">
-          <template #header><span>任务</span></template>
-          <template #header-extra>
-            <n-input
-              v-model:value="quick"
-              size="small"
-              placeholder="加一条任务，回车提交"
-              class="proj-quick"
-              @keydown.enter="addQuick"
-            />
-          </template>
+          <n-divider />
 
-          <n-empty v-if="!tasks.length" size="small" description="还没有任务" />
-          <section v-for="g in groups" :key="g.status" class="proj-task-group">
-            <div class="proj-task-group-head">
-              <span class="hc-muted">{{ g.status }}</span>
-              <n-tag size="small" :bordered="false">{{ g.items.length }}</n-tag>
+          <section class="proj-detail-tasks">
+            <div class="proj-tasks-head">
+              <span class="proj-tasks-title">任务</span>
+              <n-tag size="small" :bordered="false">{{ detail.taskCount }}</n-tag>
+              <div class="proj-tasks-add">
+                <n-input
+                  v-model:value="quick"
+                  size="small"
+                  placeholder="加一条任务，回车提交"
+                  class="proj-quick-input"
+                  @keydown.enter="addQuick"
+                />
+                <n-button size="small" @click="emit('addTaskDetailed')">详细添加</n-button>
+              </div>
             </div>
-            <div v-for="t in g.items" :key="t.id" class="proj-task-row">
-              <span class="proj-task-title" role="button" tabindex="0" @click="emit('editTask', t)" @keydown.enter="emit('editTask', t)">{{ t.title }}</span>
-              <span class="proj-task-flags">
-                <small v-if="tagText(t)" class="proj-task-tags">{{ tagText(t) }}</small>
-                <n-tag v-if="t.hasTodo" size="tiny" :bordered="false" type="info">待办</n-tag>
-                <n-tag v-if="t.hasSchedule" size="tiny" :bordered="false" type="success">日程</n-tag>
-                <small v-if="t.dueAt" class="hc-muted">{{ dueText(t.dueAt) }}</small>
-              </span>
-              <span class="proj-task-ops">
-                <n-button v-if="!t.hasTodo" size="tiny" quaternary @click="emit('convertTodo', t)">转待办</n-button>
-                <n-button v-if="!t.hasSchedule" size="tiny" quaternary @click="emit('convertSchedule', t)">转日程</n-button>
-                <n-dropdown trigger="click" :options="rowMenu(t)" @select="(k: string | number) => onRowMenu(t, String(k))">
-                  <n-button size="tiny" text>···</n-button>
-                </n-dropdown>
-              </span>
-            </div>
+
+            <n-empty v-if="!tasks.length" size="small" description="还没有任务，先加一条" />
+
+            <section v-for="g in groups" :key="g.status" class="proj-task-group">
+              <div class="proj-task-group-head">
+                <span class="hc-muted">{{ g.status }}</span>
+                <n-tag size="small" :bordered="false">{{ g.items.length }}</n-tag>
+              </div>
+              <div v-for="t in g.items" :key="t.id" class="proj-task-row" :class="{ 'is-done': t.status === '已完成' }">
+                <n-checkbox
+                  :checked="t.status === '已完成'"
+                  :disabled="t.status === '已取消'"
+                  @update:checked="(v: boolean) => emit('toggleTask', t, v)"
+                />
+                <div class="proj-task-main">
+                  <span
+                    class="proj-task-title"
+                    role="button"
+                    tabindex="0"
+                    @click="emit('editTask', t)"
+                    @keydown.enter="emit('editTask', t)"
+                  >{{ t.title }}</span>
+                  <div class="proj-task-meta">
+                    <n-tag v-if="t.priority === '高'" size="tiny" :bordered="false" type="error">高</n-tag>
+                    <n-tag v-if="t.hasTodo" size="tiny" :bordered="false" type="info">待办</n-tag>
+                    <n-tag v-if="t.hasSchedule" size="tiny" :bordered="false" type="success">日程</n-tag>
+                    <small v-if="tagText(t)" class="proj-task-tags">{{ tagText(t) }}</small>
+                    <!-- 逾期用 n-text 的 error 态，颜色由主题给，不在这里写死颜色 -->
+                    <n-text
+                      v-if="t.dueAt"
+                      :type="overdue(t) ? 'error' : 'default'"
+                      depth="3"
+                      class="proj-task-due"
+                    >{{ dueText(t.dueAt) }}</n-text>
+                    <small v-if="t.status === '已阻塞' && t.blockedReason" class="hc-muted">阻塞：{{ t.blockedReason }}</small>
+                  </div>
+                </div>
+                <div class="proj-task-ops">
+                  <n-dropdown
+                    trigger="click"
+                    :options="rowMenu(t)"
+                    @select="(k: string | number) => onRowMenu(t, String(k))"
+                  >
+                    <n-button size="tiny" text>···</n-button>
+                  </n-dropdown>
+                </div>
+              </div>
+            </section>
           </section>
-        </n-card>
-      </template>
-    </n-spin>
-  </div>
+        </div>
+      </n-spin>
+    </n-card>
+  </n-modal>
 </template>

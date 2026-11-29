@@ -7,7 +7,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   NButton, NModal, NForm, NFormItem, NInput, NSelect, NDatePicker, NInputNumber, NTabs, NTabPane,
-  NSpin, NEmpty, NTag, NColorPicker, useMessage, useDialog
+  NColorPicker, useMessage, useDialog
 } from 'naive-ui'
 import Shell from '@/components/Shell.vue'
 import TaskBoard from '@/components/project/TaskBoard.vue'
@@ -33,6 +33,11 @@ const boardLoading = ref(false)
 const columns = ref<ProjectBoardColumn[]>(emptyColumns)
 const projects = ref<ProjectRow[]>([])
 const detail = ref<ProjectRow | null>(null)
+/** 项目详情弹窗：页面只留卡片网格，详情与任务列表都在弹窗里 */
+const detailShow = ref(false)
+const detailLoading = ref(false)
+/** 勾选完成前的状态，取消勾选时还原（已完成 → 待办/进行中/已阻塞） */
+const lastUndoneStatus = ref<Record<string, string>>({})
 const filterProject = ref<string | null>(null)
 const filterTag = ref<string | null>(null)
 const onlyOverdue = ref(false)
@@ -42,6 +47,8 @@ const tags = ref<ProjectTagRow[]>([])
 const visibleProjects = computed(() =>
   onlyOverdue.value ? projects.value.filter((p) => (p.overdueCount || 0) > 0) : projects.value
 )
+/** 看板的项目下拉与快速添加只列未归档项目 */
+const activeProjects = computed(() => projects.value.filter((p) => !p.archivedAt))
 
 /* ---------- 读取 ---------- */
 async function loadProjects() {
@@ -70,8 +77,8 @@ async function loadBoard() {
       { columns: emptyColumns, projects: [] } as { columns: ProjectBoardColumn[]; projects: ProjectRow[] }
     )
     columns.value = r.columns
-    // 看板顺带返回项目列表，用于筛选下拉与快速添加时的归属选择
-    if (r.projects.length) projects.value = r.projects
+    // 看板只返回未归档项目；项目页的卡片网格要连归档一起按进度排序，
+    // 所以这里不再拿看板结果覆盖 projects（那是 loadProjects 的职责）。
   } catch (e) {
     log.exception('projects.board', e)
     message.error('读取看板失败：' + ((e as Error).message || '未知错误'))
@@ -92,12 +99,25 @@ async function loadTags() {
 
 async function loadDetail(id: string) {
   if (!hasBridge()) return
+  detailLoading.value = true
   try {
-    detail.value = await call(() => bridge().project.get({ id }), null as ProjectRow | null)
+    const row = await call(() => bridge().project.get({ id }), null as ProjectRow | null)
+    if (row) detail.value = row
+    for (const t of row?.tasks || []) {
+      if (t.status !== '已完成' && t.status !== '已取消') lastUndoneStatus.value[t.id] = t.status
+    }
   } catch (e) {
     log.exception('projects.get', e)
     message.error('读取项目详情失败：' + ((e as Error).message || '未知错误'))
+  } finally {
+    detailLoading.value = false
   }
+}
+
+/** 项目内任务变动后：网格统计、看板列、弹窗里的任务列表一起刷新 */
+async function afterTaskChange(projectId: string) {
+  await Promise.all([loadProjects(), loadBoard()])
+  if (detailShow.value && detail.value?.id === projectId) await loadDetail(projectId)
 }
 
 async function refreshAll() {
@@ -148,11 +168,26 @@ async function onMove(task: ProjectTaskRow, status: string) {
 async function onCreateTask(projectId: string, title: string) {
   try {
     await call(() => bridge().project.createTask({ projectId, title }))
-    await Promise.all([loadBoard(), loadProjects()])
-    if (detail.value && detail.value.id === projectId) await loadDetail(projectId)
+    await afterTaskChange(projectId)
   } catch (e) {
     log.exception('projects.createTask', e)
     message.error('添加任务失败：' + ((e as Error).message || '未知错误'))
+  }
+}
+
+/** 勾选完成 / 取消完成：取消时还原到勾选前的状态，同步待办与日程 */
+async function onToggleTask(task: ProjectTaskRow, done: boolean) {
+  if (done && task.status !== '已完成') lastUndoneStatus.value[task.id] = task.status
+  const target = done ? '已完成' : lastUndoneStatus.value[task.id] || '待办'
+  const previous = task.status
+  task.status = target
+  try {
+    await call(() => bridge().project.moveTask({ id: task.id, status: target }))
+    await afterTaskChange(task.projectId)
+  } catch (e) {
+    task.status = previous
+    log.exception('projects.move', e)
+    message.error((done ? '标记完成失败：' : '取消完成失败：') + ((e as Error).message || '未知错误'))
   }
 }
 
@@ -163,6 +198,11 @@ const drawerProjectId = ref('')
 
 function openTaskCreate() {
   const pid = filterProject.value || detail.value?.id || projects.value[0]?.id
+  openTaskCreateFor(pid || '')
+}
+
+/** 从项目弹窗里点「详细添加」时，直接锁定当前项目 */
+function openTaskCreateFor(pid: string) {
   if (!pid) {
     message.warning('先建一个项目')
     return
@@ -183,8 +223,7 @@ async function onTaskSave(payload: Record<string, unknown>, editing: ProjectTask
     if (editing) await call(() => bridge().project.updateTask(payload as never))
     else await call(() => bridge().project.createTask(payload as never))
     drawerShow.value = false
-    await Promise.all([loadBoard(), loadProjects()])
-    if (detail.value && detail.value.id === drawerProjectId.value) await loadDetail(drawerProjectId.value)
+    await afterTaskChange(drawerProjectId.value)
     message.success(editing ? '任务已保存' : '任务已创建')
   } catch (e) {
     log.exception('projects.saveTask', e)
@@ -195,8 +234,7 @@ async function onTaskSave(payload: Record<string, unknown>, editing: ProjectTask
 async function onRemoveTask(task: ProjectTaskRow) {
   try {
     await call(() => bridge().project.removeTask({ id: task.id }))
-    await Promise.all([loadBoard(), loadProjects()])
-    if (detail.value && detail.value.id === task.projectId) await loadDetail(task.projectId)
+    await afterTaskChange(task.projectId)
   } catch (e) {
     log.exception('projects.removeTask', e)
     message.error('删除失败：' + ((e as Error).message || '未知错误'))
@@ -205,8 +243,7 @@ async function onRemoveTask(task: ProjectTaskRow) {
 
 /* ---------- 转待办 / 转日程 / 解除关联 ---------- */
 async function afterLinkChange(task: ProjectTaskRow) {
-  await Promise.all([loadBoard(), loadProjects()])
-  if (detail.value && detail.value.id === task.projectId) await loadDetail(task.projectId)
+  await afterTaskChange(task.projectId)
 }
 
 async function onConvertTodo(task: ProjectTaskRow) {
@@ -349,7 +386,10 @@ function onRemoveProject(p: ProjectRow) {
     onPositiveClick: async () => {
       try {
         await call(() => bridge().project.remove({ id: p.id }))
-        if (detail.value && detail.value.id === p.id) detail.value = null
+        if (detail.value && detail.value.id === p.id) {
+          detail.value = null
+          detailShow.value = false
+        }
         await Promise.all([loadProjects(), loadBoard(), loadTags()])
         message.success('项目已删除')
       } catch (e) {
@@ -360,10 +400,25 @@ function onRemoveProject(p: ProjectRow) {
   })
 }
 
+/** 点卡片：先拿列表里的聚合数据顶上，同时拉详情（任务列表） */
 function onSelect(p: ProjectRow) {
-  void loadDetail(p.id)
   detail.value = p
+  detailShow.value = true
+  void loadDetail(p.id)
   router.replace({ query: { ...route.query, tab: 'projects', project: p.id } })
+}
+
+/** 弹窗关闭：清掉 URL 里的 project，并刷新网格统计，保证关闭后状态同步 */
+function onDetailShow(v: boolean) {
+  detailShow.value = v
+  if (v) return
+  detail.value = null
+  if ('project' in route.query) {
+    const q = { ...route.query }
+    delete q.project
+    router.replace({ query: q })
+  }
+  void Promise.all([loadProjects(), loadBoard()])
 }
 
 /* ---------- 生命周期 ---------- */
@@ -373,6 +428,7 @@ onMounted(async () => {
   const q = route.query.project
   if (typeof q === 'string' && q) {
     tab.value = 'projects'
+    detailShow.value = true
     await loadDetail(q)
   }
   // 命令面板「新建项目」走 ?new=1：进来就弹表单
@@ -420,7 +476,7 @@ const subtitle = computed(() => {
       <n-tab-pane name="board" tab="看板">
         <task-board
           :columns="columns"
-          :projects="projects"
+          :projects="activeProjects"
           :loading="boardLoading"
           :filter-project="filterProject"
           :only-overdue="onlyOverdue"
@@ -442,42 +498,36 @@ const subtitle = computed(() => {
       </n-tab-pane>
 
       <n-tab-pane name="projects" tab="项目">
-        <n-spin :show="loading">
-          <div class="proj-split" :class="{ 'has-detail': !!detail }">
-            <div class="proj-split-main">
-              <project-grid
-                :projects="visibleProjects"
-                :loading="loading"
-                :columns="detail ? 1 : 3"
-                @select="onSelect"
-                @edit="openProjectEdit"
-                @archive="(p: ProjectRow) => onArchive(p, false)"
-                @unarchive="(p: ProjectRow) => onArchive(p, true)"
-                @remove="onRemoveProject"
-                @create="openProjectCreate"
-              />
-            </div>
-            <div v-if="detail" class="proj-split-side">
-              <project-panel
-                :detail="detail"
-                :loading="loading"
-                @edit-project="openProjectEdit"
-                @archive="(p: ProjectRow) => onArchive(p, !!p.archivedAt)"
-                @remove="onRemoveProject"
-                @close="detail = null"
-                @add-task="(t: string) => onCreateTask(detail!.id, t)"
-                @edit-task="openTaskEdit"
-                @remove-task="onRemoveTask"
-                @convert-todo="onConvertTodo"
-                @convert-schedule="onConvertSchedule"
-                @unlink="onUnlink"
-              />
-            </div>
-          </div>
-          <n-empty v-if="!loading && !projects.length" description="还没有项目，从右上角新建一个" />
-        </n-spin>
+        <project-grid
+          :projects="visibleProjects"
+          :loading="loading"
+          @select="onSelect"
+          @edit="openProjectEdit"
+          @archive="(p: ProjectRow) => onArchive(p, false)"
+          @unarchive="(p: ProjectRow) => onArchive(p, true)"
+          @remove="onRemoveProject"
+          @create="openProjectCreate"
+        />
       </n-tab-pane>
     </n-tabs>
+
+    <project-panel
+      :show="detailShow"
+      :detail="detail"
+      :loading="detailLoading"
+      @update:show="onDetailShow"
+      @edit-project="openProjectEdit"
+      @archive="(p: ProjectRow) => onArchive(p, !!p.archivedAt)"
+      @remove="onRemoveProject"
+      @add-task="(t: string) => detail && onCreateTask(detail.id, t)"
+      @add-task-detailed="() => detail && openTaskCreateFor(detail.id)"
+      @toggle-task="onToggleTask"
+      @edit-task="openTaskEdit"
+      @remove-task="onRemoveTask"
+      @convert-todo="onConvertTodo"
+      @convert-schedule="onConvertSchedule"
+      @unlink="onUnlink"
+    />
 
     <project-task-drawer
       v-model:show="drawerShow"

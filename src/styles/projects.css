@@ -37,20 +37,16 @@
 
 /* ---------- 项目页骨架 ---------- */
 .proj-tabs { display: flex; flex-direction: column; min-height: 0; }
-.proj-split { display: block; }
-/* 选中项目后左右分栏：网格吃剩余宽度，详情面板固定宽度，窄屏退回上下叠放 */
-.proj-split.has-detail { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 440px); gap: 16px; align-items: start; }
-.proj-split-main { min-width: 0; }
-.proj-split-side { min-width: 0; position: sticky; top: 0; }
 @media (max-width: 1180px) {
-  .proj-split.has-detail { grid-template-columns: minmax(0, 1fr); }
-  .proj-split-side { position: static; }
   .board-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
-/* 项目网格 */
+/* 项目网格：一屏只有卡片，点任意位置打开详情弹窗 */
 .proj-grid-wrap { display: flex; flex-direction: column; gap: 12px; }
 .proj-grid-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.proj-sort-hint { margin-left: auto; }
+.proj-card-hit { display: block; height: 100%; }
+.proj-card { height: 100%; }
 .proj-card-body { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 14px; align-items: center; cursor: pointer; }
 /* 进度环：n-progress type="circle" 没有 size 属性（height 只对 line 生效），
    按番茄钟卡同款做法给外层固定尺寸 + 自叠一层百分比文字 */
@@ -60,30 +56,40 @@
 .proj-meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .proj-tags { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 2px; }
 .proj-card-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.proj-card-menu { display: flex; align-items: center; }
 .proj-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 /* 项目色块：颜色来自用户设置，用内联 style 绑 background（本文件不写颜色字面量） */
 .proj-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--border-strong); }
 .proj-card.is-archived { opacity: 0.7; }
 
-/* ---------- 详情面板 ---------- */
-.proj-panel-wrap { display: flex; flex-direction: column; gap: 12px; }
-.proj-panel-head, .proj-tasks { display: block; }
-.proj-panel-title { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.proj-panel-actions { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
-.proj-panel-toolbar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
-.proj-panel-actions { display: flex; align-items: center; gap: 2px; margin-left: auto; }
-.proj-panel-body { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 14px; align-items: start; }
-.proj-panel-ring { display: flex; flex-direction: column; align-items: center; gap: 4px; }
-.proj-panel-desc { min-width: 0; }
-.proj-quick { width: 220px; }
+/* ---------- 详情弹窗 ---------- */
+.proj-detail-card { width: 880px; max-width: calc(100vw - 80px); }
+.proj-detail-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.proj-detail-actions { display: flex; align-items: center; gap: 6px; }
+.proj-detail-body { display: flex; flex-direction: column; gap: 4px; max-height: calc(100vh - 260px); overflow: auto; }
+.proj-detail-top { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 16px; align-items: start; }
+.proj-detail-ring { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.proj-detail-desc { min-width: 0; }
 
-/* 任务分组与行：标题吃剩余宽度，标记与操作各占定宽，行高密度与待办页接近 */
+/* 任务区：快速输入在右，行内只露勾选、标题、标记与「···」 */
+.proj-detail-tasks { display: flex; flex-direction: column; gap: 4px; }
+.proj-tasks-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.proj-tasks-add { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+.proj-quick-input { width: 260px; }
 .proj-task-group { display: flex; flex-direction: column; gap: 2px; margin-top: 8px; }
 .proj-task-group-head { display: flex; align-items: center; gap: 6px; padding: 2px 0; }
-.proj-task-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px; min-height: 32px; padding: 0 2px; }
+.proj-task-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: 32px; padding: 0 2px; }
+.proj-task-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.proj-task-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
 .proj-task-title { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; cursor: pointer; }
-.proj-task-flags { display: flex; align-items: center; gap: 6px; }
+.proj-task-due { white-space: nowrap; }
 .proj-task-ops { display: flex; align-items: center; gap: 2px; }
+.proj-task-row.is-done .proj-task-title { opacity: 0.65; }
+
+@media (max-width: 940px) {
+  .proj-detail-card { width: calc(100vw - 48px); max-width: calc(100vw - 48px); }
+  .proj-detail-top { grid-template-columns: minmax(0, 1fr); }
+}
 
 /* ---------- 表单与抽屉 ---------- */
 .proj-form-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
