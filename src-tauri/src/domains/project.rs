@@ -1906,7 +1906,7 @@ mod project_tests {
     #[test]
     fn convert_to_todo_then_todo_status_syncs_back() {
         let (dir, conn) = temp_db();
-        let proj = handle(&conn, "create", &json!({ "name": "移植测试项目" })).expect("建项目");
+        let proj = handle(&conn, "create", &json!({ "name": "移植测试项目", "startDate": "2026-01-01", "dueDate": "2026-12-31" })).expect("建项目");
         let pid = proj.get("id").and_then(|v| v.as_str()).unwrap().to_string();
 
         let task = handle(&conn, "createTask", &json!({ "projectId": pid, "title": "写方案" })).expect("建任务");
@@ -1936,7 +1936,7 @@ mod project_tests {
     #[test]
     fn convert_to_schedule_writes_time_back() {
         let (dir, conn) = temp_db();
-        let proj = handle(&conn, "create", &json!({ "name": "日程联动" })).expect("建项目");
+        let proj = handle(&conn, "create", &json!({ "name": "日程联动", "startDate": "2026-01-01", "dueDate": "2026-12-31" })).expect("建项目");
         let pid = proj.get("id").and_then(|v| v.as_str()).unwrap().to_string();
         let task = handle(&conn, "createTask", &json!({ "projectId": pid, "title": "开会" })).expect("建任务");
         let tid = task.get("id").and_then(|v| v.as_str()).unwrap().to_string();
@@ -1970,7 +1970,7 @@ mod project_tests {
     #[test]
     fn tags_attach_and_board_filters() {
         let (dir, conn) = temp_db();
-        let proj = s_of(handle(&conn, "create", &json!({ "name": "标签测试项目" })).unwrap().get("id"));
+        let proj = s_of(handle(&conn, "create", &json!({ "name": "标签测试项目", "startDate": "2026-01-01", "dueDate": "2026-12-31" })).unwrap().get("id"));
         let tag = create_tag(&conn, &json!({ "name": "紧急", "color": "#dc2626" })).unwrap();
         let tag_id = s_of(tag.get("tag").and_then(|t| t.get("id")));
         let task = create_task(
@@ -2012,7 +2012,7 @@ mod project_tests {
     #[test]
     fn focus_stats_count_linked_sessions() {
         let (dir, conn) = temp_db();
-        let proj = s_of(handle(&conn, "create", &json!({ "name": "专注测试" })).unwrap().get("id"));
+        let proj = s_of(handle(&conn, "create", &json!({ "name": "专注测试", "startDate": "2026-01-01", "dueDate": "2026-12-31" })).unwrap().get("id"));
         let task = handle(&conn, "createTask", &json!({ "projectId": proj, "title": "写代码" })).unwrap();
         let task_id = s_of(task.get("id"));
         let todo_id = s_of(handle(&conn, "convertToTodo", &json!({ "id": task_id })).unwrap().get("todoId"));
@@ -2039,7 +2039,7 @@ mod project_tests {
     #[test]
     fn archive_filters_out_of_list() {
         let (dir, conn) = temp_db();
-        let proj = handle(&conn, "create", &json!({ "name": "归档测试" })).expect("建项目");
+        let proj = handle(&conn, "create", &json!({ "name": "归档测试", "startDate": "2026-01-01", "dueDate": "2026-12-31" })).expect("建项目");
         let pid = proj.get("id").and_then(|v| v.as_str()).unwrap().to_string();
         handle(&conn, "archive", &json!({ "id": pid })).expect("归档");
 
@@ -2058,7 +2058,7 @@ mod project_tests {
     #[test]
     fn remove_project_keeps_converted_todo() {
         let (dir, conn) = temp_db();
-        let proj = handle(&conn, "create", &json!({ "name": "删除测试" })).expect("建项目");
+        let proj = handle(&conn, "create", &json!({ "name": "删除测试", "startDate": "2026-01-01", "dueDate": "2026-12-31" })).expect("建项目");
         let pid = proj.get("id").and_then(|v| v.as_str()).unwrap().to_string();
         let task = handle(&conn, "createTask", &json!({ "projectId": pid, "title": "留下我" })).expect("建任务");
         let tid = task.get("id").and_then(|v| v.as_str()).unwrap().to_string();

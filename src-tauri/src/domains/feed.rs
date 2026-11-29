@@ -256,7 +256,16 @@ fn items(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
          FROM feed_item i LEFT JOIN feed_source s ON s.id = i.source_id WHERE {} ORDER BY i.published_at DESC",
         where_.join(" AND ")
     );
-    Ok(Value::Array(db::query(conn, &sql, &args)?))
+    let mut rows = db::query(conn, &sql, &args)?;
+    // 旧数据里 summary 可能带着未解码的标签文本，列表里直接显示会很难看；读取时再剥一次。
+    for row in rows.iter_mut() {
+        if let Some(sum) = row.get("summary").and_then(|v| v.as_str()) {
+            if sum.contains('<') && sum.contains('>') {
+                row["summary"] = json!(crate::rss::strip_html(sum));
+            }
+        }
+    }
+    Ok(Value::Array(rows))
 }
 
 fn item_raw(conn: &Connection, id: &str) -> Result<Value, ApiError> {
@@ -270,6 +279,14 @@ fn detail(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
     let row = item_raw(conn, &id)?;
     let mut out = row.clone();
     let content = row.get("content").and_then(|v| v.as_str()).unwrap_or("");
+    // 兼容修复前入库的旧文章：当时实体化 HTML 没解码，content_html 为空、正文里直接是标签文本。
+    // 这里在读取时兜底，把带标签的正文当作 HTML 交给阅读器，不必等下一次抓取。
+    let html = row.get("contentHtml").and_then(|v| v.as_str()).unwrap_or("");
+    if html.trim().is_empty() && content.contains('<') && content.contains('>') {
+        out["contentHtml"] = json!(content);
+        out["content"] = json!(crate::rss::strip_html(content));
+    }
+    let content = out.get("content").and_then(|v| v.as_str()).unwrap_or("");
     let complete = content.chars().count() >= 600;
     out["fullText"] = json!(complete);
     out["fullFetchAt"] = row.get("fullFetchAt").cloned().unwrap_or(Value::Null);

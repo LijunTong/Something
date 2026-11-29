@@ -292,6 +292,16 @@ fn create(conn: &Connection, dto: &Value) -> Result<Value, ApiError> {
     })
 }
 
+/// 后台任务（天气播报等）写应用内通知的唯一入口：与用户手动创建共用同一张表，
+/// 前端通知中心照常展示、计数、标记已读。
+pub fn push_system(conn: &Connection, module: &str, title: &str, body: &str, level: &str) -> Result<String, ApiError> {
+    let v = create(
+        conn,
+        &json!({ "module": module, "title": title, "body": body, "level": level }),
+    )?;
+    Ok(v.as_str().unwrap_or_default().to_string())
+}
+
 fn remove(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
     let id = opt_str(p, "id").or_else(|| p.as_str().map(|s| s.to_string())).unwrap_or_default();
     db::with_tx(conn, |c| {

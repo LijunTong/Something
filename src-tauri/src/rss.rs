@@ -326,6 +326,9 @@ pub fn parse_items(xml: &str, fallback_time: i64) -> Vec<FeedItem> {
         let full = if encoded.is_empty() { pick_field(block, &["content"]) } else { encoded };
         let description = pick_field(block, &["description", "summary"]);
         let raw_full = if full.is_empty() { description.clone() } else { full };
+        // 不少源把正文 HTML 以实体形式塞在 description 里（&lt;p&gt;…），
+        // 不先解一层实体，usable_html 看不到真实标签，阅读器就会退回纯文本、把标签当文字显示。
+        let raw_full = decode_xml(&raw_full);
         let html = usable_html(&raw_full);
         let body = plain_to_paragraphs(&strip_html(&raw_full));
         let author = strip_html(&pick_field(block, &["dc:creator", "name", "author"]))
@@ -335,7 +338,7 @@ pub fn parse_items(xml: &str, fallback_time: i64) -> Vec<FeedItem> {
             .trim()
             .to_string();
         let summary_text = {
-            let s = strip_html(&description);
+            let s = strip_html(&decode_xml(&description));
             if s.is_empty() { body.clone() } else { s }
         };
         let summary: String = summary_text.chars().take(240).collect();
@@ -391,4 +394,33 @@ pub fn fetch_feed(url: &str, etag: Option<&str>, last_fetch_at: Option<i64>) -> 
         ));
     }
     Ok(FetchOutcome { not_modified: false, etag: etag_out, xml: resp.body })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 正文 HTML 以实体形式塞在 description 里时，要还原成真正的标签：
+    /// 既要有 content_html 走 iframe 渲染，也不能让纯文本里残留 <p> 字样。
+    #[test]
+    fn escaped_html_in_description_is_decoded() {
+        let xml = r#"<?xml version="1.0"?><rss><channel><item>
+            <title>标题</title><link>https://example.com/a</link>
+            <description>&lt;p&gt;第一段&lt;/p&gt;&lt;p&gt;第二段&lt;/p&gt;</description>
+        </item></channel></rss>"#;
+        let items = parse_items(xml, 0);
+        assert_eq!(items.len(), 1);
+        assert!(items[0].html.contains("<p>第一段</p>"), "html = {:?}", items[0].html);
+        let body = items[0].content.clone().unwrap_or_default();
+        assert!(body.contains("第一段") && body.contains("第二段"));
+        assert!(!body.contains("<p>"), "body 里不该出现标签：{:?}", body);
+    }
+
+    #[test]
+    fn cdata_html_is_kept_as_is() {
+        let xml = r#"<rss><channel><item><title>T</title><link>https://e.com/b</link>
+            <description><![CDATA[<div>原文</div>]]></description></item></channel></rss>"#;
+        let items = parse_items(xml, 0);
+        assert!(items[0].html.contains("<div>原文</div>"), "html = {:?}", items[0].html);
+    }
 }

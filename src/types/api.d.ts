@@ -91,7 +91,7 @@ export interface WeatherSetting {
   cacheMin: number; refreshMin?: number
   /** 设置面板里选中的认证方式，只影响表单展示 */
   authType?: 'jwt' | 'key'
-  offlineCache: boolean; alertPush: boolean; unit: 'C' | 'F'
+  offlineCache: boolean; alertPush: boolean; broadcast?: boolean; unit: 'C' | 'F'
   /** 凭据状态：apiKeySet/jwtSet 只表示是否已保存；apiKeyHint 只给尾号，私钥永不回显 */
   apiKeySet: boolean; apiKeyHint?: string; jwtSet?: boolean
   jwtMeta?: { developerId: string; projectId: string; keyId: string; privateKeySet: boolean } | null

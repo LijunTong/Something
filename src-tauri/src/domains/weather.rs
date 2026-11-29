@@ -250,6 +250,118 @@ fn cache_status(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
     }))
 }
 
+/// 定时播报的时间点：每天 9 / 12 / 17 / 20 点各一次（整点后的第一次检查触发）。
+pub const BROADCAST_HOURS: [i64; 4] = [9, 12, 17, 20];
+
+fn local_hour(ts: i64, off: i64) -> (i64, i64) {
+    let local = ts + off;
+    let day = local.div_euclid(86_400_000);
+    let hour = local.rem_euclid(86_400_000) / 3_600_000;
+    (day, hour)
+}
+
+/// 一条播报的正文：城市、实况、今日高低温、降水概率、风力。
+fn broadcast_text(snap: &Value) -> String {
+    let name = snap.get("name").and_then(|v| v.as_str()).unwrap_or("");
+    let now = snap.get("now").cloned().unwrap_or_else(|| json!({}));
+    let today = snap
+        .get("daily")
+        .and_then(|v| v.as_array())
+        .and_then(|a| a.first())
+        .cloned()
+        .unwrap_or_else(|| json!({}));
+    let temp = now.get("temp").map(|v| v.to_string()).unwrap_or_else(|| "—".into());
+    let cond = now.get("cond").and_then(|v| v.as_str()).unwrap_or("—");
+    let wind = now.get("wind").and_then(|v| v.as_str()).unwrap_or("");
+    let hi = today.get("hi").map(|v| v.to_string()).unwrap_or_else(|| "—".into());
+    let lo = today.get("lo").map(|v| v.to_string()).unwrap_or_else(|| "—".into());
+    let pop = today.get("pop").map(|v| v.to_string()).unwrap_or_else(|| "0".into());
+    let alerts = snap.get("alerts").and_then(|v| v.as_array()).map(|a| a.len()).unwrap_or(0);
+    let mut text = format!("{name} {cond} {temp}°C，今天 {lo}~{hi}°C，降水概率 {pop}%");
+    if !wind.is_empty() {
+        text.push_str("，");
+        text.push_str(wind);
+    }
+    if alerts > 0 {
+        text.push_str(&format!("；有 {alerts} 条天气预警"));
+    }
+    text
+}
+
+/// 定时播报：到点生成一条应用内通知（module=weather），同一小时只发一次。
+/// 优先用缓存出稿（不因断网哑火），缓存缺失才真正请求一次天气接口。
+pub fn broadcast_tick(conn: &Connection) -> Result<Option<String>, ApiError> {
+    broadcast_tick_at(conn, db::now_ms())
+}
+
+/// 与 broadcast_tick 相同，但用传入的毫秒时间（单元测试可注入 9:00）。
+pub fn broadcast_tick_at(conn: &Connection, now: i64) -> Result<Option<String>, ApiError> {
+    let all = crate::domains::settings::read_all(conn)?;
+    let weather = all.get("weather").cloned().unwrap_or_else(|| json!({}));
+    let notify = all.get("notify").cloned().unwrap_or_else(|| json!({}));
+    if !weather.get("broadcast").and_then(|v| v.as_bool()).unwrap_or(true) {
+        return Ok(None);
+    }
+    if !notify.get("weather").and_then(|v| v.as_bool()).unwrap_or(true) {
+        return Ok(None);
+    }
+
+    let off = db::scalar_i64(
+        conn,
+        "SELECT CAST((julianday('now','localtime') - julianday('now')) * 86400000 AS INTEGER)",
+        &[],
+    )
+    .unwrap_or(0);
+    let (day, hour) = local_hour(now, off);
+    if !BROADCAST_HOURS.contains(&hour) {
+        return Ok(None);
+    }
+    let marker = day * 100 + hour;
+    let last = db::query_one(
+        conn,
+        "SELECT value FROM app_setting WHERE key = 'weatherBroadcastAt'",
+        &[],
+    )?;
+    if let Some(row) = last {
+        let raw = row.get("value").and_then(|v| v.as_str()).unwrap_or("0");
+        if raw.trim().parse::<i64>().unwrap_or(0) == marker {
+            return Ok(None);
+        }
+    }
+
+    // 家庭城市优先；一个城市都没有时不发（不知道报哪里的天气）
+    let Some(city) = db::query_one(
+        conn,
+        "SELECT * FROM weather_city ORDER BY is_home DESC, sort ASC, rowid ASC LIMIT 1",
+        &[],
+    )? else {
+        return Ok(None);
+    };
+    let city_id = city.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
+    if city_id.is_empty() {
+        return Ok(None);
+    }
+
+    let snap = match read_cache(conn, &city_id)? {
+        Some((data, at)) => snapshot_view(&city, &data, at, true, None),
+        None => match fetch(conn, &json!({ "cityId": city_id })) {
+            Ok(s) => s,
+            // 没缓存又没配置凭据/断网：这一小时不发，避免推一条「—°C」的空播报
+            Err(_) => return Ok(None),
+        },
+    };
+
+    let title = format!("天气播报 · {:02}:00", hour);
+    let body = broadcast_text(&snap);
+    crate::domains::notification::push_system(conn, "weather", &title, &body, "normal")?;
+    db::exec(
+        conn,
+        "INSERT OR REPLACE INTO app_setting (key,value) VALUES ('weatherBroadcastAt', ?)",
+        &[db::arg(Some(marker.to_string()))],
+    )?;
+    Ok(Some(body))
+}
+
 pub fn handle(conn: &Connection, method: &str, p: &Value) -> Result<Value, ApiError> {
     match method {
         "cities" => cities(conn),
@@ -295,6 +407,61 @@ mod tests {
         std::fs::create_dir_all(&dir).expect("建临时目录");
         let (conn, _applied) = db::open(&dir.join("toolkit.db")).expect("开临时库");
         (dir, conn)
+    }
+
+    #[test]
+    fn broadcast_fires_once_per_slot() {
+        let (dir, conn) = temp_db();
+
+        let city = add_city(&conn, &json!({ "name": "测试城" })).expect("加城市");
+        let city_id = city.get("id").and_then(|v| v.as_str()).expect("城市 id").to_string();
+        conn.execute("UPDATE weather_city SET is_home = 1 WHERE id = ?", rusqlite::params![city_id]).unwrap();
+        write_cache(
+            &conn,
+            &city_id,
+            &json!({
+                "now": { "temp": 26, "cond": "晴", "wind": "东风 2 级" },
+                "hourly": [],
+                "daily": [{ "hi": 30, "lo": 20, "pop": 10 }],
+                "aqi": { "num": 30, "level": "优" },
+                "indices": [],
+                "alerts": [],
+                "meta": {}
+            }),
+        )
+        .expect("写缓存");
+
+        let off = db::scalar_i64(
+            &conn,
+            "SELECT CAST((julianday('now','localtime') - julianday('now')) * 86400000 AS INTEGER)",
+            &[],
+        )
+        .unwrap_or(0);
+        // 本地时间当天 09:00 对应的毫秒时间戳：第三方时区偏移也要算进去
+        let local_day = (db::now_ms() + off).div_euclid(86_400_000);
+        let nine = local_day * 86_400_000 + 9 * 3_600_000 - off;
+
+        let text = broadcast_tick_at(&conn, nine).expect("播报应成功").expect("9 点要发一条");
+        assert!(text.contains("测试城"), "正文带城市：{text}");
+        assert!(text.contains("晴") && text.contains("26"), "正文带实况：{text}");
+        assert!(broadcast_tick_at(&conn, nine + 60_000).unwrap().is_none(), "同一小时只发一次");
+        assert!(broadcast_tick_at(&conn, nine + 3 * 3_600_000).unwrap().is_some(), "12 点再发一条");
+
+        let rows = db::query(&conn, "SELECT module, title, body FROM notification ORDER BY created_at ASC", &[]).unwrap();
+        assert_eq!(rows.len(), 2, "两条通知落库");
+        assert_eq!(rows[0].get("module").and_then(|v| v.as_str()), Some("weather"));
+
+        // 通知 › 天气 关掉后不再推送
+        conn.execute(
+            "INSERT OR REPLACE INTO app_setting (key,value) VALUES ('notify', ?)",
+            rusqlite::params![json!({ "weather": false }).to_string()],
+        )
+        .unwrap();
+        conn.execute("DELETE FROM app_setting WHERE key = 'weatherBroadcastAt'", []).unwrap();
+        assert!(broadcast_tick_at(&conn, nine).unwrap().is_none(), "关掉开关后不推");
+
+        drop(conn);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

@@ -20,7 +20,7 @@ fn defaults() -> Value {
         "backup": { "auto": true, "path": "", "freq": "每天", "encrypted": false, "passwordSet": false, "keep": 10, "lastAt": null, "lastFile": null },
         "weather": {
             "source": "qweather", "host": "", "geoHost": "", "cacheMin": 5, "refreshMin": 5, "authType": "jwt",
-            "offlineCache": true, "alertPush": true, "unit": "C",
+            "offlineCache": true, "alertPush": true, "broadcast": true, "unit": "C",
             "apiKeySet": false, "apiKeyHint": "", "jwtSet": false, "jwtMeta": null, "authMode": "none"
         },
         "feed": { "defaultInterval": 360, "keepContent": true },
@@ -68,7 +68,8 @@ fn stored(conn: &Connection, key: &str) -> Result<Option<Value>, ApiError> {
     }))
 }
 
-fn read_all(conn: &Connection) -> Result<Value, ApiError> {
+/// 后台线程（天气播报等）读整份设置用；只读、不写入。
+pub fn read_all(conn: &Connection) -> Result<Value, ApiError> {
     let base = defaults();
     let mut out: Map<String, Value> = base.as_object().cloned().unwrap_or_default();
     let rows = db::query(conn, "SELECT key, value FROM app_setting", &[])?;

@@ -76,6 +76,10 @@ fn data_dir() -> PathBuf {
 /// 用户看到的第一帧就是骨架，而不是一片还没上内容的纯色底。
 #[tauri::command]
 fn boot_ready(app: tauri::AppHandle) {
+    // 无头探针实例（TK_PROBE_HIDDEN=1）不显示窗口，避免抢用户正在用的界面
+    if std::env::var("TK_PROBE_HIDDEN").ok().as_deref() == Some("1") {
+        return;
+    }
     if let Some(win) = app.get_webview_window("main") {
         let _ = win.show();
         let _ = win.set_focus();
@@ -166,13 +170,19 @@ fn main() {
             windows_sys::Win32::UI::HiDpi::DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2,
         );
     }
-    tauri::Builder::default()
+    // 无头探针实例：不注册单实例、不建托盘、不显示窗口，跑完直接退出。
+    // 只在测试脚本里设 TK_PROBE_HIDDEN=1 时生效，正常启动行为不变。
+    let probe_hidden = std::env::var("TK_PROBE_HIDDEN").ok().as_deref() == Some("1");
+    let mut builder = tauri::Builder::default();
+    if !probe_hidden {
         // 单实例：开机启动拉起后又手动点图标时，第二个进程立刻退出并把已有窗口拉到前面
         // （否则会出现两个托盘图标、两套挂件，两个进程共用一个库）
-        .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
+        builder = builder.plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
             tray::show_main(app);
-        }))
-        .setup(|app| {
+        }));
+    }
+    builder
+        .setup(move |app| {
             let dir = data_dir();
             let db_file = dir.join("toolkit.db");
             db::backup_if_needed(&db_file);
@@ -207,7 +217,9 @@ fn main() {
             autostart::migrate_legacy();
 
             // 托盘：菜单（各功能入口 + 数字角标）+ 角标图标 + 开机启动开关
-            tray::init(&handle)?;
+            if !probe_hidden {
+                tray::init(&handle)?;
+            }
 
             // MCP 服务：设置里启用过就随应用启动（端口被占用只记录错误，不影响主界面）
             {
@@ -278,7 +290,7 @@ fn main() {
             // 下面留一个兜底，页面脚本因资源错误没跑起来时照样显示。
             // 兜底不能太短：dev 下首次编译依赖后 index.html 首帧要 3 秒左右才画出来，
             // 1.5 秒就 show 会正好卡在「纯色底」那一段，就是用户说的闪一下。
-            if !std::env::args().any(|a| a == "--autostart") {
+            if !probe_hidden && !std::env::args().any(|a| a == "--autostart") {
                 match app.get_webview_window("main") {
                     Some(win) => {
                         std::thread::spawn(move || {
@@ -291,6 +303,23 @@ fn main() {
                     }
                     None => tray::show_main(&handle),
                 }
+            }
+
+            // 天气播报：每天 9 / 12 / 17 / 20 点各一次（整点后一分钟内落到通知中心）。
+            // 与自动备份分开线程：播报要读缓存/偶尔联网，不能拖慢备份或界面。
+            {
+                let handle_bg = handle.clone();
+                std::thread::spawn(move || loop {
+                    let state = handle_bg.state::<AppState>();
+                    let sent = match state.conn.lock() {
+                        Ok(conn) => crate::domains::weather::broadcast_tick(&conn).ok().flatten(),
+                        Err(_) => None,
+                    };
+                    if let Some(text) = sent {
+                        eprintln!("[weather] broadcast {}", text);
+                    }
+                    std::thread::sleep(std::time::Duration::from_secs(60));
+                });
             }
 
             // 托盘/任务栏角标每秒对齐一次：番茄钟专注中要逐秒倒数，

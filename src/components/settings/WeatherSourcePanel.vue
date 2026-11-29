@@ -336,6 +336,11 @@ onMounted(async () => {
       <n-switch :value="settings.weather.offlineCache" @update:value="(v: boolean) => patch({ offlineCache: v })" />
     </div>
     <div class="set-field">
+      <span class="set-field-key">天气播报</span>
+      <n-switch :value="settings.weather.broadcast !== false" @update:value="(v: boolean) => patch({ broadcast: v })" />
+    </div>
+    <p class="set-muted">每天 9:00 / 12:00 / 17:00 / 20:00 各推一条播报，落进通知中心；「通知 › 天气」关掉后不再推送。</p>
+    <div class="set-field">
       <span class="set-field-key">天气预警本地推送</span>
       <n-switch :value="settings.weather.alertPush" @update:value="(v: boolean) => patch({ alertPush: v })" />
     </div>
