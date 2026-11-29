@@ -74,7 +74,11 @@
    允许换行会把圆环与按钮往下挤，挂件 340px 高度直接出滚动条（AGENTS 反面清单 7 的同源问题）。 */
 .hc-bound strong { width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .hc-timer-row { display: grid; grid-template-columns: minmax(0, 132px); justify-content: center; gap: 8px; margin-top: 6px; }
-.hc-tomatoes { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; row-gap: 4px; flex-wrap: wrap; }
+/* 番茄进度行在 #footer 里（与其它卡片脚注同一位置）：flex 铺满页脚宽度，左右各一条信息。
+   圆点容器也放这里：挂件窗口只加载 cards.css，之前这条写在 home.css，
+   挂件里的圆点没有 flex 容器、又被压成 inline，结果一个都看不见。 */
+.hc-tomatoes { display: flex; align-items: center; justify-content: space-between; gap: 8px; row-gap: 4px; flex-wrap: wrap; }
+.hc-tomato-dots { display: inline-flex; align-items: center; gap: 3px; }
 .hc-tomatoes > span { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
 /* 信息流卡 */
 .hc-feed-item { padding: 6px 0; }

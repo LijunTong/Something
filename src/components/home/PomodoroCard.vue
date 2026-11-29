@@ -217,21 +217,24 @@ onBeforeUnmount(() => { if (timer) clearInterval(timer) })
       <n-button v-else size="small" type="primary" block @click="resume">继续</n-button>
     </div>
 
-    <!-- 番茄进度：每个目标一个圆点，完成填橙、未完成留灰槽（n-tag 在这里只是重复的状态块，已收敛） -->
-    <div class="hc-tomatoes">
-      <span>
-        <span class="hc-tomato-dots" :aria-label="'今日 ' + doneCount + ' / 目标 ' + goal">
-          <i
-            v-for="n in Math.max(goal, 1)"
-            :key="n"
-            class="hc-dot"
-            :class="n <= doneCount ? 'is-warn' : 'is-empty'"
-          />
+    <!-- 番茄进度：每个目标一个圆点，完成填橙、未完成留灰槽（n-tag 在这里只是重复的状态块，已收敛）。
+         和其它 7 张卡一样放进 #footer，贴在卡片底缘，不再浮在内容区中间。 -->
+    <template #footer>
+      <div class="hc-tomatoes">
+        <span>
+          <span class="hc-tomato-dots" :aria-label="'今日 ' + doneCount + ' / 目标 ' + goal">
+            <i
+              v-for="n in Math.max(goal, 1)"
+              :key="n"
+              class="hc-dot"
+              :class="n <= doneCount ? 'is-warn' : 'is-empty'"
+            />
+          </span>
+          <span class="hc-muted">今日 {{ doneCount }} 个番茄</span>
         </span>
-        <span class="hc-muted">今日 {{ doneCount }} 个番茄</span>
-      </span>
-      <span class="hc-muted">目标 {{ goal }} 个 · {{ stats?.minutes ?? 0 }} 分钟</span>
-    </div>
+        <span class="hc-muted">目标 {{ goal }} 个 · {{ stats?.minutes ?? 0 }} 分钟</span>
+      </div>
+    </template>
   </n-card>
 
   <n-modal v-model:show="showConfig" to="body" preset="card" style="width:420px" title="时长设置">

@@ -38,8 +38,6 @@
 .home-grid .vgl-item:focus-within .vgl-item__resizer { opacity: 1; }
 .home-grid.is-locked .vgl-item__resizer { opacity: 0; }
 
-.hc-tomato-dots { display: inline-flex; align-items: center; gap: 3px; }
-
 
 
 /* 列数断点在 src/composables/useHomeLayout.ts（1180/860），由 Home.vue 写入 --home-cols，
