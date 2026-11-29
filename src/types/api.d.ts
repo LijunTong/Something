@@ -291,6 +291,7 @@ export interface Api {
     update(dto: Partial<TodoRow> & { id: string }): Promise<IpcResult<TodoRow>>
     toggle(id: string): Promise<IpcResult<TodoRow>>
     remove(id: string): Promise<IpcResult<boolean>>
+    removeMany(dto: { ids: string[] }): Promise<IpcResult<{ count: number }>>
     reorder(ids: string[]): Promise<IpcResult<boolean>>
     addSubtask(dto: { todoId: string; title: string }): Promise<IpcResult<TodoRow>>
     toggleSubtask(id: string): Promise<IpcResult<TodoRow>>

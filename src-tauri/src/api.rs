@@ -3,6 +3,11 @@
 use crate::db::ApiError;
 use serde_json::{json, Value};
 
+/// 允许「只传一个 id」简写参数的域；其余域必须显式传对象。
+const SCALAR_ID_DOMAINS: &[&str] = &[
+    "todo", "project", "schedule", "notification", "weather", "report", "pomodoro", "feed", "mail",
+];
+
 pub fn envelope(r: Result<Value, ApiError>) -> Value {
     match r {
         Ok(v) => json!({ "ok": true, "data": v }),
@@ -18,7 +23,15 @@ pub fn api_call(
     method: String,
     params: Option<Value>,
 ) -> Value {
-    let p = params.unwrap_or(Value::Null);
+    // 前端桥有的方法按位置传 id（bridge().todo.removeList(id)），到了这里就是一个裸字符串；
+    // 统一折成 { id } 再进各 domain，免得每个 handler 都要兼容标量。
+    // settings/system/log 这类按 key 取值的域不在此列。
+    let p = match params {
+        Some(Value::String(s)) if SCALAR_ID_DOMAINS.contains(&domain.as_str()) => json!({ "id": s }),
+        Some(Value::Number(n)) if SCALAR_ID_DOMAINS.contains(&domain.as_str()) => json!({ "id": n }),
+        Some(v) => v,
+        None => Value::Null,
+    };
     let r = match domain.as_str() {
         "window" => crate::domains::window::handle(&app, &method, &p),
         "system" => crate::domains::system::handle(&app, &state, &method, &p),

@@ -1174,7 +1174,21 @@ fn tasks_of(conn: &Connection, project_id: &str) -> Result<Vec<Value>, ApiError>
     )?;
     let mut rows = rows;
     attach_tags(conn, &mut rows)?;
+    mark_links(&mut rows);
     Ok(rows)
+}
+
+/// 详情/看板里的任务行要带上 hasTodo / hasSchedule，前端据此把「转为待办」换成「已转待办」。
+/// 之前只有单条 task_row 计算这两个标记，列表接口没算，菜单永远显示可转，点了以为没成功。
+fn mark_links(rows: &mut [Value]) {
+    for r in rows.iter_mut() {
+        let has_todo = r.get("todoId").map(|v| !v.is_null()).unwrap_or(false);
+        let has_schedule = r.get("scheduleId").map(|v| !v.is_null()).unwrap_or(false);
+        if let Some(obj) = r.as_object_mut() {
+            obj.insert("hasTodo".into(), json!(has_todo));
+            obj.insert("hasSchedule".into(), json!(has_schedule));
+        }
+    }
 }
 
 fn get_project(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
@@ -1597,6 +1611,7 @@ fn board(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
         sql.push_str(" ORDER BY t.sort ASC, t.due_at IS NULL, t.due_at ASC, t.created_at DESC");
         let mut rows = db::query(conn, &sql, &params)?;
         attach_tags(conn, &mut rows)?;
+        mark_links(&mut rows);
         columns.push(json!({ "status": status, "tasks": rows }));
     }
     Ok(json!({
@@ -1611,7 +1626,17 @@ fn convert_to_todo(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
     let id = s_of(p.get("id"));
     let task = task_row(conn, &id)?;
     if let Some(existing) = task.get("todoId").and_then(|v| v.as_str()) {
-        return Ok(json!({ "todoId": existing, "task": task }));
+        // 关联的待办被删掉后 todo_id 会被置空；但历史脏数据可能还挂着一个不存在的 id，
+        // 这时要重新建待办，而不是直接把陈旧 id 返回给前端。
+        let alive = db::scalar_i64(conn, "SELECT COUNT(*) FROM todo WHERE id = ?", &[json!(existing)])?;
+        if alive > 0 {
+            return Ok(json!({ "todoId": existing, "task": task }));
+        }
+        db::exec(
+            conn,
+            "UPDATE project_task SET todo_id = NULL WHERE id = ?",
+            &[json!(id.clone())],
+        )?;
     }
     let status = match s_of(task.get("status")).as_str() {
         "已完成" => "已完成",

@@ -128,6 +128,13 @@ export const useAppStore = defineStore('app', {
       await this.refreshTodos()
     },
 
+    /** 批量删除待办，返回实际删除条数 */
+    async removeTodos(ids: string[]) {
+      const res = await call(() => bridge().todo.removeMany({ ids }), { count: 0 })
+      await this.refreshTodos()
+      return res
+    },
+
     /** 新建清单（同名会复用已有清单），返回落库后的清单行 */
     async createTodoList(name: string) {
       const row = await call(() => bridge().todo.createList({ name }), null as TodoListRow | null)

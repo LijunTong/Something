@@ -329,6 +329,31 @@ pub fn handle(conn: &Connection, method: &str, p: &Value) -> Result<Value, ApiEr
             let _ = close_pomodoro_for_task(conn, &id);
             Ok(json!(true))
         }
+        // 批量删除：一次事务删完，返回实际删掉的条数；项目任务的 todo_id 由外键 ON DELETE SET NULL 自动解除
+        "removeMany" => {
+            let ids: Vec<String> = match p.get("ids") {
+                Some(Value::Array(arr)) => arr
+                    .iter()
+                    .filter_map(|v| v.as_str().map(|s| s.to_string()))
+                    .filter(|s| !s.is_empty())
+                    .collect(),
+                _ => Vec::new(),
+            };
+            if ids.is_empty() {
+                return Err(ApiError::invalid("请选择要删除的待办"));
+            }
+            let n = db::with_tx(conn, |tx| {
+                let mut n: i64 = 0;
+                for id in &ids {
+                    n += db::exec(tx, "DELETE FROM todo WHERE id = ?", &[json!(id)])? as i64;
+                }
+                Ok(n)
+            })?;
+            for id in &ids {
+                let _ = close_pomodoro_for_task(conn, id);
+            }
+            Ok(json!({ "count": n }))
+        }
         "reorder" => {
             let ids = p.get("ids").cloned().unwrap_or(json!([]));
             db::with_tx(conn, |tx| {

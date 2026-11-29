@@ -196,6 +196,51 @@ function openTask(t: TodoRow) {
   void loadScheduleTitle(t.scheduleId)
 }
 
+/* ---------- 批量删除 ---------- */
+const batchMode = ref(false)
+const picked = ref<Set<string>>(new Set())
+
+function toggleBatch() {
+  batchMode.value = !batchMode.value
+  picked.value = new Set()
+}
+
+const allPicked = computed(() => visible.value.length > 0 && visible.value.every((t) => picked.value.has(t.id)))
+const somePicked = computed(() => visible.value.some((t) => picked.value.has(t.id)))
+
+function togglePick(id: string, on: boolean) {
+  const next = new Set(picked.value)
+  if (on) next.add(id)
+  else next.delete(id)
+  picked.value = next
+}
+
+function togglePickAll(on: boolean) {
+  picked.value = on ? new Set(visible.value.map((t) => t.id)) : new Set()
+}
+
+function askRemovePicked() {
+  const ids = Array.from(picked.value)
+  if (!ids.length) return
+  dialog.warning({
+    title: '删除待办',
+    content: '将删除选中的 ' + ids.length + ' 条待办，删除后无法恢复（已关联的项目任务会解除关联）。',
+    positiveText: '删除',
+    negativeText: '取消',
+    onPositiveClick: async () => {
+      try {
+        const r = await store.removeTodos(ids)
+        message.success('已删除 ' + r.count + ' 条待办')
+        picked.value = new Set()
+        if (!visible.value.length) batchMode.value = false
+      } catch (e) {
+        log.exception('todo.removeMany', e)
+        message.error('批量删除失败：' + ((e as Error).message || '未知错误'))
+      }
+    }
+  })
+}
+
 /** 深链定位：先放开展清单一层筛选，再打开详情抽屉并滚动高亮目标行。 */
 async function applyFocus(id: string): Promise<void> {
   const key = String(id || '')
@@ -590,6 +635,13 @@ watch(activeListId, () => { void refreshPlanMeta() })
 
           <div class="td-filters">
             <n-button v-for="f in filters" :key="f" size="tiny" round :type="filter === f ? 'primary' : 'default'" @click="filter = f">{{ f }}</n-button>
+            <n-button size="tiny" round :type="batchMode ? 'primary' : 'default'" @click="toggleBatch">{{ batchMode ? '退出批量' : '批量' }}</n-button>
+          </div>
+
+          <div v-if="batchMode" class="td-batch">
+            <n-checkbox :checked="allPicked" :indeterminate="somePicked && !allPicked" @update:checked="togglePickAll">全选</n-checkbox>
+            <n-text depth="3">已选 {{ picked.size }} 条</n-text>
+            <n-button size="tiny" type="error" secondary :disabled="!picked.size" @click="askRemovePicked">删除所选</n-button>
           </div>
 
           <div class="td-list">
@@ -599,9 +651,12 @@ watch(activeListId, () => { void refreshPlanMeta() })
               class="td-row"
               :class="{ done: t.status === '已完成', selected: t.id === selectedId, 'focus-flash': highlightId === t.id }"
               :data-focus-id="t.id"
-              @click="openTask(t)"
+              @click="batchMode ? togglePick(t.id, !picked.has(t.id)) : openTask(t)"
             >
               <div class="td-task">
+                <span v-if="batchMode" class="td-pick" @click.stop>
+                  <n-checkbox :checked="picked.has(t.id)" @update:checked="(v: boolean) => togglePick(t.id, v)" />
+                </span>
                 <span @click.stop><n-checkbox :checked="t.status === '已完成'" @update:checked="onToggle(t)" /></span>
                 <span class="td-title">{{ t.title }}</span>
               </div>
