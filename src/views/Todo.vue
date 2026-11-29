@@ -142,7 +142,6 @@ const quadOf = (t: TodoRow | null) => quadrantOf(t?.priority)
 
 const draggingId = ref<string | null>(null)
 const overQuadrant = ref<Priority | null>(null)
-let dragEndedAt = 0
 
 function onDragStart(t: TodoRow, ev: DragEvent) {
   draggingId.value = t.id
@@ -155,8 +154,6 @@ function onDragStart(t: TodoRow, ev: DragEvent) {
 function onDragEnd() {
   draggingId.value = null
   overQuadrant.value = null
-  // 拖放结束后浏览器还会补一次 click，200ms 内忽略，避免「拖一下就弹出编辑框」
-  dragEndedAt = Date.now()
 }
 
 async function onDrop(q: Priority, ev: DragEvent) {
@@ -174,12 +171,6 @@ async function onDrop(q: Priority, ev: DragEvent) {
     log.exception('todo.moveQuadrant', e)
     message.error('移动失败：' + ((e as Error).message || '未知错误'))
   }
-}
-
-/** 卡片本体：打开编辑弹窗；刚拖过的忽略。「详情」按钮单独开抽屉 */
-function onQuadClick(t: TodoRow) {
-  if (Date.now() - dragEndedAt < 200) return
-  openEdit(t)
 }
 
 /** 详情抽屉改「重要 / 紧急」→ 组合成四象限值 */
@@ -790,7 +781,7 @@ watch(activeListId, () => { void refreshPlanMeta() })
                   <n-text depth="3" class="td-quad-hint">{{ QUADRANT_HINT[q] }}</n-text>
                   <span class="td-quad-count">{{ quadTodos(q).length }}</span>
                 </div>
-                <div class="td-quad-body">
+                <div class="td-quad-body" :class="{ 'is-empty': !quadTodos(q).length }">
                   <div
                     v-for="t in quadTodos(q)"
                     :key="t.id"
@@ -799,7 +790,6 @@ watch(activeListId, () => { void refreshPlanMeta() })
                     draggable="true"
                     @dragstart="onDragStart(t, $event)"
                     @dragend="onDragEnd"
-                    @click="onQuadClick(t)"
                   >
                     <div class="td-qcard-top">
                       <span @click.stop><n-checkbox :checked="t.status === '已完成'" @update:checked="onToggle(t)" /></span>

@@ -86,8 +86,19 @@
 .td-quad-name { font-size: var(--fs-12); font-weight: 600; }
 .td-quad-hint { font-size: var(--fs-11); }
 .td-quad-count { margin-left: auto; font-size: var(--fs-11); }
-.td-quad-body { display: flex; flex: 1 1 auto; flex-direction: column; gap: 6px; min-height: 0; overflow-y: auto; padding-right: 2px; }
-.td-qcard { display: flex; flex-direction: column; gap: 4px; padding: 8px 9px; border-radius: 8px; background: var(--surface); cursor: pointer; }
+.td-quad-body { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; flex: 1 1 auto; gap: 8px; min-height: 0; overflow-y: auto; padding-right: 2px; }
+/* 宽屏时每格排三列，窄屏仍是两列 */
+@media (min-width: 1500px) { .td-quad-body { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+/* 空态在区块内垂直居中，而不是贴在顶部 */
+.td-quad-body.is-empty { display: flex; align-items: center; justify-content: center; }
+.td-qcard { display: flex; flex-direction: column; gap: 4px; padding: 8px 9px; border-radius: 8px; background: var(--surface); cursor: grab; }
+/* 卡片只用于拖拽与勾选，点开详情走右侧「详情」按钮 */
+/* 卡片底色跟随所在象限的强调色（令牌在 App.vue 的 palette() 里生成），拖拽中显示抓取手势 */
+.td-quad-cell.quad-1 .td-qcard { background: var(--quad-1-card); }
+.td-quad-cell.quad-2 .td-qcard { background: var(--quad-2-card); }
+.td-quad-cell.quad-3 .td-qcard { background: var(--quad-3-card); }
+.td-quad-cell.quad-4 .td-qcard { background: var(--quad-4-card); }
+.td-qcard:active { cursor: grabbing; }
 .td-qcard.is-dragging { opacity: .45; }
 .td-qcard-top { display: flex; align-items: flex-start; gap: 6px; min-width: 0; }
 /* 标题最多两行，超出省略：四象限里卡片高度要稳定，不能因标题长短参差 */
