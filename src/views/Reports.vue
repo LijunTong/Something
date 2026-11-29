@@ -56,11 +56,12 @@ const blocks = computed<Block[]>(() => toBlocks(autoText.value))
  * 左侧预览 = 自动汇总 + 人工补充。
  * 直接取输入框里的草稿（不是已保存值），所以边写边看、保存后也立刻在同一处显示；
  * 自动汇总重新生成时它跟着换，但补充内容仍保留在右侧输入框里。
+ * 补充内容按纯文本原样呈现（一个 pre-wrap 段落），换行与空行跟右侧输入框完全一致。
  */
 const previewBlocks = computed<Block[]>(() => {
   const draft = manual.value.trim()
   if (!draft) return blocks.value
-  return [...blocks.value, { type: 'h2', text: '补充' }, ...toBlocks(draft)]
+  return [...blocks.value, { type: 'h2', text: '补充' }, { type: 'p', text: draft }]
 })
 const periodText = computed(() => {
   const row = current.value
@@ -236,7 +237,7 @@ onMounted(async () => {
               <span class="rp-dot" />
               <n-text>{{ b.text }}</n-text>
             </div>
-            <n-text v-else depth="2">{{ b.text }}</n-text>
+            <n-text v-else depth="2" class="rp-line">{{ b.text }}</n-text>
           </template>
         </div>
       </n-card>

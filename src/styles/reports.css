@@ -34,6 +34,8 @@
   align-items: stretch;
   height: calc(100vh - 320px);
   min-height: 300px;
+  /* 与下方「历史」卡片拉开间距（卡片自带 margin-bottom，只补上边这一处） */
+  margin-bottom: 12px;
 }
 
 .rp-pane {
@@ -81,6 +83,14 @@
 /* 报告正文是纯文本 Markdown 预览：保留换行与缩进，不做 HTML 渲染 */
 .rp-pre {
   margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* 段落块：Naive UI 的 n-text 默认是 inline，逐行渲染会连成一段，
+   这里按行独占一行，并保留人工补充里的换行与空行（与右侧输入框一致）。 */
+.rp-line {
+  display: block;
   white-space: pre-wrap;
   word-break: break-word;
 }
