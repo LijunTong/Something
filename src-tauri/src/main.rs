@@ -221,8 +221,11 @@ fn main() {
             // 旧 Electron 版留下的开机启动项先迁到新值名（保住用户原本的意图）
             autostart::migrate_legacy();
 
-            // 托盘：菜单（各功能入口 + 数字角标）+ 角标图标 + 开机启动开关
-            if !probe_hidden {
+            // 托盘：菜单（各功能入口 + 数字角标）+ 角标图标 + 开机启动开关。
+            // 无头探针默认不建托盘（不打扰任务栏），需要验证托盘时用 TK_PROBE_TRAY=1 打开。
+            let want_tray =
+                !probe_hidden || std::env::var("TK_PROBE_TRAY").ok().as_deref() == Some("1");
+            if want_tray {
                 tray::init(&handle)?;
             }
 

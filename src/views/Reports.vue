@@ -4,7 +4,7 @@
 // 人工补充单独存一列，重新汇总不会冲掉；导出时两者拼成一份 Markdown 落到数据目录 exports/。
 import { computed, onMounted, ref, watch } from 'vue'
 import {
-  NButton, NCard, NEmpty, NH2, NH3, NInput, NModal, NRadioButton, NRadioGroup, NScrollbar, NTag, NText, useMessage
+  NButton, NCard, NEmpty, NH2, NH3, NInput, NModal, NRadioButton, NRadioGroup, NTag, NText, useMessage
 } from 'naive-ui'
 import Shell from '@/components/Shell.vue'
 import { call, hasBridge } from '@/lib/ipc'
@@ -226,20 +226,20 @@ onMounted(async () => {
             <n-tag size="small" :bordered="false" round>{{ periodText }}</n-tag>
           </div>
         </template>
-        <n-scrollbar style="max-height: calc(100vh - 300px)">
-          <div class="rp-doc">
-            <template v-for="(b, i) in previewBlocks" :key="i">
-              <n-h2 v-if="b.type === 'h1'" class="rp-h1">{{ b.text }}</n-h2>
-              <n-h3 v-else-if="b.type === 'h2'" class="rp-sub">{{ b.text }}</n-h3>
-              <strong v-else-if="b.type === 'h3'">{{ b.text }}</strong>
-              <div v-else-if="b.type === 'li'" class="rp-li">
-                <span class="rp-dot" />
-                <n-text>{{ b.text }}</n-text>
-              </div>
-              <n-text v-else depth="2">{{ b.text }}</n-text>
-            </template>
-          </div>
-        </n-scrollbar>
+        <!-- 自动汇总按内容撑开：不再套内部滚动容器（原来 max-height 把高度钉在可视区，
+             短报告也会被拉到与右栏等高、长报告只能在小窗口里滚） -->
+        <div class="rp-doc">
+          <template v-for="(b, i) in previewBlocks" :key="i">
+            <n-h2 v-if="b.type === 'h1'" class="rp-h1">{{ b.text }}</n-h2>
+            <n-h3 v-else-if="b.type === 'h2'" class="rp-sub">{{ b.text }}</n-h3>
+            <strong v-else-if="b.type === 'h3'">{{ b.text }}</strong>
+            <div v-else-if="b.type === 'li'" class="rp-li">
+              <span class="rp-dot" />
+              <n-text>{{ b.text }}</n-text>
+            </div>
+            <n-text v-else depth="2">{{ b.text }}</n-text>
+          </template>
+        </div>
       </n-card>
 
       <n-card size="small" class="rp-pane rp-manual">

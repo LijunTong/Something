@@ -61,6 +61,9 @@ pub fn handle(app: &tauri::AppHandle, state: &crate::AppState, method: &str, p: 
         }
         "loginItemEnabled" => Ok(json!(crate::autostart::is_enabled())),
         "trayInfo" => Ok(crate::tray::info(app)),
+        // 托盘图标在任务栏上丢失时重建（菜单与角标一起刷新）
+        "trayRecreate" => crate::tray::recreate(app)
+            .map_err(|e| ApiError::new("TRAY_FAILED", format!("重建托盘失败：{}", e))),
         "trayHint" => Ok(json!(true)),
         other => {
             let _ = app;

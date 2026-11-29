@@ -480,6 +480,8 @@ export interface Api {
     setLaunchAtLogin(dto: { enabled: boolean }): Promise<IpcResult<boolean>>
     loginItemEnabled(): Promise<IpcResult<boolean>>
     trayHint(): Promise<IpcResult<boolean>>
+    /** 托盘图标在任务栏丢失时重建（返回重建后的快照） */
+    trayRecreate(): Promise<IpcResult<{ enabled: boolean; tip: string; badge: number }>>
     trayInfo(): Promise<IpcResult<{ enabled: boolean; tip: string; badge: number; autostart: boolean; items: string[]; counts: { todo: number; schedule: number; notice: number; feed: number; mail: number; pomodoro: { phase: string; remain: number } | null } }>>
   }
   onDataChanged(cb: (payload: { domain: string; action: string; at: number }) => void): () => void

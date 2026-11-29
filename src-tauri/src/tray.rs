@@ -323,6 +323,14 @@ pub fn info(app: &AppHandle) -> serde_json::Value {
     })
 }
 
+/// 重新注册托盘图标：Windows 偶尔会把第三方图标从通知区域弄丢（资源管理器重启、
+/// 图标被用户拖进溢出区后不再显示等），设置页给一个自助恢复入口。
+pub fn recreate(app: &AppHandle) -> tauri::Result<serde_json::Value> {
+    let _ = app.remove_tray_by_id(TRAY_ID);
+    init(app)?;
+    Ok(info(app))
+}
+
 /// 建托盘：菜单点击统一在这里分派。
 pub fn init(app: &AppHandle) -> tauri::Result<()> {
     let c = snapshot(app);
@@ -385,8 +393,17 @@ pub fn init(app: &AppHandle) -> tauri::Result<()> {
                 }
             }
         });
-    if let Some(icon) = app.default_window_icon() {
-        builder = builder.icon(icon.clone());
+    // 没有图标＝任务栏上什么都看不见（Windows 允许创建无图标的托盘项，只是不可见），
+    // 所以默认窗口图标取不到时退回打包进二进制的 icon.png，绝不建空图标。
+    let icon = app
+        .default_window_icon()
+        .cloned()
+        .or_else(|| tauri::image::Image::from_bytes(include_bytes!("../icons/icon.png")).ok());
+    match icon {
+        Some(icon) => {
+            builder = builder.icon(icon);
+        }
+        None => eprintln!("[tray] 没有可用的托盘图标，跳过创建"),
     }
     builder.build(app)?;
     // 立刻带上角标（启动时可能已经有未读）

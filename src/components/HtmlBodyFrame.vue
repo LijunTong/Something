@@ -20,7 +20,7 @@ const props = defineProps<{
   title?: string
 }>()
 
-type Theme = { text: string; muted: string; border: string; primary: string; size: string; font: string }
+type Theme = { text: string; muted: string; border: string; primary: string; surface: string; size: string; font: string }
 
 /** 主题色从 App.vue 注入的 CSS 变量里读，iframe 内没有继承链，必须显式带进去 */
 function readTheme(): Theme {
@@ -34,6 +34,7 @@ function readTheme(): Theme {
     muted: read('--muted', '#5f6b7a'),
     border: read('--border', '#e5e7eb'),
     primary: read('--app-primary', '#0f766e'),
+    surface: read('--surface', '#ffffff'),
     size: read('--fs-12', '13px'),
     font: '"Segoe UI", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif'
   }
@@ -55,8 +56,10 @@ function buildDoc(html: string, allowRemote: boolean, t: Theme, baseHref: string
   const imgSrc = allowRemote ? 'http: https: data:' : 'data:'
   const csp = "default-src 'none'; img-src " + imgSrc + "; style-src 'unsafe-inline'; font-src data:; media-src " + imgSrc + ';'
   const size = fontSize || t.size
+  // 底色必须写成具体颜色：iframe 文档用 transparent 时 WebView2 会按不透明白底绘制，
+  // 深色主题下正文区域就变成白底浅字（几乎读不了）。这里跟随 --surface（卡片/浮层底色）。
   const base = [
-    'html,body{margin:0;padding:0;background:transparent;}',
+    'html,body{margin:0;padding:0;background:' + t.surface + ';}',
     'body{color:' + t.text + ';font:' + size + '/1.65 ' + t.font + ';overflow-wrap:anywhere;}',
     'img{max-width:100%;height:auto;}',
     'table{max-width:100%;border-collapse:collapse;}',
