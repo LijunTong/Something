@@ -13,8 +13,8 @@ const props = defineProps<{
   projectId: string
   /** 新建任务时默认带出的截止时间（通常取项目目标日期当天 23:59） */
   defaultDueAt?: number | null
-  /** 可切换的项目列表；为空表示只有当前项目 */
-  projects?: Array<{ id: string; name: string }>
+  /** 可切换的项目列表；dueDate 用来在换项目时同步默认截止 */
+  projects?: Array<{ id: string; name: string; dueDate?: string | null }>
   /** 从项目明细打开详细新建时锁定项目，只允许查看 */
   projectLocked?: boolean
   tags: ProjectTagRow[]
@@ -50,9 +50,19 @@ const form = ref({
 const tagOptions = computed(() => props.tags.map((t) => ({ label: t.name, value: t.id })))
 const projectOptions = computed(() => (props.projects || []).map((p) => ({ label: p.name, value: p.id })))
 
+/** 项目目标日期 → 当天 23:59 的毫秒；新建任务换项目时据此同步截止 */
+function dueOfProject(id: string): number | null {
+  const p = (props.projects || []).find((x) => x.id === id)
+  if (!p || !p.dueDate) return null
+  const [y, m, d] = p.dueDate.split('-').map((x) => Number(x))
+  if (!y || !m || !d) return null
+  return new Date(y, m - 1, d, 23, 59, 0, 0).getTime()
+}
+
 /** 抽屉里换项目时通知父组件：新建任务要跟着换成新项目的默认截止 */
 function onProjectChange(id: string) {
   form.value.projectId = id
+  if (!props.task) form.value.dueAt = dueOfProject(id)
   emit('projectChange', id)
 }
 

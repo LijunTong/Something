@@ -1479,6 +1479,19 @@ fn update_task(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
     let next_status = s_of(p.get("status"));
     let mut sets: Vec<String> = Vec::new();
     let mut args: Vec<Value> = Vec::new();
+    // 编辑时允许换项目：先确认目标项目存在，再把 project_id 一起更新
+    if has(p, "projectId") {
+        let pid = s_of(p.get("projectId"));
+        let old = s_of(current.get("projectId"));
+        if !pid.is_empty() && pid != old {
+            let exists = db::scalar_i64(conn, "SELECT COUNT(*) FROM project WHERE id = ?", &[json!(pid)])?;
+            if exists == 0 {
+                return Err(ApiError::not_found("项目"));
+            }
+            sets.push("project_id = ?".to_string());
+            args.push(json!(pid));
+        }
+    }
     for (key, col) in TASK_FIELDS.iter() {
         if !has(p, key) {
             continue;

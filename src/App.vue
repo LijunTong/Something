@@ -19,8 +19,19 @@ function showError(payload: { message: string; info?: string }) {
   lastError.value = payload
   setTimeout(() => { lastError.value = null }, 12000)
 }
+// WebView2 的默认右键菜单（刷新、另存为、检查…）与应用无关，全局关掉；
+// 输入框/可编辑区域保留，否则没法右键粘贴。
+function suppressContextMenu(e: MouseEvent) {
+  const el = e.target as HTMLElement | null
+  if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return
+  e.preventDefault()
+}
 onMounted(() => {
   window.addEventListener('app:error', (e) => showError((e as CustomEvent).detail))
+  window.addEventListener('contextmenu', suppressContextMenu)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('contextmenu', suppressContextMenu)
 })
 
 // matchMedia 必须在 window 上以方法形式调用，否则 this 丢失会抛 Illegal invocation。

@@ -74,7 +74,9 @@
 .proj-tasks-add { display: flex; align-items: center; gap: 6px; margin-left: auto; }
 .proj-quick-input { width: 300px; }
 .proj-timeline { margin-top: 10px; }
-.proj-task-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: 32px; padding: 0 2px; }
+/* 时间轴节点在 Naive 自己的左列里定高，内容从节点下沿起排；把行上提 7px 让标题中线与节点对齐（纯布局偏移） */
+.proj-timeline .proj-task-row { margin-top: -7px; }
+.proj-task-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: 32px; padding: 0 2px; }
 .proj-task-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .proj-task-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
 .proj-task-title { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; cursor: pointer; }

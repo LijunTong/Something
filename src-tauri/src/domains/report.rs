@@ -160,23 +160,44 @@ fn build_auto(conn: &Connection, kind: &str, start: i64, end: i64, label: &str) 
         None => (0, 0),
     };
 
+    // 概览只写本周期真实发生的量，0 项不占一行
     out.push_str("## 概览\n\n");
-    out.push_str(&format!(
-        "- 完成任务 {} 条（待办 {}，项目 {}）\n",
-        done_todo.len() + done_task.len(),
-        done_todo.len(),
-        done_task.len()
-    ));
-    out.push_str(&format!("- 新增待办 {} 条，新增项目 {} 个\n", new_todo, new_project));
-    out.push_str(&format!("- 日程 {} 项\n", schedule_n));
-    out.push_str(&format!("- 专注 {} 段，共 {} 分钟\n\n", pomo_n, pomo_min));
+    let done_total = done_todo.len() + done_task.len();
+    let mut overview = String::new();
+    if done_total > 0 {
+        overview.push_str(&format!(
+            "- 完成任务 {} 条（待办 {}，项目 {}）\n",
+            done_total,
+            done_todo.len(),
+            done_task.len()
+        ));
+    }
+    if new_todo > 0 {
+        overview.push_str(&format!("- 新增待办 {} 条\n", new_todo));
+    }
+    if new_project > 0 {
+        overview.push_str(&format!("- 新增项目 {} 个\n", new_project));
+    }
+    if schedule_n > 0 {
+        overview.push_str(&format!("- 日程 {} 项\n", schedule_n));
+    }
+    if pomo_n > 0 {
+        overview.push_str(&format!("- 专注 {} 段，共 {} 分钟\n", pomo_n, pomo_min));
+    }
+    if overview.is_empty() {
+        overview.push_str("- 本周期没有新的完成记录\n");
+    }
+    out.push_str(&overview);
+    out.push('\n');
 
-    out.push_str("## 完成的任务\n\n");
-    if done_todo.is_empty() && done_task.is_empty() {
-        out.push_str("- （无）\n");
-    } else {
+    if !done_todo.is_empty() || !done_task.is_empty() {
+        out.push_str("## 完成的任务\n\n");
         for r in &done_todo {
-            out.push_str(&format!("- {} · {}\n", s_of(r.get("title")), hhmm_at(r.get("doneAt").and_then(|v| v.as_i64()).unwrap_or(0), off)));
+            out.push_str(&format!(
+                "- {} · {}\n",
+                s_of(r.get("title")),
+                hhmm_at(r.get("doneAt").and_then(|v| v.as_i64()).unwrap_or(0), off)
+            ));
         }
         for r in &done_task {
             out.push_str(&format!(
@@ -186,8 +207,8 @@ fn build_auto(conn: &Connection, kind: &str, start: i64, end: i64, label: &str) 
                 s_of(r.get("projectName"))
             ));
         }
+        out.push('\n');
     }
-    out.push('\n');
 
     // 专注按项目聚合（番茄钟靠 project_task.todo_id 关联项目）
     let focus = db::query(
@@ -210,7 +231,7 @@ fn build_auto(conn: &Connection, kind: &str, start: i64, end: i64, label: &str) 
         out.push('\n');
     }
 
-    // 逾期未完成：报告里列 5 条，提醒「还没闭环的事」
+    // 逾期未完成：报告里列 5 条，提醒「还没闭环的事」；没有就不占篇幅
     let now = db::now_ms();
     let overdue = db::query(
         conn,
@@ -220,10 +241,8 @@ fn build_auto(conn: &Connection, kind: &str, start: i64, end: i64, label: &str) 
          ORDER BY t.due_at ASC LIMIT 5",
         &[json!(now)],
     )?;
-    out.push_str("## 未完成（逾期）\n\n");
-    if overdue.is_empty() {
-        out.push_str("- （无）\n");
-    } else {
+    if !overdue.is_empty() {
+        out.push_str("## 未完成（逾期）\n\n");
         for r in &overdue {
             out.push_str(&format!(
                 "- {}（{}，原定 {}）\n",
@@ -232,8 +251,43 @@ fn build_auto(conn: &Connection, kind: &str, start: i64, end: i64, label: &str) 
                 day_text_at(r.get("dueAt").and_then(|v| v.as_i64()).unwrap_or(0), off)
             ));
         }
+        out.push('\n');
     }
-    out.push('\n');
+
+    // 下一步计划：按周期看下一段时间内要做的项目任务（日报明日 / 周报下周 / 月报下月）
+    let (plan_title, plan_end) = match kind {
+        "weekly" => ("下周计划", end + 7 * DAY),
+        "monthly" => {
+            let today = day_text_at(end, off);
+            let mut parts = today.split('-');
+            let y: i64 = parts.next().and_then(|s| s.parse().ok()).unwrap_or(1970);
+            let m: u32 = parts.next().and_then(|s| s.parse().ok()).unwrap_or(1);
+            let (ny, nm) = if m >= 12 { (y + 1, 1) } else { (y, m + 1) };
+            let days = days_from_civil(ny, nm, 1) - days_from_civil(y, m, 1);
+            ("下月计划", end + days * DAY)
+        }
+        _ => ("明日工作", end + DAY),
+    };
+    let planned = db::query(
+        conn,
+        "SELECT t.title AS title, p.name AS project_name, t.due_at AS due_at FROM project_task t \
+         JOIN project p ON p.id = t.project_id \
+         WHERE t.due_at IS NOT NULL AND t.due_at >= ? AND t.due_at < ? AND t.status IN ('待办','进行中','已阻塞') \
+         ORDER BY t.due_at ASC LIMIT 10",
+        &[json!(end), json!(plan_end)],
+    )?;
+    if !planned.is_empty() {
+        out.push_str(&format!("## {}\n\n", plan_title));
+        for r in &planned {
+            out.push_str(&format!(
+                "- {}（{}，{}）\n",
+                s_of(r.get("title")),
+                s_of(r.get("projectName")),
+                day_text_at(r.get("dueAt").and_then(|v| v.as_i64()).unwrap_or(0), off)
+            ));
+        }
+        out.push('\n');
+    }
     Ok(out)
 }
 

@@ -107,11 +107,14 @@ const quickDue = computed(() => {
 })
 
 function rowMenu(t: ProjectTaskRow): DropdownOption[] {
-  const items: DropdownOption[] = [
-    { label: '编辑', key: 'edit' },
-    { label: t.hasTodo ? '已转待办' : '转为待办', key: 'todo', disabled: !!t.hasTodo },
-    { label: t.hasSchedule ? '已转日程' : '转为日程', key: 'schedule', disabled: !!t.hasSchedule }
-  ]
+  // 已完成的任务状态已闭环，不再提供转待办 / 转日程
+  const items: DropdownOption[] = [{ label: '编辑', key: 'edit' }]
+  if (t.status !== '已完成') {
+    items.push(
+      { label: t.hasTodo ? '已转待办' : '转为待办', key: 'todo', disabled: !!t.hasTodo },
+      { label: t.hasSchedule ? '已转日程' : '转为日程', key: 'schedule', disabled: !!t.hasSchedule }
+    )
+  }
   if (t.hasTodo) items.push({ label: '解除待办关联', key: 'unlinkTodo' })
   if (t.hasSchedule) items.push({ label: '解除日程关联', key: 'unlinkSchedule' })
   items.push({ type: 'divider', key: 'd1' }, { label: '删除任务', key: 'remove' })
@@ -239,11 +242,14 @@ function confirmRemoveProject() {
                 :key="t.id"
                 :type="timelineType(t)"
               >
-                <div class="proj-task-row" :class="{ 'is-done': t.status === '已完成' }">
+                <!-- 时间轴节点直接用任务选择框：已完成显示对勾，点击即切换状态 -->
+                <template #icon>
                   <n-checkbox
                     :checked="t.status === '已完成'"
                     @update:checked="(v: boolean) => emit('toggleTask', t, v)"
                   />
+                </template>
+                <div class="proj-task-row" :class="{ 'is-done': t.status === '已完成' }">
                   <div class="proj-task-main">
                     <span
                       class="proj-task-title"

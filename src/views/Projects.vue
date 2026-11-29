@@ -629,7 +629,7 @@ const subtitle = computed(() => {
       :task="drawerTask"
       :project-id="drawerProjectId"
       :default-due-at="drawerDefaultDue"
-      :projects="activeProjects.map((p) => ({ id: p.id, name: p.name }))"
+      :projects="activeProjects.map((p) => ({ id: p.id, name: p.name, dueDate: p.dueDate }))"
       :project-locked="drawerLocked"
       :tags="tags"
       :create-tag="onCreateTag"

@@ -59,11 +59,14 @@ function dueText(ts: number | null): string {
 }
 
 function taskOptions(task: ProjectTaskRow): DropdownOption[] {
-  const items: DropdownOption[] = [
-    { label: '编辑', key: 'edit' },
-    { label: task.hasTodo ? '已转待办' : '转为待办', key: 'todo', disabled: !!task.hasTodo },
-    { label: task.hasSchedule ? '已转日程' : '转为日程', key: 'schedule', disabled: !!task.hasSchedule }
-  ]
+  // 已完成的任务不再提供转待办 / 转日程
+  const items: DropdownOption[] = [{ label: '编辑', key: 'edit' }]
+  if (task.status !== '已完成') {
+    items.push(
+      { label: task.hasTodo ? '已转待办' : '转为待办', key: 'todo', disabled: !!task.hasTodo },
+      { label: task.hasSchedule ? '已转日程' : '转为日程', key: 'schedule', disabled: !!task.hasSchedule }
+    )
+  }
   if (task.hasTodo) items.push({ label: '解除待办关联', key: 'unlinkTodo' })
   if (task.hasSchedule) items.push({ label: '解除日程关联', key: 'unlinkSchedule' })
   items.push({ type: 'divider', key: 'd1' }, { label: '删除任务', key: 'remove' })
