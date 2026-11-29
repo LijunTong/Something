@@ -13,6 +13,17 @@ use crate::AppState;
 
 pub const TRAY_ID: &str = "something-tray";
 
+/// 托盘图标：优先用从 `icons/icon.ico` 里导出的 32px 帧（与原图完全一致、在托盘尺寸下最清晰），
+/// 取不到时退回窗口图标，保证托盘上永远能看到应用自己的图标。
+fn tray_icon(app: &AppHandle) -> Option<tauri::image::Image<'static>> {
+    if let Ok(img) = tauri::image::Image::from_bytes(include_bytes!("../icons/tray-32.png")) {
+        return Some(img);
+    }
+    // 兜底：窗口图标是借用 AppHandle 的，复制成 owned 才能和上面统一成 'static
+    app.default_window_icon()
+        .map(|i| tauri::image::Image::new_owned(i.rgba().to_vec(), i.width(), i.height()))
+}
+
 /// 托盘要考虑的计数：全部来自本地库，没有网络请求。
 #[derive(Default, Clone, Copy)]
 pub struct Counts {
@@ -282,10 +293,11 @@ pub fn refresh(app: &AppHandle) {
         let _ = tray.set_menu(Some(menu));
     }
     let _ = tray.set_tooltip(Some(tooltip(&c)));
-    // 托盘图标保持与应用图标一致：Windows 托盘实际只有 16~32px，叠数字后会糊成一团、
-    // 认不出是哪个应用；未读数改用 tooltip 与菜单项表达（见 tooltip()/build_menu()）。
-    if let Some(base) = app.default_window_icon() {
-        let _ = tray.set_icon(Some(base.clone()));
+    // 托盘图标固定用 icons/tray-32.png（从 icon.ico 的 32px 帧导出）：
+    // Windows 托盘只有 16~32px，直接用 512px 的窗口图标缩放会糊，也不叠数字角标
+    // （数字在这么小的地方会盖住图标主体、认不出是哪个应用），未读数走 tooltip 与菜单项。
+    if let Some(icon) = tray_icon(app) {
+        let _ = tray.set_icon(Some(icon));
     }
     // 任务栏叠加角标仍然用数字（叠加在窗口图标右下角，不会盖住图标主体）。
     if let Some(win) = app.get_webview_window("main") {
@@ -394,8 +406,8 @@ pub fn init(app: &AppHandle) -> tauri::Result<()> {
     // 所以默认窗口图标取不到时退回打包进二进制的 icon.png，绝不建空图标。
     let icon = app
         .default_window_icon()
-        .cloned()
-        .or_else(|| tauri::image::Image::from_bytes(include_bytes!("../icons/icon.png")).ok());
+        .cloned();
+    let icon = tray_icon(app).or(icon);
     match icon {
         Some(icon) => {
             builder = builder.icon(icon);
