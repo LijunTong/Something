@@ -86,7 +86,7 @@
 .proj-task-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .proj-task-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
 .proj-task-title { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; cursor: pointer; }
-.proj-task-time { white-space: nowrap; }
+.proj-task-time { white-space: nowrap; min-width: 84px; text-align: right; }
 .proj-task-ops { display: flex; align-items: center; gap: 8px; }
 .proj-task-row.is-done .proj-task-title { opacity: 0.65; }
 
@@ -97,6 +97,10 @@
 
 /* ---------- 表单与抽屉 ---------- */
 .proj-form-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+/* 颜色触发器：色点由项目色内联填充，hex 文字跟按钮字号 */
+.proj-color-dot { width: 14px; height: 14px; border-radius: 50%; flex: none; background: var(--border-strong); }
+.proj-color-hex { margin-left: 6px; }
+.proj-num { width: 160px; }
 .proj-date-picker { width: 100%; }
 .proj-modal { width: 560px; }
 .proj-modal-foot, .proj-drawer-foot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }

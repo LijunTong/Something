@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { NButton, NCard, NDropdown, NEllipsis, NEmpty, NGrid, NGridItem, NProgress, NSpin, NTag, NText } from 'naive-ui'
+import { NButton, NCard, NDropdown, NEllipsis, NEmpty, NGrid, NGridItem, NProgress, NSpin, NTag, NText, useThemeVars } from 'naive-ui'
 import type { DropdownOption } from 'naive-ui'
 import type { ProjectRow } from '@/types/api'
 
@@ -21,6 +21,8 @@ const emit = defineEmits<{
   (e: 'remove', project: ProjectRow): void
   (e: 'create'): void
 }>()
+/** 未设项目色的卡片跟主题强调色走，避免掉回组件默认蓝 */
+const themeVars = useThemeVars()
 
 const ordered = computed(() => {
   const rank: Record<string, number> = { 进行中: 0, 规划中: 1, 暂停: 2, 已完成: 3 }
@@ -76,9 +78,6 @@ function priorityType(p: string): 'default' | 'info' | 'warning' | 'error' | 'su
   return 'default'
 }
 
-function openCount(p: ProjectRow): number {
-  return p.doingCount + p.todoCount + p.blockedCount
-}
 </script>
 
 <template>
@@ -120,7 +119,7 @@ function openCount(p: ProjectRow): number {
                 <n-tag size="small" :bordered="false">{{ p.status }}</n-tag>
                 <n-tag size="small" :bordered="false" :type="priorityType(p.priority)">{{ p.priority }}优先级</n-tag>
                 <n-tag v-if="p.archivedAt" size="small" :bordered="false">已归档</n-tag>
-                <n-tag v-if="openCount(p)" size="small" :bordered="false">{{ openCount(p) }} 条未完成</n-tag>
+                <n-tag v-if="p.overdueCount" size="small" :bordered="false" type="error">逾期 {{ p.overdueCount }}</n-tag>
               </div>
 
               <div class="proj-card-body">
@@ -130,7 +129,7 @@ function openCount(p: ProjectRow): number {
                     :percentage="p.progress"
                     :stroke-width="7"
                     :show-indicator="false"
-                    :color="p.color || undefined"
+                    :color="p.color || themeVars.primaryColor"
                     class="proj-ring-graph"
                     style="width: 84px; height: 84px"
                   />
@@ -141,7 +140,7 @@ function openCount(p: ProjectRow): number {
                 <dl class="proj-facts">
                   <div class="proj-fact">
                     <dt>任务</dt>
-                    <dd>{{ p.taskCount }} 条（取消 {{ p.canceledCount }}）</dd>
+                    <dd>{{ p.taskCount }} 条<template v-if="p.canceledCount">（取消 {{ p.canceledCount }}）</template></dd>
                   </div>
                   <div class="proj-fact">
                     <dt>进度</dt>

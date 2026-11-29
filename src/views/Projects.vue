@@ -38,6 +38,9 @@ const detailShow = ref(false)
 const detailLoading = ref(false)
 /** 勾选完成前的状态，取消勾选时还原（已完成 → 待办/进行中/已阻塞） */
 const lastUndoneStatus = ref<Record<string, string>>({})
+/** 快速添加与勾选完成都要防连点：回车按住会重复建任务，连点复选框会发两次相反的状态 */
+const quickAdding = ref(false)
+const togglingTasks = new Set<string>()
 const filterProject = ref<string | null>(null)
 const filterTag = ref<string | null>(null)
 const onlyOverdue = ref(false)
@@ -97,8 +100,8 @@ async function loadTags() {
   }
 }
 
-async function loadDetail(id: string) {
-  if (!hasBridge()) return
+async function loadDetail(id: string): Promise<ProjectRow | null> {
+  if (!hasBridge()) return null
   detailLoading.value = true
   try {
     const row = await call(() => bridge().project.get({ id }), null as ProjectRow | null)
@@ -106,9 +109,11 @@ async function loadDetail(id: string) {
     for (const t of row?.tasks || []) {
       if (t.status !== '已完成' && t.status !== '已取消') lastUndoneStatus.value[t.id] = t.status
     }
+    return row
   } catch (e) {
     log.exception('projects.get', e)
     message.error('读取项目详情失败：' + ((e as Error).message || '未知错误'))
+    return null
   } finally {
     detailLoading.value = false
   }
@@ -175,19 +180,26 @@ function projectDueMs(p: ProjectRow | null | undefined): number | null {
 }
 
 async function onCreateTask(projectId: string, title: string) {
+  const text = title.trim()
+  if (!text || quickAdding.value) return
   const project = projects.value.find((x) => x.id === projectId) || (detail.value?.id === projectId ? detail.value : null)
+  quickAdding.value = true
   try {
     // 快速添加继承项目目标日期，避免任务建出来没有截止时间
-    await call(() => bridge().project.createTask({ projectId, title, dueAt: projectDueMs(project) }))
+    await call(() => bridge().project.createTask({ projectId, title: text, dueAt: projectDueMs(project) }))
     await afterTaskChange(projectId)
   } catch (e) {
     log.exception('projects.createTask', e)
     message.error('添加任务失败：' + ((e as Error).message || '未知错误'))
+  } finally {
+    quickAdding.value = false
   }
 }
 
 /** 勾选完成 / 取消完成：取消时还原到勾选前的状态，同步待办与日程 */
 async function onToggleTask(task: ProjectTaskRow, done: boolean) {
+  if (togglingTasks.has(task.id)) return
+  togglingTasks.add(task.id)
   if (done && task.status !== '已完成') lastUndoneStatus.value[task.id] = task.status
   const target = done ? '已完成' : lastUndoneStatus.value[task.id] || '待办'
   const previous = task.status
@@ -199,6 +211,8 @@ async function onToggleTask(task: ProjectTaskRow, done: boolean) {
     task.status = previous
     log.exception('projects.move', e)
     message.error((done ? '标记完成失败：' : '取消完成失败：') + ((e as Error).message || '未知错误'))
+  } finally {
+    togglingTasks.delete(task.id)
   }
 }
 
@@ -459,7 +473,9 @@ onMounted(async () => {
   if (typeof q === 'string' && q) {
     tab.value = 'projects'
     detailShow.value = true
-    await loadDetail(q)
+    // 深链指向的项目可能已被删除：读不到就关掉弹窗并清掉 query，别留一个空壳
+    const row = await loadDetail(q)
+    if (!row) onDetailShow(false)
   }
   // 命令面板「新建项目」走 ?new=1：进来就弹表单
   if (route.query.new === '1') openProjectCreate()
@@ -545,6 +561,7 @@ const subtitle = computed(() => {
       :show="detailShow"
       :detail="detail"
       :loading="detailLoading"
+      :adding-quick="quickAdding"
       @update:show="onDetailShow"
       @edit-project="openProjectEdit"
       @archive="(p: ProjectRow) => onArchive(p, !!p.archivedAt)"
@@ -571,7 +588,7 @@ const subtitle = computed(() => {
 
     <n-modal v-model:show="projectModal" preset="card" title="项目" class="proj-modal" :bordered="false">
       <n-form label-placement="top" size="small">
-        <n-form-item label="项目名">
+        <n-form-item label="项目名" required>
           <n-input v-model:value="pform.name" placeholder="例如：工作站移植" />
         </n-form-item>
         <n-form-item label="说明">
@@ -587,7 +604,15 @@ const subtitle = computed(() => {
         </div>
         <div class="proj-form-row">
           <n-form-item label="颜色">
-            <n-color-picker v-model:value="pform.color" :show-alpha="false" :modes="['hex']" />
+            <!-- 项目色是用户数据，触发器里用一颗色点回显，避免取色器默认把整块按钮涂成纯色 -->
+            <n-color-picker v-model:value="pform.color" :show-alpha="false" :modes="['hex']">
+              <template #trigger="scope">
+                <n-button size="small" :ref="scope.ref" @click="scope.onClick">
+                  <span class="proj-color-dot" :style="{ background: pform.color || undefined }" />
+                  <span class="proj-color-hex">{{ pform.color || '选颜色' }}</span>
+                </n-button>
+              </template>
+            </n-color-picker>
           </n-form-item>
           <n-form-item label="进度方式">
             <n-select
@@ -597,7 +622,7 @@ const subtitle = computed(() => {
           </n-form-item>
         </div>
         <n-form-item v-if="pform.progressMode === 'manual'" label="手动进度（0-100）">
-          <n-input-number v-model:value="pform.progressManual" :min="0" :max="100" />
+          <n-input-number v-model:value="pform.progressManual" :min="0" :max="100" class="proj-num" />
         </n-form-item>
         <div class="proj-form-row">
           <n-form-item label="开始日期" required>

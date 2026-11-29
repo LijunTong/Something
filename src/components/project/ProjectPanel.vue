@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import {
   NButton, NCard, NCheckbox, NDescriptions, NDescriptionsItem, NDivider, NDropdown, NEmpty, NInput, NModal,
-  NProgress, NSpin, NTag, NText, useDialog
+  NProgress, NSpin, NTag, NText, useDialog, useThemeVars
 } from 'naive-ui'
 import type { DropdownOption } from 'naive-ui'
 import type { ProjectRow, ProjectTaskRow } from '@/types/api'
@@ -17,6 +17,7 @@ const props = defineProps<{
   show: boolean
   detail: ProjectRow | null
   loading: boolean
+  addingQuick?: boolean
 }>()
 const emit = defineEmits<{
   (e: 'update:show', v: boolean): void
@@ -33,6 +34,7 @@ const emit = defineEmits<{
   (e: 'unlink', task: ProjectTaskRow, what: 'todo' | 'schedule'): void
 }>()
 const dialog = useDialog()
+const themeVars = useThemeVars()
 const quick = ref('')
 
 const tasks = computed<ProjectTaskRow[]>(() => props.detail?.tasks || [])
@@ -175,7 +177,7 @@ function confirmRemoveProject() {
                   :percentage="detail.progress"
                   :stroke-width="7"
                   :show-indicator="false"
-                  :color="detail.color || undefined"
+                  :color="detail.color || themeVars.primaryColor"
                   class="proj-ring-graph"
                   style="width: 76px; height: 76px"
                 />
@@ -185,12 +187,10 @@ function confirmRemoveProject() {
             </div>
 
             <n-descriptions :column="2" label-placement="left" size="small" class="proj-detail-desc">
-              <n-descriptions-item label="任务">{{ detail.taskCount }} 条（取消 {{ detail.canceledCount }}）</n-descriptions-item>
+              <n-descriptions-item label="任务">{{ detail.taskCount }} 条<template v-if="detail.canceledCount">（取消 {{ detail.canceledCount }}）</template></n-descriptions-item>
               <n-descriptions-item label="进度">
                 已完成 {{ detail.doneCount }} · 进行中 {{ detail.doingCount }} · 阻塞 {{ detail.blockedCount }}
               </n-descriptions-item>
-              <n-descriptions-item label="目标日期">{{ detail.dueDate || '未设' }}</n-descriptions-item>
-              <n-descriptions-item label="开始日期">{{ detail.startDate || '未设' }}</n-descriptions-item>
               <n-descriptions-item label="专注" :span="2">
                 本周 {{ detail.focusWeek || 0 }} · 近 7 天 {{ detail.focusMinutes || 0 }} · 累计 {{ detail.focusTotal || 0 }} 分钟
               </n-descriptions-item>
@@ -202,6 +202,8 @@ function confirmRemoveProject() {
                   </div>
                 </div>
               </n-descriptions-item>
+              <n-descriptions-item label="目标日期">{{ detail.dueDate || '未设' }}</n-descriptions-item>
+              <n-descriptions-item label="开始日期">{{ detail.startDate || '未设' }}</n-descriptions-item>
               <n-descriptions-item label="说明" :span="2">{{ detail.description || '—' }}</n-descriptions-item>
             </n-descriptions>
           </div>
@@ -211,11 +213,11 @@ function confirmRemoveProject() {
           <section class="proj-detail-tasks">
             <div class="proj-tasks-head">
               <span class="proj-tasks-title">任务</span>
-              <n-tag size="small" :bordered="false">{{ detail.taskCount }}</n-tag>
               <div class="proj-tasks-add">
                 <n-input
                   v-model:value="quick"
                   size="small"
+                  :disabled="addingQuick"
                   :placeholder="quickDue ? '新任务（' + quickDue + '）' : '新任务，回车提交'"
                   class="proj-quick-input"
                   @keydown.enter="addQuick"
