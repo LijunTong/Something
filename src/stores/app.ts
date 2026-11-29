@@ -117,7 +117,7 @@ export const useAppStore = defineStore('app', {
 
     async addTodo(title: string, extra?: Partial<TodoRow>) {
       // extra 可能来自 ref/computed，直接跨 IPC 会带 Proxy。
-      const dto = plain({ title, priority: '中', status: '未开始', ...extra })
+      const dto: Partial<TodoRow> & { title: string } = plain({ title, priority: '重要不紧急', status: '未开始', ...extra })
       const row = await call(() => bridge().todo.create(dto))
       await this.refreshTodos()
       return row

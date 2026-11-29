@@ -5,6 +5,7 @@ import {
   useMessage, useDialog
 } from 'naive-ui'
 import type { ProjectTagRow, ProjectTaskRow } from '@/types/api'
+import { QUADRANTS, DEFAULT_QUADRANT, quadrantOf } from '@/lib/priority'
 
 /** 项目任务的编辑抽屉：新建与编辑共用，字段与 project.createTask/updateTask 对齐 */
 const props = defineProps<{
@@ -32,14 +33,15 @@ const message = useMessage()
 const dialog = useDialog()
 
 const TASK_STATUS = ['待办', '进行中', '已阻塞', '已完成', '已取消']
-const PRIORITY = ['高', '中', '低', '无']
+// 任务优先级与待办共用四象限：两表靠 sync_from_todo 镜像同一列，取值必须一致
+const PRIORITY = QUADRANTS
 
 const form = ref({
   projectId: '',
   title: '',
   notes: '',
   status: '待办',
-  priority: '中',
+  priority: DEFAULT_QUADRANT as string,
   dueAt: null as number | null,
   remindBefore: 0,
   estimateMin: null as number | null,
@@ -147,7 +149,7 @@ watch(
       title: t?.title || '',
       notes: t?.notes || '',
       status: t?.status || '待办',
-      priority: t?.priority || '中',
+      priority: quadrantOf(t?.priority),
       dueAt: t?.dueAt ?? props.defaultDueAt ?? null,
       remindBefore: t?.remindBefore || 0,
       estimateMin: t?.estimateMin ?? null,

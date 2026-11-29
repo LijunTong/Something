@@ -3,12 +3,14 @@ import { ref, computed, onBeforeUnmount, onMounted, watch } from 'vue'
 import {
   useMessage, useDialog,
   NButton, NInput, NSelect, NCheckbox, NEmpty, NSpin, NAlert,
-  NModal, NForm, NFormItem, NTag, NDrawer, NDrawerContent, NSpace, NTooltip, NDatePicker, NText, NPopover
+  NModal, NForm, NFormItem, NTag, NDrawer, NDrawerContent, NSpace, NTooltip, NDatePicker, NText, NPopover,
+  NTab, NTabs, NSwitch
 } from 'naive-ui'
 import { useRouter } from 'vue-router'
 import { useAppStore } from '@/stores/app'
 import Shell from '@/components/Shell.vue'
-import type { TodoRow, TodoListRow, ScheduleRow, PlanMeta } from '@/types/api'
+import type { TodoRow, TodoListRow, ScheduleRow, PlanMeta, Priority } from '@/types/api'
+import { QUADRANTS, QUADRANT_HINT, DEFAULT_QUADRANT, quadrantOf, quadrantFrom, isImportant, isUrgent, quadrantOptions } from '@/lib/priority'
 import { call, bridge, plain, hasBridge } from '@/lib/ipc'
 import { isTypingTarget, matchesCombo } from '@/lib/shortcut'
 import { log } from '@/lib/logger'
@@ -24,7 +26,9 @@ type SmartFilter = '今天' | '本周' | '已完成'
 // 默认选中「今天」，与原型一致；收件箱选项已去掉
 const smart = ref<SmartFilter | null>('今天')
 const activeListId = ref<string | null>(null)
-const filter = ref<'全部' | '未完成' | '高优先级' | '有截止时间'>('全部')
+const filter = ref<'全部' | '未完成' | '重要' | '紧急' | '有截止时间'>('全部')
+/** 列表 / 四象限 两个视图，数据源同为 visible（智能清单 + 清单 + 筛选三层叠加） */
+const view = ref<'list' | 'quad'>('list')
 const selectedId = ref<string | null>(null)
 const quickTitle = ref('')
 const showModal = ref(false)
@@ -52,7 +56,7 @@ const {
 interface Draft {
   title: string
   listId: string | null
-  priority: string
+  priority: Priority
   dueAt: number | null
   remindText: string
   labelsText: string
@@ -63,13 +67,13 @@ interface Draft {
 const blankDraft = (): Draft => {
   const dayEnd = new Date()
   dayEnd.setHours(23, 59, 59, 0)
-  return { title: '', listId: null, priority: '中', dueAt: dayEnd.getTime(), remindText: '10', labelsText: '', note: '' }
+  return { title: '', listId: null, priority: DEFAULT_QUADRANT, dueAt: dayEnd.getTime(), remindText: '10', labelsText: '', note: '' }
 }
 const draft = ref<Draft>(blankDraft())
 /** 为空表示新建；有值表示正在编辑这条待办 */
 const editingId = ref<string | null>(null)
 
-const priorityOptions = ['高', '中', '低'].map((x) => ({ label: x, value: x }))
+const priorityOptions = quadrantOptions()
 const remindOptions = [
   { label: '不提醒', value: '0' },
   { label: '提前 5 分钟', value: '5' },
@@ -78,7 +82,7 @@ const remindOptions = [
   { label: '提前 1 小时', value: '60' }
 ]
 const listOptions = computed(() => store.todoLists.map((l) => ({ label: l.name, value: l.id })))
-const filters: Array<'全部' | '未完成' | '高优先级' | '有截止时间'> = ['全部', '未完成', '高优先级', '有截止时间']
+const filters: Array<'全部' | '未完成' | '重要' | '紧急' | '有截止时间'> = ['全部', '未完成', '重要', '紧急', '有截止时间']
 
 /** 快捷键：N 新建任务（组合键可在设置里改） */
 function onShortcut(e: KeyboardEvent) {
@@ -112,10 +116,84 @@ const visible = computed<TodoRow[]>(() => {
   else if (smart.value === '本周') rows = rows.filter((t) => t.dueAt !== null && t.dueAt <= endOfWeek())
   else if (smart.value === '已完成') rows = rows.filter((t) => t.status === '已完成')
   if (filter.value === '未完成') rows = rows.filter((t) => t.status !== '已完成')
-  if (filter.value === '高优先级') rows = rows.filter((t) => t.priority === '高')
+  if (filter.value === '重要') rows = rows.filter((t) => isImportant(t.priority))
+  if (filter.value === '紧急') rows = rows.filter((t) => isUrgent(t.priority))
   if (filter.value === '有截止时间') rows = rows.filter((t) => t.dueAt !== null)
   return rows
 })
+
+/* ---------- 四象限视图 ---------- */
+/** 每格只取当前筛选结果（visible）里落在该象限的条目 */
+// 四象限是「排优先级」的全局视图：左侧「今天 / 本周」只作用于列表视图，
+// 否则默认只看到今天到期的少数任务，其余待办在矩阵里根本没有位置。
+const quadBase = computed<TodoRow[]>(() => {
+  let rows = store.todos
+  if (smart.value === '已完成') rows = rows.filter((t) => t.status === '已完成')
+  else rows = rows.filter((t) => t.status !== '已完成')
+  if (activeListId.value) rows = rows.filter((t) => t.listId === activeListId.value)
+  if (filter.value === '重要') rows = rows.filter((t) => isImportant(t.priority))
+  if (filter.value === '紧急') rows = rows.filter((t) => isUrgent(t.priority))
+  if (filter.value === '有截止时间') rows = rows.filter((t) => t.dueAt !== null)
+  return rows
+})
+const quadTodos = (q: Priority) => quadBase.value.filter((t) => quadrantOf(t.priority) === q)
+/** 详情抽屉里独立勾选的开关分别绑到哪两个布尔上 */
+const quadOf = (t: TodoRow | null) => quadrantOf(t?.priority)
+
+const draggingId = ref<string | null>(null)
+const overQuadrant = ref<Priority | null>(null)
+let dragEndedAt = 0
+
+function onDragStart(t: TodoRow, ev: DragEvent) {
+  draggingId.value = t.id
+  if (ev.dataTransfer) {
+    ev.dataTransfer.effectAllowed = 'move'
+    ev.dataTransfer.setData('text/plain', t.id)
+  }
+}
+
+function onDragEnd() {
+  draggingId.value = null
+  overQuadrant.value = null
+  // 拖放结束后浏览器还会补一次 click，200ms 内忽略，避免「拖一下就弹出编辑框」
+  dragEndedAt = Date.now()
+}
+
+async function onDrop(q: Priority, ev: DragEvent) {
+  ev.preventDefault()
+  const id = ev.dataTransfer?.getData('text/plain') || draggingId.value
+  overQuadrant.value = null
+  draggingId.value = null
+  if (!id) return
+  const t = store.todos.find((x) => x.id === id)
+  if (!t || quadrantOf(t.priority) === q) return
+  try {
+    await store.updateTodo({ id, priority: q })
+    message.success('已移到「' + q + '」')
+  } catch (e) {
+    log.exception('todo.moveQuadrant', e)
+    message.error('移动失败：' + ((e as Error).message || '未知错误'))
+  }
+}
+
+/** 卡片本体：打开编辑弹窗；刚拖过的忽略。「详情」按钮单独开抽屉 */
+function onQuadClick(t: TodoRow) {
+  if (Date.now() - dragEndedAt < 200) return
+  openEdit(t)
+}
+
+/** 详情抽屉改「重要 / 紧急」→ 组合成四象限值 */
+async function setQuadrantFlag(t: TodoRow, which: 'important' | 'urgent', on: boolean) {
+  const next = which === 'important' ? quadrantFrom(on, isUrgent(t.priority)) : quadrantFrom(isImportant(t.priority), on)
+  if (next === quadrantOf(t.priority)) return
+  try {
+    await store.updateTodo({ id: t.id, priority: next })
+    message.success('优先级已改为「' + next + '」')
+  } catch (e) {
+    log.exception('todo.setPriority', e)
+    message.error((e as Error).message)
+  }
+}
 
 const selected = computed(() => store.todos.find((t) => t.id === selectedId.value) ?? null)
 const todayCount = computed(() => store.todos.filter((t) => t.status !== '已完成' && t.dueAt !== null && t.dueAt < startOfToday() + 86400000).length)
@@ -313,7 +391,7 @@ function openEdit(t: TodoRow) {
   draft.value = {
     title: t.title,
     listId: t.listId,
-    priority: t.priority,
+    priority: quadrantOf(t.priority),
     dueAt: t.dueAt,
     remindText: remindOptions.some((o) => o.value === remind) ? remind : '10',
     labelsText: (t.labels || []).join(', '),
@@ -588,6 +666,12 @@ watch(activeListId, () => { void refreshPlanMeta() })
     </n-alert>
 
     <n-spin :show="loading">
+      <!-- 视图切换：列表 = 原有页面结构；四象限 = 按「重要 × 紧急」分组，可拖拽换格 -->
+      <!-- 用 n-tab 而不是空的 n-tab-pane：pane 的默认槽会盖掉 tab 文案（Tabs.mjs 里 defaultSlot 优先于 tab） -->
+      <n-tabs v-model:value="view" type="line" animated class="td-tabs">
+        <n-tab name="list" tab="列表" />
+        <n-tab name="quad" tab="四象限" />
+      </n-tabs>
       <div class="td-layout">
         <!-- 左栏：智能清单 + 我的清单 -->
         <aside class="card td-side">
@@ -633,6 +717,7 @@ watch(activeListId, () => { void refreshPlanMeta() })
             <n-input v-model:value="quickTitle" placeholder="快速添加任务，回车即可创建" @keyup.enter="quickAdd" />
           </div>
 
+          <template v-if="view === 'list'">
           <div class="td-filters">
             <n-button v-for="f in filters" :key="f" size="tiny" round :type="filter === f ? 'primary' : 'default'" @click="filter = f">{{ f }}</n-button>
             <n-button size="tiny" round :type="batchMode ? 'primary' : 'default'" @click="toggleBatch">{{ batchMode ? '退出批量' : '批量' }}</n-button>
@@ -661,7 +746,8 @@ watch(activeListId, () => { void refreshPlanMeta() })
                 <span class="td-title">{{ t.title }}</span>
               </div>
               <span class="td-tags">
-                <n-tag v-if="t.priority === '高'" size="tiny" type="warning">高</n-tag>
+                <n-tag v-if="isImportant(t.priority)" size="tiny" type="info">重</n-tag>
+                <n-tag v-if="isUrgent(t.priority)" size="tiny" type="warning">急</n-tag>
                 <n-tag v-if="t.listName" size="tiny">{{ t.listName }}</n-tag>
               </span>
               <n-tag v-if="isOverdue(t)" size="tiny" type="error">{{ fmtDue(t.dueAt) }}</n-tag>
@@ -681,6 +767,56 @@ watch(activeListId, () => { void refreshPlanMeta() })
             </div>
             <n-empty v-if="!visible.length" class="td-empty" description="这里还没有任务" />
           </div>
+          </template>
+
+          <!-- 四象限：每格一个投放区，卡片可拖到别的格；点卡片改优先级 -->
+          <template v-else>
+            <div class="td-filters">
+              <n-button v-for="f in filters" :key="f" size="tiny" round :type="filter === f ? 'primary' : 'default'" @click="filter = f">{{ f }}</n-button>
+              <n-text v-if="smart !== '已完成'" depth="3" class="td-quad-note">四象限展示全部未完成待办，左侧「今天 / 本周」只作用于列表视图</n-text>
+            </div>
+            <div class="td-quad">
+              <div
+                v-for="q in QUADRANTS"
+                :key="q"
+                class="td-quad-cell"
+                :class="['quad-' + (QUADRANTS.indexOf(q) + 1), { 'is-over': overQuadrant === q }]"
+                @dragover.prevent="overQuadrant = q"
+                @dragleave.self="overQuadrant = null"
+                @drop.prevent="onDrop(q, $event)"
+              >
+                <div class="td-quad-head">
+                  <span class="td-quad-name">{{ q }}</span>
+                  <n-text depth="3" class="td-quad-hint">{{ QUADRANT_HINT[q] }}</n-text>
+                  <span class="td-quad-count">{{ quadTodos(q).length }}</span>
+                </div>
+                <div class="td-quad-body">
+                  <div
+                    v-for="t in quadTodos(q)"
+                    :key="t.id"
+                    class="td-qcard"
+                    :class="{ done: t.status === '已完成', 'is-dragging': draggingId === t.id }"
+                    draggable="true"
+                    @dragstart="onDragStart(t, $event)"
+                    @dragend="onDragEnd"
+                    @click="onQuadClick(t)"
+                  >
+                    <div class="td-qcard-top">
+                      <span @click.stop><n-checkbox :checked="t.status === '已完成'" @update:checked="onToggle(t)" /></span>
+                      <span class="td-qcard-title">{{ t.title }}</span>
+                    </div>
+                    <div class="td-qcard-meta">
+                      <span v-if="t.listName" class="td-qcard-chip">{{ t.listName }}</span>
+                      <span v-if="t.dueAt" :class="{ 'td-qcard-overdue': isOverdue(t) }">{{ fmtDue(t.dueAt) }}</span>
+                      <span v-if="t.subtasks.length">{{ t.subtasks.filter((x) => x.done).length }}/{{ t.subtasks.length }} 子任务</span>
+                      <n-button text size="tiny" class="td-qcard-more" @click.stop="openTask(t)">详情</n-button>
+                    </div>
+                  </div>
+                  <n-empty v-if="!quadTodos(q).length" size="small" description="暂时没有" />
+                </div>
+              </div>
+            </div>
+          </template>
         </section>
       </div>
     </n-spin>
@@ -696,7 +832,21 @@ watch(activeListId, () => { void refreshPlanMeta() })
         </template>
         <div>
           <div class="field"><span class="k">清单</span><span class="v">{{ selected.listName || '—' }}</span></div>
-          <div class="field"><span class="k">优先级</span><span class="v"><n-tag size="tiny" :type="selected.priority === '高' ? 'warning' : 'default'">{{ selected.priority }}</n-tag></span></div>
+          <div class="field">
+            <span class="k">优先级</span>
+            <span class="v td-quad-flags">
+              <!-- n-switch 没有默认插槽，文字要放在外面 -->
+              <span class="td-flag">
+                <n-switch size="small" :value="isImportant(quadOf(selected))" :disabled="readOnly" @update:value="(v: boolean) => setQuadrantFlag(selected!, 'important', v)" />
+                <span>重要</span>
+              </span>
+              <span class="td-flag">
+                <n-switch size="small" :value="isUrgent(quadOf(selected))" :disabled="readOnly" @update:value="(v: boolean) => setQuadrantFlag(selected!, 'urgent', v)" />
+                <span>紧急</span>
+              </span>
+              <n-tag size="tiny" round>{{ quadOf(selected) }}</n-tag>
+            </span>
+          </div>
           <div class="field"><span class="k">截止时间</span><span class="v">{{ fmtDue(selected.dueAt) || '无' }}</span></div>
           <div class="field"><span class="k">提醒</span><span class="v">{{ remindText(selected.remindAt) }}</span></div>
           <div class="field">

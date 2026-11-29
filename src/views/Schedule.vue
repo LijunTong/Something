@@ -435,7 +435,7 @@ async function toTodo() {
   try {
     await store.addTodo(cur.title, {
       listId: matchedList ? matchedList.id : null,
-      priority: '中',
+      priority: '重要不紧急',
       dueAt: startAt,
       remindAt: cur.remindMin > 0 ? startAt - cur.remindMin * 60000 : null,
       note: cur.note || null,

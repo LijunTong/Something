@@ -3,6 +3,30 @@ use crate::db::{self, ApiError};
 use rusqlite::Connection;
 use serde_json::{json, Value};
 
+/// 优先级 = 四象限（重要 × 紧急），按「紧急且重要 → 重要不紧急 → 紧急不重要 → 不紧急不重要」排序。
+/// 项目任务与待办共用这套取值：两表靠 sync_from_todo / sync_from_task 原样镜像这一列。
+pub(crate) const QUADRANTS: [&str; 4] = ["紧急且重要", "重要不紧急", "紧急不重要", "不紧急不重要"];
+pub(crate) const DEFAULT_PRIORITY: &str = "重要不紧急";
+
+/// 把旧口径（高/中/低）、空值与新四象限值统一归一化；陌生值返回 None，由调用方报 PRIORITY_INVALID。
+/// 保留旧值兼容是为了不让 MCP 计划条与旧脚本在升级后一次性失效。
+pub(crate) fn normalize_priority(raw: &str) -> Option<&'static str> {
+    match raw.trim() {
+        "" => Some(DEFAULT_PRIORITY),
+        "高" => Some("紧急且重要"),
+        "中" => Some("重要不紧急"),
+        "低" => Some("不紧急不重要"),
+        other => QUADRANTS.iter().copied().find(|q| *q == other),
+    }
+}
+
+fn bad_priority(raw: &str) -> ApiError {
+    ApiError::new(
+        "PRIORITY_INVALID",
+        format!("priority 只能是 紧急且重要 / 重要不紧急 / 紧急不重要 / 不紧急不重要：{}", raw),
+    )
+}
+
 fn parse_labels(v: &Value) -> Value {
     match v.as_str() {
         Some(s) if !s.is_empty() => match serde_json::from_str::<Value>(s) {
@@ -68,8 +92,11 @@ fn list(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
         args.push(json!(s));
     }
     if let Some(s) = db::s(p, "priority") {
-        where_.push("t.priority = ?".into());
-        args.push(json!(s));
+        // 过滤条件也接受旧口径，避免旧调用方传「高」时静默查出空列表
+        if let Some(q) = normalize_priority(&s) {
+            where_.push("t.priority = ?".into());
+            args.push(json!(q));
+        }
     }
     if db::boolv(p, "onlyPending").unwrap_or(false) {
         where_.push("t.status IN ('未开始','进行中')".into());
@@ -147,6 +174,10 @@ pub(crate) fn create_raw(conn: &Connection, p: &Value) -> Result<Value, ApiError
         None => default_list(conn)?.and_then(|f| f.get("id").and_then(|v| v.as_str()).map(|s| s.to_string())),
     };
     let labels = serialize_labels(p.get("labels").unwrap_or(&Value::Null));
+    let priority = match db::s(p, "priority") {
+        Some(raw) => normalize_priority(&raw).ok_or_else(|| bad_priority(&raw))?,
+        None => DEFAULT_PRIORITY,
+    };
     db::exec(
         conn,
         "INSERT INTO todo (id,title,note,list_id,priority,due_at,remind_at,status,recur_rule,source_type,source_ref,labels,schedule_id,sort,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
@@ -155,7 +186,7 @@ pub(crate) fn create_raw(conn: &Connection, p: &Value) -> Result<Value, ApiError
             json!(title),
             db::arg(db::s(p, "note")),
             db::arg(list_id),
-            json!(db::s(p, "priority").unwrap_or_else(|| "中".into())),
+            json!(priority),
             db::argi(db::i64v(p, "dueAt")),
             db::argi(db::i64v(p, "remindAt")),
             json!(db::s(p, "status").unwrap_or_else(|| "未开始".into())),
@@ -195,7 +226,6 @@ const FIELD_MAP: &[(&str, &str)] = &[
     ("title", "title"),
     ("note", "note"),
     ("listId", "list_id"),
-    ("priority", "priority"),
     ("dueAt", "due_at"),
     ("remindAt", "remind_at"),
     ("status", "status"),
@@ -216,6 +246,12 @@ pub(crate) fn update_raw(conn: &Connection, p: &Value) -> Result<Value, ApiError
             fields.push(format!("{} = ?", col));
             args.push(v.clone());
         }
+    }
+    // 优先级单独处理：四象限取值 + 旧口径归一化，非法值直接报错而不是原样落库
+    if let Some(raw) = db::s(p, "priority") {
+        let q = normalize_priority(&raw).ok_or_else(|| bad_priority(&raw))?;
+        fields.push("priority = ?".into());
+        args.push(json!(q));
     }
     if let Some(v) = p.get("labels") {
         fields.push("labels = ?".into());

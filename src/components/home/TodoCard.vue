@@ -7,7 +7,8 @@ import { NCard, NCheckbox, NEmpty, NSpin, NButton, NModal, NForm, NFormItem, NIn
 import { call, bridge, hasBridge } from '@/lib/ipc'
 import { log } from '@/lib/logger'
 import { triggerHomeRefresh } from '@/composables/useHomeRefresh'
-import type { TodoRow, TodoStats, TodoListRow } from '@/types/api'
+import type { TodoRow, TodoStats, TodoListRow, Priority } from '@/types/api'
+import { DEFAULT_QUADRANT, quadrantOf, quadrantOptions, isImportant, isUrgent } from '@/lib/priority'
 
 const router = useRouter()
 const message = useMessage()
@@ -73,13 +74,20 @@ async function toggle(t: TodoRow) {
 const showCreate = ref(false)
 const saving = ref(false)
 const lists = ref<TodoListRow[]>([])
-const form = ref({ title: '', priority: '中', listId: null as string | null, dueAt: null as number | null, note: '' })
+const shortPriority = (p: string) => {
+  const q = quadrantOf(p)
+  if (q === '紧急且重要') return '重·急'
+  if (q === '重要不紧急') return '重要'
+  if (q === '紧急不重要') return '紧急'
+  return '一般'
+}
+const form = ref({ title: '', priority: DEFAULT_QUADRANT as Priority, listId: null as string | null, dueAt: null as number | null, note: '' })
 
 /** 截止默认给今天 23:59：卡片上新增的多半是「今天要做的事」，改日期比补日期省事 */
 function blankForm() {
   const end = new Date()
   end.setHours(23, 59, 59, 999)
-  return { title: '', priority: '中', listId: null as string | null, dueAt: end.getTime() as number | null, note: '' }
+  return { title: '', priority: DEFAULT_QUADRANT as Priority, listId: null as string | null, dueAt: end.getTime() as number | null, note: '' }
 }
 async function openCreate() {
   try {
@@ -172,7 +180,7 @@ watch(refreshTick, () => { void load() })
           </small>
         </span>
         <span class="hc-status" :title="'优先级：' + t.priority">
-          <i class="hc-dot" :class="t.priority === '高' ? 'is-warn' : t.priority === '中' ? 'is-info' : ''" />{{ t.priority }}
+          <i class="hc-dot" :class="isUrgent(t.priority) ? 'is-warn' : isImportant(t.priority) ? 'is-info' : ''" />{{ shortPriority(t.priority) }}
         </span>
       </div>
     </n-spin>
@@ -196,7 +204,7 @@ watch(refreshTick, () => { void load() })
       <n-form-item label="优先级">
         <n-select
           v-model:value="form.priority"
-          :options="[{ label: '高', value: '高' }, { label: '中', value: '中' }, { label: '低', value: '低' }]"
+          :options="quadrantOptions()"
         />
       </n-form-item>
       <n-form-item label="截止">

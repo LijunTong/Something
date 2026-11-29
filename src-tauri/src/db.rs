@@ -29,6 +29,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../../migrations/016_drop_parcel_rest.sql"),
     include_str!("../../migrations/017_project.sql"),
     include_str!("../../migrations/018_project_tags_reports.sql"),
+    include_str!("../../migrations/019_priority_quadrant.sql"),
 ];
 
 pub const SCHEMA_VERSION: i64 = MIGRATIONS.len() as i64;
@@ -52,6 +53,7 @@ const MIGRATION_NAMES: &[&str] = &[
     "016_drop_parcel_rest.sql",
     "017_project.sql",
     "018_project_tags_reports.sql",
+    "019_priority_quadrant.sql",
 ];
 
 /// 统一错误：主进程返回 {ok:false,error:{code,message}}，渲染层按 code 分支。

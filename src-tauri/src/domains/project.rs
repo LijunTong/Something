@@ -7,7 +7,8 @@ use rusqlite::Connection;
 use serde_json::{json, Value};
 
 const STATUS: [&str; 3] = ["未开始", "进行中", "已完成"];
-const PRIORITY: [&str; 3] = ["低", "中", "高"];
+/// 项目自身的优先级仍是低/中/高；项目任务与待办已改成「重要 × 紧急」四象限，见 todo::QUADRANTS
+const PROJECT_PRIORITY: [&str; 3] = ["低", "中", "高"];
 
 fn s_of(v: Option<&Value>) -> String {
     v.and_then(|x| x.as_str()).unwrap_or("").trim().to_string()
@@ -191,9 +192,11 @@ fn normalize_items(input: Option<&Value>) -> Result<Vec<Item>, ApiError> {
             return Err(ApiError::new("STATUS_INVALID", &format!("status 只能是 未开始 / 进行中 / 已完成：{}", status)));
         }
         let priority = s_of(raw.get("priority"));
-        if !priority.is_empty() && !PRIORITY.contains(&priority.as_str()) {
-            return Err(ApiError::new("PRIORITY_INVALID", &format!("priority 只能是 低 / 中 / 高：{}", priority)));
+        if !priority.is_empty() && todo::normalize_priority(&priority).is_none() {
+            return Err(ApiError::new("PRIORITY_INVALID", &format!("priority 只能是 紧急且重要 / 重要不紧急 / 紧急不重要 / 不紧急不重要：{}", priority)));
         }
+        // 落库前归一化：MCP 旧客户端传「高/中/低」也能写进四象限口径
+        let priority = if priority.is_empty() { priority } else { todo::normalize_priority(&priority).unwrap_or("").to_string() };
         let mut subtasks: Vec<(String, String, Option<bool>)> = Vec::new();
         let has_subtasks = has(raw, "subtasks");
         if has_subtasks {
@@ -679,8 +682,8 @@ fn update_plan_item(conn: &Connection, dto: &Value) -> Result<Value, ApiError> {
         }
     }
     if let Some(pr) = dto.get("priority").and_then(|v| v.as_str()) {
-        if !PRIORITY.contains(&pr) {
-            return Err(ApiError::new("PRIORITY_INVALID", "priority 只能是 低 / 中 / 高"));
+        if todo::normalize_priority(pr).is_none() {
+            return Err(ApiError::new("PRIORITY_INVALID", "priority 只能是 紧急且重要 / 重要不紧急 / 紧急不重要 / 不紧急不重要"));
         }
     }
     let todo_id = row.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
@@ -697,7 +700,10 @@ fn update_plan_item(conn: &Connection, dto: &Value) -> Result<Value, ApiError> {
             fields["note"] = dto.get("note").cloned().unwrap_or(Value::Null);
         }
         if let Some(pr) = dto.get("priority").and_then(|v| v.as_str()) {
-            fields["priority"] = json!(pr);
+            let q = todo::normalize_priority(pr).ok_or_else(|| {
+                ApiError::new("PRIORITY_INVALID", "priority 只能是 紧急且重要 / 重要不紧急 / 紧急不重要 / 不紧急不重要")
+            })?;
+            fields["priority"] = json!(q);
         }
         if has(dto, "dueAt") {
             fields["dueAt"] = to_ts(dto.get("dueAt").unwrap_or(&Value::Null))?.map(|v| json!(v)).unwrap_or(Value::Null);
@@ -880,6 +886,20 @@ fn pick_one(v: Option<&Value>, allowed: &[&str], default: &str, label: &str) -> 
         return Err(ApiError::invalid(format!("{}只能是 {}", label, allowed.join(" / "))));
     }
     Ok(raw)
+}
+
+/// 项目任务与待办的优先级是四象限；空值取默认，旧口径（高/中/低）自动归一化，陌生值报错。
+fn pick_quadrant(v: Option<&Value>, label: &str) -> Result<&'static str, ApiError> {
+    let raw = s_of(v);
+    if raw.is_empty() {
+        return Ok(todo::DEFAULT_PRIORITY);
+    }
+    todo::normalize_priority(&raw).ok_or_else(|| {
+        ApiError::new(
+            "PRIORITY_INVALID",
+            format!("{}只能是 紧急且重要 / 重要不紧急 / 紧急不重要 / 不紧急不重要：{}", label, raw),
+        )
+    })
 }
 
 /// 项目进度：auto = 已完成 ÷（总数 − 已取消）四舍五入；manual 取用户设定（0-100）。
@@ -1268,7 +1288,7 @@ fn create_project(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
         return Err(ApiError::invalid("目标日期不能早于开始日期"));
     }
     let status = pick_one(p.get("status"), &PROJECT_STATUS, "规划中", "项目状态")?;
-    let priority = pick_one(p.get("priority"), &PRIORITY, "中", "优先级")?;
+    let priority = pick_one(p.get("priority"), &PROJECT_PRIORITY, "中", "优先级")?;
     let mode = if s_of(p.get("progressMode")) == "manual" { "manual" } else { "auto" };
     let manual = db::i64v(p, "progressManual").unwrap_or(0).clamp(0, 100);
     let t = db::now_ms();
@@ -1321,7 +1341,7 @@ fn update_project(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
         pick_one(p.get("status"), &PROJECT_STATUS, "规划中", "项目状态")?;
     }
     if has(p, "priority") {
-        pick_one(p.get("priority"), &PRIORITY, "中", "优先级")?;
+        pick_one(p.get("priority"), &PROJECT_PRIORITY, "中", "优先级")?;
     }
     if has(p, "progressMode") {
         let mode = s_of(p.get("progressMode"));
@@ -1441,7 +1461,7 @@ fn create_task(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
         return Err(ApiError::invalid("任务标题不能为空"));
     }
     let status = pick_one(p.get("status"), &TASK_STATUS, "待办", "任务状态")?;
-    let priority = pick_one(p.get("priority"), &PRIORITY, "中", "优先级")?;
+    let priority = pick_quadrant(p.get("priority"), "优先级")?;
     let t = db::now_ms();
     let id = db::uid("pt");
     let sort = db::scalar_i64(
@@ -1488,7 +1508,7 @@ fn update_task(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
         pick_one(p.get("status"), &TASK_STATUS, "待办", "任务状态")?;
     }
     if has(p, "priority") {
-        pick_one(p.get("priority"), &PRIORITY, "中", "优先级")?;
+        pick_quadrant(p.get("priority"), "优先级")?;
     }
     let next_status = s_of(p.get("status"));
     let mut sets: Vec<String> = Vec::new();
@@ -1519,6 +1539,7 @@ fn update_task(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
                 json!(v)
             }
             "dueAt" => db::argi(db::i64v(p, "dueAt")),
+            "priority" => json!(pick_quadrant(p.get("priority"), "优先级")?),
             "estimateMin" => db::argi(db::i64v(p, "estimateMin")),
             "remindBefore" | "spentMin" | "sort" => json!(db::i64v(p, key).unwrap_or(0)),
             _ => p.get(*key).cloned().unwrap_or(Value::Null),

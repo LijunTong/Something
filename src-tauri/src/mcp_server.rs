@@ -68,7 +68,7 @@ fn tools() -> Value {
             "note": { "type": ["string", "null"], "maxLength": 4000 },
             "status": { "enum": ["未开始", "进行中", "已完成"] },
             "done": { "type": "boolean" },
-            "priority": { "enum": ["低", "中", "高"] },
+            "priority": { "enum": ["紧急且重要", "重要不紧急", "紧急不重要", "不紧急不重要"] },
             "dueAt": { "type": ["integer", "string", "null"] },
             "labels": { "type": "array", "items": { "type": "string", "maxLength": 40 }, "maxItems": 20 },
             "subtasks": {
@@ -139,7 +139,7 @@ fn tools() -> Value {
                     "status": { "enum": ["未开始", "进行中", "已完成"] },
                     "done": { "type": "boolean" },
                     "note": { "type": ["string", "null"], "maxLength": 4000 },
-                    "priority": { "enum": ["低", "中", "高"] },
+                    "priority": { "enum": ["紧急且重要", "重要不紧急", "紧急不重要", "不紧急不重要"] },
                     "dueAt": { "type": ["integer", "string", "null"] },
                     "subtask": {
                         "type": "object",

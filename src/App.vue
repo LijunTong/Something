@@ -91,6 +91,11 @@ function palette(dark: boolean, accent: string): Record<string, string> {
     '--ok': dark ? '#4ade80' : '#16a34a',
     '--ok-soft': dark ? '#123524' : '#dcfce7',
     '--chip': dark ? '#334155' : '#f1f5f9',
+    // 待办四象限的格子底色：surface 混入语义色，深浅色与强调色切换时自动跟着变
+    '--quad-1-bg': mixColor(surface, dark ? '#fb923c' : '#c2410c', dark ? 0.16 : 0.09),
+    '--quad-2-bg': mixColor(surface, primary, dark ? 0.16 : 0.07),
+    '--quad-3-bg': mixColor(surface, dark ? '#f87171' : '#dc2626', dark ? 0.12 : 0.055),
+    '--quad-4-bg': dark ? '#1b2536' : '#f8fafc',
     '--shadow-card': dark ? '0 1px 2px rgba(0,0,0,.4)' : '0 1px 2px rgba(0,0,0,.03)',
     '--shadow-hover': dark ? '0 2px 10px rgba(0,0,0,.45)' : '0 2px 8px rgba(15,118,110,.07)',
     '--overlay': dark ? 'rgba(2,6,23,.6)' : 'rgba(15,23,42,.38)',

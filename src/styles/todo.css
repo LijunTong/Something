@@ -65,3 +65,46 @@
 .td-plan-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .td-plan-sub { display: flex; align-items: center; gap: 12px; }
 .td-plan-repo { max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 视图切换（列表 / 四象限）：只隔开内容，不参与卡片外观 */
+.td-tabs { margin-bottom: 10px; }
+
+/* 四象限：2×2 网格，每格自己滚动，整页高度不随条目增长 */
+/* 2×2 铺满中栏可视区：每格内部滚动，整页不再为了四格而出现滚动条 */
+.td-quad { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 10px; height: calc(100vh - 330px); min-height: 360px; padding: 0 14px 14px; }
+.td-quad-cell { display: flex; flex-direction: column; min-height: 0; padding: 10px; border-radius: 10px; }
+/* 底色取自 App.vue palette() 的 --quad-*-bg：自写结构的外观出口在主题层（AGENTS 2.3），
+   这里只按象限挑哪一个变量，不写字面色值 */
+.td-quad-cell.quad-1 { background: var(--quad-1-bg); }
+.td-quad-cell.quad-2 { background: var(--quad-2-bg); }
+.td-quad-cell.quad-3 { background: var(--quad-3-bg); }
+.td-quad-cell.quad-4 { background: var(--quad-4-bg); }
+/* 拖拽经过时的高亮：换成主色系浅底，避免额外描边属性 */
+.td-quad-cell.is-over { background: var(--primary-soft); }
+.td-quad-head { display: flex; align-items: baseline; gap: 8px; padding: 0 2px 8px; }
+/* 四象限工具条右侧的口径说明，避免与左侧智能清单的筛选语义混淆 */
+.td-quad-note { margin-left: auto; font-size: var(--fs-11); }
+.td-quad-name { font-size: var(--fs-12); font-weight: 600; }
+.td-quad-hint { font-size: var(--fs-11); }
+.td-quad-count { margin-left: auto; font-size: var(--fs-11); }
+.td-quad-body { display: flex; flex: 1 1 auto; flex-direction: column; gap: 6px; min-height: 0; overflow-y: auto; padding-right: 2px; }
+.td-qcard { display: flex; flex-direction: column; gap: 4px; padding: 8px 9px; border-radius: 8px; background: var(--surface); cursor: pointer; }
+.td-qcard.is-dragging { opacity: .45; }
+.td-qcard-top { display: flex; align-items: flex-start; gap: 6px; min-width: 0; }
+/* 标题最多两行，超出省略：四象限里卡片高度要稳定，不能因标题长短参差 */
+.td-qcard-title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: var(--fs-12); font-weight: 600; line-height: 1.35; }
+.td-qcard.done .td-qcard-title { font-weight: 400; text-decoration: line-through; }
+.td-qcard-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: var(--fs-11); }
+.td-qcard-chip { padding: 0 6px; border-radius: 999px; background: var(--chip); }
+/* 逾期用危险色：这里没有对应的 Naive 组件可挂主题键，沿用 palette() 注入的 --danger */
+.td-qcard-overdue { color: var(--danger); }
+.td-qcard-more { margin-left: auto; }
+
+/* 详情抽屉里的「重要 / 紧急」开关行 */
+.td-quad-flags { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.td-flag { display: inline-flex; align-items: center; gap: 4px; }
+
+/* 窄屏：四象限改单列上下排，避免每格过窄读不了标题 */
+@media (max-width: 1180px) {
+  .td-quad { grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(2, minmax(0, 1fr)); height: auto; }
+  .td-quad-cell { height: 40vh; min-height: 220px; }
+}

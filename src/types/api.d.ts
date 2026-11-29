@@ -47,9 +47,12 @@ export interface UpdateSetting {
 
 export interface TodoListRow { id: string; name: string; color: string | null; sort: number; isDefault?: boolean; deletedAt?: number | null }
 export interface TodoSubtask { id: string; todoId: string; title: string; done: boolean; sort: number }
+/** 待办与项目任务的优先级：重要 × 紧急 四象限（与 domains/todo.rs 的 QUADRANTS 一致） */
+export type Priority = '紧急且重要' | '重要不紧急' | '紧急不重要' | '不紧急不重要'
+
 export interface TodoRow {
   id: string; title: string; note: string | null; listId: string | null; listName: string | null
-  priority: string; dueAt: number | null; remindAt: number | null; status: string; doneAt: number | null
+  priority: Priority; dueAt: number | null; remindAt: number | null; status: string; doneAt: number | null
   recurRule: string | null; sourceType: string | null; sourceRef: string | null
   focusSeconds: number; sort: number; createdAt: number; updatedAt: number
   labels: string[]; scheduleId: string | null
@@ -209,7 +212,7 @@ export interface ProjectTagRow {
 
 /** 项目任务：可选地关联一条待办（todoId）与一条日程（scheduleId） */
 export interface ProjectTaskRow {
-  id: string; projectId: string; title: string; notes: string; status: string; priority: string
+  id: string; projectId: string; title: string; notes: string; status: string; priority: Priority
   dueAt: number | null; remindBefore: number; estimateMin: number | null; spentMin: number
   blockedReason: string | null; todoId: string | null; scheduleId: string | null
   sort: number; startedAt: number | null; completedAt: number | null

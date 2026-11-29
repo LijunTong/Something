@@ -393,7 +393,7 @@ async function toTodo() {
       title: info.title || '(无主题)',
       note: note,
       dueAt: endOfToday(),
-      priority: '中',
+      priority: '重要不紧急',
       status: '未开始',
       sourceType: 'mail',
       sourceRef: cur.id

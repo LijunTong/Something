@@ -6,6 +6,7 @@ import {
 } from 'naive-ui'
 import type { DropdownOption } from 'naive-ui'
 import type { ProjectRow, ProjectTaskRow } from '@/types/api'
+import { isImportant, isUrgent } from '@/lib/priority'
 
 /**
  * 项目详情弹窗：项目进度/统计 + 任务列表。
@@ -247,7 +248,8 @@ function confirmRemoveProject() {
                     <div class="proj-task-meta">
                       <n-tag v-if="t.status === '进行中'" size="tiny" :bordered="false" type="info">进行中</n-tag>
                       <n-tag v-if="t.status === '已阻塞'" size="tiny" :bordered="false" type="error">已阻塞</n-tag>
-                      <n-tag v-if="t.priority === '高'" size="tiny" :bordered="false" type="error">高</n-tag>
+                      <n-tag v-if="isImportant(t.priority)" size="tiny" :bordered="false" type="info">重</n-tag>
+                      <n-tag v-if="isUrgent(t.priority)" size="tiny" :bordered="false" type="warning">急</n-tag>
                       <n-tag v-if="t.hasTodo" size="tiny" :bordered="false" type="info" title="已转为待办，两处共享同一条记录">已转待办</n-tag>
                       <n-tag v-if="t.hasSchedule" size="tiny" :bordered="false" type="success" title="已转为日程，两处共享同一条记录">已转日程</n-tag>
                       <small v-if="tagText(t)" class="proj-task-tags">{{ tagText(t) }}</small>
