@@ -282,15 +282,12 @@ pub fn refresh(app: &AppHandle) {
         let _ = tray.set_menu(Some(menu));
     }
     let _ = tray.set_tooltip(Some(tooltip(&c)));
-    // 角标：0 就还原成原始图标，避免残留旧数字
-    let icon = match app.default_window_icon() {
-        Some(base) => crate::badge::compose(base, c.badge()).or_else(|| Some(base.clone())),
-        None => None,
-    };
-    if let Some(icon) = icon {
-        let _ = tray.set_icon(Some(icon));
+    // 托盘图标保持与应用图标一致：Windows 托盘实际只有 16~32px，叠数字后会糊成一团、
+    // 认不出是哪个应用；未读数改用 tooltip 与菜单项表达（见 tooltip()/build_menu()）。
+    if let Some(base) = app.default_window_icon() {
+        let _ = tray.set_icon(Some(base.clone()));
     }
-    // 任务栏叠加角标：跟托盘角标同一个数字，0 时清掉（None 会移除 overlay）。
+    // 任务栏叠加角标仍然用数字（叠加在窗口图标右下角，不会盖住图标主体）。
     if let Some(win) = app.get_webview_window("main") {
         let overlay = crate::badge::overlay(c.badge());
         let _ = win.set_overlay_icon(overlay);
