@@ -463,7 +463,7 @@ export interface Api {
     installUpdate(): Promise<IpcResult<boolean>>
     chooseDir(dto?: { title?: string; defaultPath?: string }): Promise<IpcResult<{ path: string | null }>>
     ping(): Promise<IpcResult<string>>
-    openPath(p: string): Promise<IpcResult<boolean>>
+    openPath(p: { path: string }): Promise<IpcResult<boolean>>
     openExternal(dto: { url: string }): Promise<IpcResult<boolean>>
     setLaunchAtLogin(dto: { enabled: boolean }): Promise<IpcResult<boolean>>
     loginItemEnabled(): Promise<IpcResult<boolean>>
@@ -603,7 +603,7 @@ export interface FeedApi {
   removeItems(dto: { ids: string[] }): Promise<IpcResult<number>>
   toggleStar(id: string): Promise<IpcResult<boolean>>
   toggleLater(id: string): Promise<IpcResult<boolean>>
-  refresh(dto?: { sourceId?: string }): Promise<IpcResult<{ added: number; updated: number; skipped: number; failed: number }>>
+  refresh(dto?: { sourceId?: string }): Promise<IpcResult<{ added: number; updated: number; skipped: number; failed: number; deleted?: number; errors?: Array<{ message: string; sourceId?: string; url?: string }> }>>
   importOPML(dto: { text: string }): Promise<IpcResult<{ imported: number }>>
   exportOPML(): Promise<IpcResult<string>>
 }

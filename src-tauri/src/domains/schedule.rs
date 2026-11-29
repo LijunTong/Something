@@ -152,11 +152,18 @@ fn instance(row: &Value, at: i64) -> Value {
 }
 
 /// 所属日历是否可见；没有分类的日程（calendarId 为 NULL）一律显示。
+/// 默认分组恒显示：v1 遗留数据里默认分组的 visible 可能是 0，而「新建日程」默认落到它，
+/// 若继续按 visible 过滤，用户新建成功后事件永远不出现（看起来像数据丢失）。
 fn calendar_visible(row: &Value) -> bool {
     match row.get("calendarId") {
         None | Some(Value::Null) => true,
         Some(Value::String(s)) if s.is_empty() => true,
-        _ => row.get("calendarVisible").map(truthy).unwrap_or(false),
+        _ => {
+            if row.get("calendarDefault").map(truthy).unwrap_or(false) {
+                return true;
+            }
+            row.get("calendarVisible").map(truthy).unwrap_or(false)
+        }
     }
 }
 
@@ -229,7 +236,7 @@ fn range(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
     let rows = db::query(
         conn,
         "SELECT s.*, c.name AS calendar_name, c.color AS calendar_color, \
-         c.visible AS calendar_visible FROM schedule s \
+         c.visible AS calendar_visible, c.is_default AS calendar_default FROM schedule s \
          LEFT JOIN schedule_calendar c ON c.id = s.calendar_id \
          WHERE s.status != ? ORDER BY s.start_at ASC",
         &[json!("取消")],

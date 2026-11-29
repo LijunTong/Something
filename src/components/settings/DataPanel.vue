@@ -95,7 +95,7 @@ async function choosePath() {
 async function openPath(p: string | null | undefined) {
   if (!p) return
   try {
-    await call(() => bridge().system.openPath(p), false)
+    await call(() => bridge().system.openPath({ path: p }), false)
   } catch (e) {
     log.exception('settings.openPath', e)
     message.error('打开失败：' + ((e as Error).message || '未知错误'))

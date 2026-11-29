@@ -286,7 +286,7 @@ async function exportOPML() {
   try {
     const r = await call(() => bridge().settings.exportData({ kind: 'opml' }), null as unknown as ExportResult)
     message.success('已导出：' + (r?.name || 'feeds.opml'))
-    if (r?.path) await call(() => bridge().system.openPath(r.path), false)
+    if (r?.path) await call(() => bridge().system.openPath({ path: r.path }), false)
   } catch (e) {
     log.exception('settings.feed.export', e)
     message.error('导出失败：' + ((e as Error).message || '未知错误'))

@@ -151,7 +151,7 @@ async function exportMarkdown() {
 }
 
 async function openTarget(path: string, label: string) {
-  const ok = await call(() => window.api.system.openPath(path), false)
+  const ok = await call(() => window.api.system.openPath({ path }), false)
   if (!ok) {
     message.warning(`没能打开${label}，可以到导出目录手动查看`)
   }

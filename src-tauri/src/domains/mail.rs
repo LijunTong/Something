@@ -150,7 +150,7 @@ fn read(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
             None => return Ok(Value::Null),
             Some(r) => r,
         };
-        let was_read = row.get("read").and_then(|v| v.as_i64()).unwrap_or(0) != 0;
+        let was_read = db::boolv(&row, "read").unwrap_or(false);
         let folder_id = row.get("folderId").and_then(|v| v.as_str()).map(|s| s.to_string());
         if !was_read {
             db::exec(c, "UPDATE mail SET read = 1 WHERE id = ?", &[db::arg(Some(id.clone()))])?;
@@ -171,7 +171,7 @@ fn mark(conn: &Connection, p: &Value, unread: bool) -> Result<Value, ApiError> {
             None => return Ok(json!(false)),
             Some(r) => r,
         };
-        let was_read = row.get("read").and_then(|v| v.as_i64()).unwrap_or(0) != 0;
+        let was_read = db::boolv(&row, "read").unwrap_or(false);
         let folder_id = row.get("folderId").and_then(|v| v.as_str()).map(|s| s.to_string());
         if was_read == unread {
             db::exec(
@@ -192,7 +192,7 @@ fn toggle_star(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
             None => return Ok(Value::Null),
             Some(r) => r,
         };
-        let on = row.get("starred").and_then(|v| v.as_i64()).unwrap_or(0) != 0;
+        let on = db::boolv(&row, "starred").unwrap_or(false);
         db::exec(
             c,
             "UPDATE mail SET starred = ? WHERE id = ?",

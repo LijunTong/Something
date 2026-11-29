@@ -64,8 +64,16 @@ function handle(key: string) {
     if (key === 'close') { wctx.close(); return }
   }
   if (key === 'pin') {
-    void widgets.pin(props.module).then((ok) => {
-      if (ok) message.success(CARD_META[props.module].label + '已钉到桌面：可以直接拖动它，右键可置顶或收回')
+    // create 返回的是对象（永远 truthy）：必须按 created/reason 判断，否则「已经在桌面」也会被报成成功
+    void widgets.pin(props.module).then((res) => {
+      const label = CARD_META[props.module].label
+      if (!res) { message.error('钉到桌面失败：没有拿到主进程响应'); return }
+      if (res.reason === 'exists' || widgets.isPinned(props.module)) {
+        message.info(label + '已经在桌面上了')
+        return
+      }
+      if (res.created) message.success(label + '已钉到桌面：可以直接拖动它，右键可置顶或收回')
+      else message.error('钉到桌面失败：' + res.reason)
     })
     return
   }

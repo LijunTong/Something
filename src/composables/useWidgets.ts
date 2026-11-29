@@ -85,8 +85,15 @@ function widgetFor(card: CardKey): WidgetItem | null {
   return items.value.find((it) => it.card === card) || null
 }
 
+/** 首个使用者负责首载：设置里的「桌面挂件」面板如果等广播，会一直停在「还没有卡片在桌面」 */
+let booted = false
+
 export function useWidgets() {
   attach()
+  if (!booted && hasBridge()) {
+    booted = true
+    void refresh()
+  }
   const pinnedCards = computed(() => items.value.map((it) => it.card as CardKey))
   const count = computed(() => items.value.length)
   const isAtLimit = computed(() => items.value.length >= maxCount.value)

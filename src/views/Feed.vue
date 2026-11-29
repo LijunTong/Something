@@ -378,7 +378,7 @@ async function toggleLater(item: FeedItem): Promise<void> {
     message.error('稍后读操作失败')
   }
 }
-type RefreshResult = { added: number; updated: number; skipped: number; deleted?: number; failed: number }
+type RefreshResult = { added: number; updated: number; skipped: number; deleted?: number; failed: number; errors?: Array<{ message: string; sourceId?: string; url?: string }> }
 /** 刷新结果提示：全部刷新与单源刷新共用一套文案 */
 function refreshSummary(r: RefreshResult, label: string): void {
   const parts = ['新增 ' + r.added, '更新 ' + r.updated]
@@ -386,8 +386,10 @@ function refreshSummary(r: RefreshResult, label: string): void {
   // 用户删过的条目按墓碑跳过，单独说，避免混进「未变更」让人以为源没更新
   if (r.deleted) parts.push('已删 ' + r.deleted + ' 条不再收录')
   if (r.failed) parts.push('失败 ' + r.failed)
+  // 失败原因（断网、源地址变了…）只留在 Rust 返回值里，用户看不到就只能猜，这里带上第一条
+  const reason = r.errors && r.errors.length ? String(r.errors[0].message || '').slice(0, 120) : ''
   const text = label + '：' + parts.join(' · ')
-  if (r.failed && !r.added && !r.updated) message.warning(text)
+  if (r.failed) message.warning(reason ? text + '\n原因：' + reason : text)
   else message.success(text)
 }
 
@@ -566,7 +568,13 @@ async function onImportOpml(options: UploadCustomRequestOptions): Promise<void> 
     await loadAll()
   } catch (e) {
     log.exception('feed.importOPML', e)
-    message.error('导入 OPML 失败')
+    // 不要把「当前版本不支持」说成「导入失败」，否则用户会一直换文件重试
+    const err = e as { code?: string; message?: string }
+    if (err && err.code === 'NOT_MIGRATED') {
+      message.warning('当前版本暂不支持导入 OPML，订阅源请用「管理订阅」逐个添加')
+    } else {
+      message.error('导入 OPML 失败：' + (err?.message || '未知错误'))
+    }
   }
 }
 /** 导出 OPML：IPC 返回文本后由浏览器下载，不落磁盘到渲染进程 */

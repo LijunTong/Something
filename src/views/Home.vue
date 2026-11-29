@@ -70,6 +70,12 @@ function refresh() {
   })
 }
 
+/** 顶部「刷新」按钮：卡片就地重载，给一条轻提示，否则用户点了看不出有没有生效 */
+function manualRefresh() {
+  refresh()
+  message.success('已刷新')
+}
+
 /**
  * 广播 → 卡片映射：一次写库只重载对应的那张卡。
  * 之前任何非 settings 域都走 refresh()，导致「通知全部已读」把八张卡一起刷新。
@@ -323,7 +329,7 @@ onBeforeUnmount(() => {
       <span class="hc-status"><i class="hc-dot is-ok" />本地数据</span>
       <span v-if="hiddenCount" class="hc-status"><i class="hc-dot is-warn" />{{ hiddenCount }} 张卡片已隐藏</span>
       <n-button size="medium" @click="showCards = true">卡片设置</n-button>
-      <n-button size="medium" @click="refresh">刷新</n-button>
+      <n-button size="medium" @click="manualRefresh">刷新</n-button>
     </template>
 
     <!-- 拖动排序与缩放由 grid-layout-plus 负责：坐标写回设置，刷新后按设置的坐标还原 -->

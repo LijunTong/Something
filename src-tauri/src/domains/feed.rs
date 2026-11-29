@@ -307,7 +307,8 @@ fn toggle_flag(conn: &Connection, p: &Value, col: &str) -> Result<Value, ApiErro
     db::with_tx(conn, |c| {
         let cur = db::query_one(c, &format!("SELECT {} FROM feed_item WHERE id = ?", col), &[db::arg(Some(id.clone()))])?
             .ok_or_else(|| ApiError::new("FEED_ITEM_NOT_FOUND", "文章不存在"))?;
-        let on = cur.get(col).and_then(|v| v.as_i64()).unwrap_or(0) != 0;
+        let json_key = if col == "read_later" { "readLater" } else { col };
+        let on = db::boolv(&cur, json_key).unwrap_or(false);
         db::exec(
             c,
             &format!("UPDATE feed_item SET {} = ? WHERE id = ?", col),

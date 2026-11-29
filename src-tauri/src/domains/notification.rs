@@ -51,7 +51,7 @@ fn rows(conn: &Connection, limit: i64) -> Result<Vec<Value>, ApiError> {
                 "title": r.get("title").cloned().unwrap_or(Value::Null),
                 "body": r.get("body").cloned().unwrap_or(Value::Null),
                 "at": r.get("createdAt").cloned().unwrap_or(Value::Null),
-                "read": r.get("read").and_then(|v| v.as_i64()).unwrap_or(0) != 0,
+                "read": db::boolv(&r, "read").unwrap_or(false),
                 "derived": false,
             })
         })

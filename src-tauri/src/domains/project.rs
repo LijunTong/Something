@@ -384,7 +384,7 @@ fn sync_subtasks(conn: &Connection, todo_id: &str, item: &Item, mode: &str) -> R
                 )?;
             }
             Some(c) => {
-                let cur_done = c.get("done").and_then(|v| v.as_i64()).unwrap_or(0) != 0;
+                let cur_done = db::boolv(&c, "done").unwrap_or(false);
                 let next_done = done.unwrap_or(cur_done);
                 let cid = c.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
                 db::exec(
@@ -615,7 +615,7 @@ fn read_plan(conn: &Connection, dto: &Value) -> Result<Value, ApiError> {
             item_subs.push(json!({
                 "key": sub_key,
                 "title": sub.get("title").cloned().unwrap_or(Value::Null),
-                "done": sub.get("done").and_then(|v| v.as_i64()).unwrap_or(0) != 0,
+                "done": db::boolv(&sub, "done").unwrap_or(false),
                 "id": sub.get("id").cloned().unwrap_or(Value::Null)
             }));
         }
@@ -742,7 +742,7 @@ fn update_plan_item(conn: &Connection, dto: &Value) -> Result<Value, ApiError> {
                 }
                 Some(c_row) => {
                     let cur_title = c_row.get("title").and_then(|v| v.as_str()).unwrap_or("").to_string();
-                    let cur_done = c_row.get("done").and_then(|v| v.as_i64()).unwrap_or(0) != 0;
+                    let cur_done = db::boolv(&c_row, "done").unwrap_or(false);
                     let title = {
                         let t = s_of(sub.get("title"));
                         if t.is_empty() { cur_title } else { t }

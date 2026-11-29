@@ -190,17 +190,22 @@ function goToday() {
   void load()
 }
 
-async function toggleCal(c: CalendarRow) {
-  // 用当前值取反；失败时不静默覆盖成本地旧值，而是提示并回滚勾选状态
-  const next = !c.visible
+/** 分组显隐的唯一入口：侧栏勾选框与「分组管理」里的开关都走这里，避免两处状态不同步 */
+async function setCalVisible(c: CalendarRow, visible: boolean) {
   try {
-    const rows = await call(() => bridge().schedule.toggleCalendar({ id: c.id, visible: next }))
-    mixCalendars.value = rows
+    const rows = await call(() => bridge().schedule.toggleCalendar({ id: c.id, visible }))
+    // 服务端 visible 可能是 0/1，统一转布尔（与 load() 里的归一化保持一致）
+    mixCalendars.value = rows.map((x) => ({ ...x, visible: x.visible !== false && (x.visible as unknown) !== 0 }))
     await load()
   } catch (e) {
     message.error((e as Error).message)
     await load()
   }
+}
+
+async function toggleCal(c: CalendarRow) {
+  // 用当前值取反；失败时不静默覆盖成本地旧值，而是提示并回滚勾选状态
+  await setCalVisible(c, !c.visible)
 }
 
 /** 分组管理：改名 / 新增 / 删除；默认分组只能改名，删除时日程迁移到它 */
@@ -636,6 +641,14 @@ watch([focusKey, focusAtQuery], () => { void applyFocus(focusKey.value, focusAtQ
             <span class="dotc" :style="{ background: c.color }"></span>
             <span class="lm-name">{{ c.name }}</span>
             <n-tag v-if="c.isDefault" size="tiny" round>默认</n-tag>
+            <!-- 默认分组恒显示（新建日程默认落到它），所以开关只读；其余分组可随时隐藏 -->
+            <n-switch
+              :value="c.isDefault ? true : c.visible"
+              size="small"
+              :disabled="c.isDefault"
+              :title="c.isDefault ? '默认分组始终显示' : c.visible ? '在日程页显示' : '已在日程页隐藏'"
+              @update:value="(v: boolean) => setCalVisible(c, v)"
+            />
             <div class="lm-row-actions">
               <n-button text size="tiny" @click="startEditCal(c)">改名</n-button>
               <n-button v-if="!c.isDefault" text size="tiny" @click="confirmRemoveCal(c)">删除</n-button>
