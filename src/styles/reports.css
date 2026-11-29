@@ -25,11 +25,50 @@
   min-height: 240px;
 }
 
+/* 两栏等高、高度固定：由可视区推出来（左侧长报告在框内滚动，
+   不再把「历史」条挤出首屏），右栏输入框跟随卡片高度撑满。 */
 .rp-split {
   display: grid;
   grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
   gap: 12px;
-  align-items: start;
+  align-items: stretch;
+  height: calc(100vh - 320px);
+  min-height: 300px;
+}
+
+.rp-pane {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.rp-pane > .n-card-content {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.rp-auto > .n-card-content,
+.rp-manual > .n-card-content {
+  display: flex;
+  flex-direction: column;
+}
+
+/* 自动汇总：内容超出就在框内滚动 */
+.rp-doc {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+
+/* 人工补充：输入框撑满整张卡（列布局里 flex 给到定高，textarea 再吃掉 100%） */
+.rp-manual .n-input {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.rp-manual .n-input textarea {
+  height: 100%;
+  resize: none;
 }
 
 .rp-pane-head {
@@ -95,7 +134,15 @@
 }
 
 @media (max-width: 1180px) {
+  /* 单列时两栏改上下排：拆分高度交给每张卡自己（各占可视区六成），
+     否则两行会平分 .rp-split 的固定高度、把内容压扁。 */
   .rp-split {
     grid-template-columns: minmax(0, 1fr);
+    height: auto;
+  }
+
+  .rp-pane {
+    height: 60vh;
+    min-height: 320px;
   }
 }

@@ -226,8 +226,7 @@ onMounted(async () => {
             <n-tag size="small" :bordered="false" round>{{ periodText }}</n-tag>
           </div>
         </template>
-        <!-- 自动汇总按内容撑开：不再套内部滚动容器（原来 max-height 把高度钉在可视区，
-             短报告也会被拉到与右栏等高、长报告只能在小窗口里滚） -->
+        <!-- 自动汇总：高度由 .rp-split 固定，内容超出在框内滚动（见 styles/reports.css） -->
         <div class="rp-doc">
           <template v-for="(b, i) in previewBlocks" :key="i">
             <n-h2 v-if="b.type === 'h1'" class="rp-h1">{{ b.text }}</n-h2>
@@ -253,7 +252,7 @@ onMounted(async () => {
           v-model:value="manual"
           type="textarea"
           placeholder="写点自动汇总看不到的东西：卡点、决策、下周打算…（重新汇总不会覆盖这里）"
-          :autosize="{ minRows: 14, maxRows: 24 }"
+          :rows="14"
         />
       </n-card>
     </div>
