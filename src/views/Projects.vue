@@ -150,6 +150,40 @@ async function onCreateTag(name: string): Promise<string> {
   return ''
 }
 
+async function onRenameTag(tag: ProjectTagRow, name: string) {
+  const next = name.trim()
+  if (!next || next === tag.name) return
+  try {
+    const row = await call(() => bridge().project.updateTag({ id: tag.id, name: next }), null as ProjectTagRow | null)
+    if (!row) return
+    tags.value = tags.value.map((t) => (t.id === row.id ? { ...t, ...row } : t))
+    message.success('标签已改名')
+    await afterTagChange()
+  } catch (e) {
+    log.exception('projects.updateTag', e)
+    message.error('标签改名失败：' + ((e as Error).message || '未知错误'))
+  }
+}
+
+async function onRemoveTag(tag: ProjectTagRow) {
+  try {
+    await call(() => bridge().project.removeTag({ id: tag.id }), false)
+    tags.value = tags.value.filter((t) => t.id !== tag.id)
+    if (filterTag.value === tag.id) filterTag.value = null
+    message.success('标签已删除')
+    await afterTagChange()
+  } catch (e) {
+    log.exception('projects.removeTag', e)
+    message.error('删除标签失败：' + ((e as Error).message || '未知错误'))
+  }
+}
+
+/** 标签改动会反映到卡片与任务行，统一刷新列表与当前详情 */
+async function afterTagChange() {
+  await Promise.all([loadProjects(), loadBoard()])
+  if (detail.value) await loadDetail(detail.value.id)
+}
+
 /* ---------- 看板交互 ---------- */
 /** 拖拽先本地生效，落库失败再回滚，避免拖完等一个来回 */
 async function onMove(task: ProjectTaskRow, status: string) {
@@ -322,7 +356,7 @@ const PRIORITY = ['高', '中', '低', '无']
 const pform = ref({
   name: '', description: '', status: '规划中', priority: '中', color: null as string | null,
   progressMode: 'auto' as 'auto' | 'manual', progressManual: 0,
-  startDate: null as number | null, dueDate: null as number | null, repoPath: ''
+  startDate: null as number | null, dueDate: null as number | null
 })
 
 /** 新项目默认用当前强调色，避免颜色选择器空值显示棋盘格 */
@@ -335,7 +369,7 @@ function openProjectCreate() {
   editingProject.value = null
   pform.value = {
     name: '', description: '', status: '规划中', priority: '中', color: defaultProjectColor(),
-    progressMode: 'auto', progressManual: 0, startDate: null, dueDate: null, repoPath: ''
+    progressMode: 'auto', progressManual: 0, startDate: null, dueDate: null
   }
   projectModal.value = true
 }
@@ -352,7 +386,6 @@ function openProjectEdit(p: ProjectRow) {
     progressManual: p.progressManual,
     startDate: p.startDate ? Date.parse(p.startDate) : null,
     dueDate: p.dueDate ? Date.parse(p.dueDate) : null,
-    repoPath: p.repoPath || ''
   }
   projectModal.value = true
 }
@@ -388,9 +421,9 @@ async function submitProject() {
     progressMode: pform.value.progressMode,
     progressManual: pform.value.progressManual,
     startDate: isoDate(pform.value.startDate),
-    dueDate: isoDate(pform.value.dueDate),
-    repoPath: pform.value.repoPath.trim() || null
+    dueDate: isoDate(pform.value.dueDate)
   }
+  const isNew = !editingProject.value
   try {
     if (editingProject.value) {
       await call(() => bridge().project.update({ id: editingProject.value!.id, ...payload }))
@@ -398,6 +431,8 @@ async function submitProject() {
       await call(() => bridge().project.create(payload))
     }
     projectModal.value = false
+    // 新建完成后落到项目 tab，用户能立即看到刚建的卡片；编辑则停留在原来的视图
+    if (isNew) tab.value = 'projects'
     await Promise.all([loadProjects(), loadBoard(), loadTags()])
     if (detail.value && editingProject.value) await loadDetail(detail.value.id)
     message.success(editingProject.value ? '项目已保存' : '项目已创建')
@@ -533,7 +568,6 @@ const subtitle = computed(() => {
           @update:filter-tag="(v: string | null) => (filterTag = v)"
           @update:only-overdue="(v: boolean) => (onlyOverdue = v)"
           @update:all-done="(v: boolean) => (allDone = v)"
-          @create="onCreateTask"
           @move="onMove"
           @edit="openTaskEdit"
           @remove="onRemoveTask"
@@ -583,6 +617,8 @@ const subtitle = computed(() => {
       :default-due-at="drawerDefaultDue"
       :tags="tags"
       :create-tag="onCreateTag"
+      @rename-tag="onRenameTag"
+      @remove-tag="onRemoveTag"
       @save="onTaskSave"
     />
 
@@ -590,9 +626,6 @@ const subtitle = computed(() => {
       <n-form label-placement="top" size="small">
         <n-form-item label="项目名" required>
           <n-input v-model:value="pform.name" placeholder="例如：工作站移植" />
-        </n-form-item>
-        <n-form-item label="说明">
-          <n-input v-model:value="pform.description" type="textarea" :autosize="{ minRows: 2, maxRows: 5 }" placeholder="这个项目要交付什么" />
         </n-form-item>
         <div class="proj-form-row">
           <n-form-item label="状态">
@@ -632,8 +665,8 @@ const subtitle = computed(() => {
             <n-date-picker v-model:value="pform.dueDate" type="date" class="proj-date-picker" />
           </n-form-item>
         </div>
-        <n-form-item label="仓库路径（可选）">
-          <n-input v-model:value="pform.repoPath" placeholder="E:\path\to\repo" />
+        <n-form-item label="说明">
+          <n-input v-model:value="pform.description" type="textarea" :autosize="{ minRows: 2, maxRows: 5 }" placeholder="这个项目要交付什么" />
         </n-form-item>
       </n-form>
       <template #footer>

@@ -191,17 +191,6 @@ function confirmRemoveProject() {
               <n-descriptions-item label="进度">
                 已完成 {{ detail.doneCount }} · 进行中 {{ detail.doingCount }} · 阻塞 {{ detail.blockedCount }}
               </n-descriptions-item>
-              <n-descriptions-item label="专注" :span="2">
-                本周 {{ detail.focusWeek || 0 }} · 近 7 天 {{ detail.focusMinutes || 0 }} · 累计 {{ detail.focusTotal || 0 }} 分钟
-              </n-descriptions-item>
-              <n-descriptions-item v-if="(detail.focusByTask || []).length" label="专注最多" :span="2">
-                <div class="proj-focus-list">
-                  <div v-for="f in detail.focusByTask" :key="f.taskId" class="proj-focus-row">
-                    <span class="proj-focus-name">{{ f.title }}</span>
-                    <n-text depth="3">{{ f.minutes }} 分钟</n-text>
-                  </div>
-                </div>
-              </n-descriptions-item>
               <n-descriptions-item label="目标日期">{{ detail.dueDate || '未设' }}</n-descriptions-item>
               <n-descriptions-item label="开始日期">{{ detail.startDate || '未设' }}</n-descriptions-item>
               <n-descriptions-item label="说明" :span="2">{{ detail.description || '—' }}</n-descriptions-item>

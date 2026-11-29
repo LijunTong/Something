@@ -333,6 +333,7 @@ export interface Api {
     /** 标签 */
     tags(): Promise<IpcResult<{ items: ProjectTagRow[] }>>
     createTag(dto: { name: string; color?: string | null }): Promise<IpcResult<{ tag: ProjectTagRow; created: boolean }>>
+    updateTag(dto: { id: string; name?: string; color?: string | null }): Promise<IpcResult<ProjectTagRow>>
     removeTag(dto: { id: string }): Promise<IpcResult<boolean>>
     createTask(dto: {
       projectId: string; title: string; notes?: string; status?: string; priority?: string

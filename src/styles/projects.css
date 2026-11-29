@@ -5,15 +5,8 @@
 /* ---------- 看板 ---------- */
 .board-wrap { display: flex; flex-direction: column; gap: 12px; }
 .board-bar { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
-/* 右侧快速添加：输入框吃剩余宽度，项目下拉与按钮各占定宽，避免下拉被压成一个小方块 */
-.board-quick { display: flex; align-items: center; gap: 8px; margin-left: auto; }
-.board-quick > :first-child { width: 220px; }
-.board-quick-project { width: 132px; }
 .board-filter { width: 168px; }
 .board-switch { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-12); color: var(--muted); }
-.board-quick { display: flex; align-items: center; gap: 8px; margin-left: auto; }
-.board-quick > :first-child { width: 220px; }
-.board-quick-project { width: 140px; }
 
 /* 四列等宽，列本身可滚动：列高随内容但不撑破页面，任务多时列内滚动 */
 .board-cols { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; align-items: stretch; }
@@ -106,25 +99,6 @@
 .proj-modal-foot, .proj-drawer-foot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
 .proj-drawer-num { width: 140px; }
 
-/* 项目详情的专注统计（紧凑列表，宽度受侧栏限制） */
-.proj-focus-list {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.proj-focus-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.proj-focus-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  max-width: 150px;
-}
 
 /* 任务行的标签：跟在标记行里，不单独占一行 */
 .proj-task-tags {
@@ -134,12 +108,87 @@
   max-width: 120px;
 }
 
-/* 抽屉里「新建标签」的输入 + 按钮 */
-.proj-tag-new {
+/* 抽屉里的标签选择：下拉吃剩余宽度，右侧是管理标签的图标按钮 */
+.proj-tag-pick {
   display: flex;
-  gap: 8px;
+  align-items: center;
+  gap: 6px;
   width: 100%;
-  margin-top: 8px;
+}
+
+.proj-tag-select {
+  flex: 1;
+  min-width: 0;
+}
+
+.proj-ico {
+  width: 16px;
+  height: 16px;
+}
+
+/* 截止时间占满一行，和其他整行字段对齐 */
+.proj-full {
+  width: 100%;
+}
+
+/* 备注放在抽屉最后，输入框铺到抽屉底部（高度只跟视口走，不写外观） */
+.proj-notes-item {
+  margin-bottom: 0;
+}
+
+.proj-notes-input {
+  height: calc(100vh - 520px);
+  min-height: 160px;
+}
+
+/* 标签管理弹窗：一行一个标签，操作靠右 */
+.proj-tagmanage-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 320px;
+  overflow: auto;
+}
+
+.proj-tagmanage-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+}
+
+.proj-tag-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.proj-tagmanage-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.proj-tagmanage-ops {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.proj-tagmanage-add {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.proj-tagmanage-add > :first-child {
+  flex: 1;
+  min-width: 0;
 }
 
 /* 看板的标签筛选下拉 */

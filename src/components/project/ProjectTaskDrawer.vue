@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import {
-  NButton, NDrawer, NDrawerContent, NForm, NFormItem, NInput, NInputNumber, NSelect, NDatePicker, useMessage
+  NButton, NDrawer, NDrawerContent, NForm, NFormItem, NInput, NInputNumber, NSelect, NDatePicker, NModal, NEmpty,
+  useMessage, useDialog
 } from 'naive-ui'
 import type { ProjectTagRow, ProjectTaskRow } from '@/types/api'
 
@@ -19,8 +20,11 @@ const props = defineProps<{
 const emit = defineEmits<{
   (e: 'update:show', v: boolean): void
   (e: 'save', payload: Record<string, unknown>, editing: ProjectTaskRow | null): void
+  (e: 'renameTag', tag: ProjectTagRow, name: string): void
+  (e: 'removeTag', tag: ProjectTagRow): void
 }>()
 const message = useMessage()
+const dialog = useDialog()
 
 const TASK_STATUS = ['待办', '进行中', '已阻塞', '已完成', '已取消']
 const PRIORITY = ['高', '中', '低', '无']
@@ -38,14 +42,66 @@ const form = ref({
 })
 
 const tagOptions = computed(() => props.tags.map((t) => ({ label: t.name, value: t.id })))
-const newTag = ref('')
 
-async function addTag() {
-  const name = newTag.value.trim()
+/**
+ * 标签下拉同时支持「选已有」与「输入新建」：n-select 的 tag 模式把输入值当成字符串回传，
+ * 这里把字符串解析成标签 id，不存在的先建再选，保证 form.tagIds 里永远只有 id。
+ */
+async function onTagValues(values: (string | number)[]) {
+  const ids: string[] = []
+  for (const v of values) {
+    const value = String(v)
+    if (props.tags.some((t) => t.id === value)) {
+      ids.push(value)
+      continue
+    }
+    const name = value.trim()
+    if (!name || !props.createTag) continue
+    const id = await props.createTag(name)
+    if (id) ids.push(id)
+  }
+  form.value.tagIds = [...new Set(ids)]
+}
+
+/* 标签管理弹窗：新增 / 改名 / 删除，交互和待办的清单管理保持一致 */
+const tagManageShow = ref(false)
+const newTagName = ref('')
+const editingTagId = ref('')
+const tagNameDraft = ref('')
+
+async function addManagedTag() {
+  const name = newTagName.value.trim()
   if (!name || !props.createTag) return
   const id = await props.createTag(name)
-  if (id) form.value.tagIds = [...form.value.tagIds, id]
-  newTag.value = ''
+  if (id) newTagName.value = ''
+}
+
+function startRenameTag(tag: ProjectTagRow) {
+  editingTagId.value = tag.id
+  tagNameDraft.value = tag.name
+}
+
+function saveTagName(tag: ProjectTagRow) {
+  const name = tagNameDraft.value.trim()
+  if (!name) {
+    message.warning('标签名不能为空')
+    return
+  }
+  emit('renameTag', tag, name)
+  editingTagId.value = ''
+}
+
+function confirmRemoveTag(tag: ProjectTagRow) {
+  dialog.warning({
+    title: '删除标签',
+    content: '确定删除「' + tag.name + '」？任务上的这个标签会被移除。',
+    positiveText: '删除',
+    negativeText: '取消',
+    onPositiveClick: () => {
+      emit('removeTag', tag)
+      if (editingTagId.value === tag.id) editingTagId.value = ''
+    }
+  })
 }
 
 const editing = computed(() => props.task)
@@ -66,6 +122,15 @@ watch(
       blockedReason: t?.blockedReason || '',
       tagIds: (t?.tags || []).map((x) => x.id)
     }
+  }
+)
+
+/** 标签被删掉后，已选中的 id 要一起摘掉，避免保存出指向空标签的关联 */
+watch(
+  () => props.tags,
+  (list) => {
+    const alive = new Set(list.map((t) => t.id))
+    form.value.tagIds = form.value.tagIds.filter((id) => alive.has(id))
   }
 )
 
@@ -93,46 +158,59 @@ function submit() {
 </script>
 
 <template>
-  <n-drawer :show="show" :width="420" @update:show="(v: boolean) => emit('update:show', v)">
+  <n-drawer :show="show" :width="460" @update:show="(v: boolean) => emit('update:show', v)">
     <n-drawer-content :title="editing ? '编辑项目任务' : '新建项目任务'" closable>
       <n-form label-placement="top" size="small">
         <n-form-item label="标题">
           <n-input v-model:value="form.title" placeholder="要做什么" />
         </n-form-item>
-        <n-form-item label="备注">
-          <n-input v-model:value="form.notes" type="textarea" :autosize="{ minRows: 2, maxRows: 5 }" placeholder="背景、验收标准等" />
-        </n-form-item>
-        <n-form-item label="状态">
-          <n-select v-model:value="form.status" :options="TASK_STATUS.map((s) => ({ label: s, value: s }))" />
-        </n-form-item>
-        <n-form-item label="优先级">
-          <n-select v-model:value="form.priority" :options="PRIORITY.map((s) => ({ label: s, value: s }))" />
-        </n-form-item>
+        <div class="proj-form-row">
+          <n-form-item label="状态">
+            <n-select v-model:value="form.status" :options="TASK_STATUS.map((s) => ({ label: s, value: s }))" />
+          </n-form-item>
+          <n-form-item label="优先级">
+            <n-select v-model:value="form.priority" :options="PRIORITY.map((s) => ({ label: s, value: s }))" />
+          </n-form-item>
+        </div>
         <n-form-item v-if="form.status === '已阻塞'" label="阻塞原因">
           <n-input v-model:value="form.blockedReason" placeholder="卡在什么地方" />
         </n-form-item>
         <n-form-item label="截止时间">
-          <n-date-picker v-model:value="form.dueAt" type="datetime" clearable placeholder="不设截止" />
+          <n-date-picker v-model:value="form.dueAt" type="datetime" clearable placeholder="不设截止" class="proj-full" />
         </n-form-item>
         <n-form-item label="标签">
-          <n-select
-            v-model:value="form.tagIds"
-            :options="tagOptions"
-            multiple
-            filterable
-            clearable
-            placeholder="选择已有标签，或在下面新建"
-          />
-          <div class="proj-tag-new">
-            <n-input v-model:value="newTag" size="small" placeholder="新标签名" @keydown.enter="addTag" />
-            <n-button size="small" @click="addTag">新建标签</n-button>
+          <div class="proj-tag-pick">
+            <n-select
+              class="proj-tag-select"
+              :value="form.tagIds"
+              :options="tagOptions"
+              multiple
+              filterable
+              tag
+              clearable
+              placeholder="选择或输入标签，回车新建"
+              @update:value="onTagValues"
+            />
+            <n-button quaternary circle size="small" title="管理标签" @click="tagManageShow = true">
+              <svg class="proj-ico" aria-hidden="true"><use href="#i-tag" /></svg>
+            </n-button>
           </div>
         </n-form-item>
-        <n-form-item label="提前提醒（分钟）">
-          <n-input-number v-model:value="form.remindBefore" :min="0" :step="5" class="proj-drawer-num" />
-        </n-form-item>
-        <n-form-item label="预计工时（分钟）">
-          <n-input-number v-model:value="form.estimateMin" :min="0" :step="15" placeholder="可不填" class="proj-drawer-num" />
+        <div class="proj-form-row">
+          <n-form-item label="提前提醒（分钟）">
+            <n-input-number v-model:value="form.remindBefore" :min="0" :step="5" class="proj-drawer-num" />
+          </n-form-item>
+          <n-form-item label="预计工时（分钟）">
+            <n-input-number v-model:value="form.estimateMin" :min="0" :step="15" placeholder="可不填" class="proj-drawer-num" />
+          </n-form-item>
+        </div>
+        <n-form-item label="备注" class="proj-notes-item">
+          <n-input
+            v-model:value="form.notes"
+            type="textarea"
+            class="proj-notes-input"
+            placeholder="背景、验收标准等"
+          />
         </n-form-item>
       </n-form>
 
@@ -142,6 +220,33 @@ function submit() {
           <n-button size="small" type="primary" @click="submit">{{ editing ? '保存' : '创建' }}</n-button>
         </div>
       </template>
+
+      <n-modal v-model:show="tagManageShow" preset="card" title="标签管理" style="width:420px">
+        <div class="proj-tagmanage-rows">
+          <div v-for="t in tags" :key="t.id" class="proj-tagmanage-row">
+            <template v-if="editingTagId === t.id">
+              <n-input v-model:value="tagNameDraft" size="small" placeholder="标签名" @keyup.enter="saveTagName(t)" />
+              <div class="proj-tagmanage-ops">
+                <n-button size="tiny" type="primary" @click="saveTagName(t)">保存</n-button>
+                <n-button size="tiny" @click="editingTagId = ''">取消</n-button>
+              </div>
+            </template>
+            <template v-else>
+              <span class="proj-tag-dot" :style="{ background: t.color || 'var(--muted-2)' }"></span>
+              <span class="proj-tagmanage-name">{{ t.name }}</span>
+              <div class="proj-tagmanage-ops">
+                <n-button text size="tiny" @click="startRenameTag(t)">改名</n-button>
+                <n-button text size="tiny" @click="confirmRemoveTag(t)">删除</n-button>
+              </div>
+            </template>
+          </div>
+          <n-empty v-if="!tags.length" size="small" :show-icon="false" description="还没有标签" />
+        </div>
+        <div class="proj-tagmanage-add">
+          <n-input v-model:value="newTagName" size="small" placeholder="新标签名，回车新增" @keyup.enter="addManagedTag" />
+          <n-button size="small" type="primary" :disabled="!newTagName.trim()" @click="addManagedTag">新增标签</n-button>
+        </div>
+      </n-modal>
     </n-drawer-content>
   </n-drawer>
 </template>

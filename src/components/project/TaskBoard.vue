@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { NButton, NInput, NSelect, NSwitch, NTag, NEmpty, NSpin, NDropdown, useMessage } from 'naive-ui'
+import { NButton, NSelect, NSwitch, NTag, NEmpty, NSpin, NDropdown, useMessage } from 'naive-ui'
 import type { DropdownOption } from 'naive-ui'
 import type { ProjectBoardColumn, ProjectRow, ProjectTagRow, ProjectTaskRow } from '@/types/api'
 
@@ -24,7 +24,6 @@ const emit = defineEmits<{
   (e: 'update:onlyOverdue', v: boolean): void
   (e: 'update:allDone', v: boolean): void
   (e: 'update:filterTag', v: string | null): void
-  (e: 'create', projectId: string, title: string): void
   (e: 'move', task: ProjectTaskRow, status: string): void
   (e: 'edit', task: ProjectTaskRow): void
   (e: 'remove', task: ProjectTaskRow): void
@@ -38,7 +37,6 @@ const projectOptions = computed(() => props.projects.map((p) => ({ label: p.name
 const tagOptions = computed(() => props.tags.map((t) => ({ label: t.name, value: t.id })))
 const dragging = ref<string | null>(null)
 const overColumn = ref<string | null>(null)
-const quick = ref({ projectId: '' as string | null, title: '' })
 
 /** 只看逾期：只在前三列起作用，已完成列不筛（已经完成，逾期信息无意义） */
 function visibleTasks(tasks: ProjectTaskRow[]): ProjectTaskRow[] {
@@ -100,19 +98,12 @@ function onDrop(status: string, ev: DragEvent) {
   emit('move', task, status)
 }
 
-function addQuick() {
-  const title = quick.value.title.trim()
-  if (!title) {
-    message.warning('先写任务标题')
-    return
-  }
-  const projectId = quick.value.projectId || props.filterProject || props.projects[0]?.id
-  if (!projectId) {
-    message.warning('先建一个项目')
-    return
-  }
-  emit('create', projectId, title)
-  quick.value.title = ''
+/** 列头计数与列状态同色：待办中性、进行中主色、阻塞警示、完成成功 */
+function colTagType(status: string): 'default' | 'info' | 'error' | 'success' {
+  if (status === '进行中') return 'info'
+  if (status === '已阻塞') return 'error'
+  if (status === '已完成') return 'success'
+  return 'default'
 }
 </script>
 
@@ -143,20 +134,7 @@ function addQuick() {
       </label>
       <label class="board-switch">
         <n-switch :value="allDone" size="small" @update:value="(v: boolean) => emit('update:allDone', v)" />已完成列显示全部
-      </label>
-      <div class="board-quick">
-        <n-input v-model:value="quick.title" size="small" placeholder="加一条项目任务，回车提交" @keydown.enter="addQuick" />
-        <n-select
-          v-if="!filterProject"
-          v-model:value="quick.projectId"
-          :options="projectOptions"
-          size="small"
-          placeholder="所属项目"
-          class="board-quick-project"
-        />
-        <n-button size="small" type="primary" @click="addQuick">添加</n-button>
-      </div>
-    </div>
+      </label>    </div>
 
     <n-spin :show="loading">
       <div class="board-cols">
@@ -171,7 +149,7 @@ function addQuick() {
         >
           <header class="board-col-head">
             <span class="board-col-title">{{ col.status }}</span>
-            <n-tag size="small" :bordered="false">{{ visibleTasks(col.tasks).length }}</n-tag>
+            <n-tag size="small" :bordered="false" :type="colTagType(col.status)">{{ visibleTasks(col.tasks).length }}</n-tag>
           </header>
           <n-empty v-if="!visibleTasks(col.tasks).length" size="small" :show-icon="false" description="暂无任务" />
           <article

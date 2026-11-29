@@ -1128,6 +1128,36 @@ fn create_tag(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
     Ok(json!({ "tag": row, "created": true }))
 }
 
+fn update_tag(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
+    let id = s_of(p.get("id"));
+    if id.is_empty() {
+        return Err(ApiError::invalid("缺少标签 id"));
+    }
+    let existing = db::query_one(conn, "SELECT * FROM project_tag WHERE id = ?", &[json!(id.clone())])?
+        .ok_or_else(|| ApiError::msg("标签不存在"))?;
+    let name = if p.get("name").is_some() {
+        let n = s_of(p.get("name"));
+        if n.is_empty() {
+            return Err(ApiError::invalid("标签名不能为空"));
+        }
+        n
+    } else {
+        db::s(&existing, "name").unwrap_or_default()
+    };
+    if db::query_one(conn, "SELECT id FROM project_tag WHERE name = ? AND id <> ?", &[json!(name.clone()), json!(id.clone())])?.is_some() {
+        return Err(ApiError::invalid("已有同名标签"));
+    }
+    let color = if p.get("color").is_some() {
+        db::arg(db::s(p, "color"))
+    } else {
+        db::arg(db::s(&existing, "color"))
+    };
+    db::exec(conn, "UPDATE project_tag SET name = ?, color = ? WHERE id = ?", &[json!(name), color, json!(id.clone())])?;
+    let row = db::query_one(conn, "SELECT * FROM project_tag WHERE id = ?", &[json!(id)])?
+        .ok_or_else(|| ApiError::msg("标签更新后读不到"))?;
+    Ok(json!(row))
+}
+
 fn remove_tag(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
     let id = s_of(p.get("id"));
     db::exec(conn, "DELETE FROM project_tag WHERE id = ?", &[json!(id)])?;
@@ -2046,6 +2076,7 @@ pub fn handle(conn: &Connection, method: &str, p: &Value) -> Result<Value, ApiEr
         // 标签
         "tags" => list_tags(conn),
         "createTag" => db::with_tx(conn, |tx| create_tag(tx, p)),
+        "updateTag" => db::with_tx(conn, |tx| update_tag(tx, p)),
         "removeTag" => db::with_tx(conn, |tx| remove_tag(tx, p)),
         other => Err(ApiError::not_migrated(&format!("project:{}", other))),
     }

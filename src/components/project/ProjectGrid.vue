@@ -5,7 +5,7 @@ import type { DropdownOption } from 'naive-ui'
 import type { ProjectRow } from '@/types/api'
 
 /**
- * 项目页的卡片网格：左侧进度环 + 右侧任务/进度/专注/起止/说明，
+ * 项目页的卡片网格：左侧进度环 + 右侧任务/进度/起止/说明，
  * 视觉与详情弹窗同一套信息顺序，卡片里不放仓库路径，点整张卡打开详情弹窗。
  * 排序优先看完成进度（高的在前），同进度再按状态，归档项目始终排最后。
  */
@@ -145,10 +145,6 @@ function priorityType(p: string): 'default' | 'info' | 'warning' | 'error' | 'su
                   <div class="proj-fact">
                     <dt>进度</dt>
                     <dd>已完成 {{ p.doneCount }} · 进行中 {{ p.doingCount }} · 阻塞 {{ p.blockedCount }}</dd>
-                  </div>
-                  <div class="proj-fact">
-                    <dt>专注</dt>
-                    <dd>本周 {{ p.focusWeek || 0 }} · 近 7 天 {{ p.focusMinutes || 0 }} · 累计 {{ p.focusTotal || 0 }} 分钟</dd>
                   </div>
                   <div class="proj-fact">
                     <dt>起止</dt>
