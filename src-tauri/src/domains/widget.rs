@@ -194,6 +194,13 @@ fn find_item(app: &AppHandle, id: &str) -> Option<Item> {
     read_items(&conn).into_iter().find(|i| i.id == id)
 }
 
+/// 挂件列表变了就广播一次：首页卡片的「桌面」标记靠它刷新。
+/// 在挂件窗口里收回（或系统层 Alt+F4 关窗）时，主窗口没有任何本地状态更新，
+/// 少了这条广播「桌面」标记会一直留着，直到手动刷新。
+fn notify_changed(app: &AppHandle) {
+    let _ = app.emit("data-changed", json!({ "domain": "widget" }));
+}
+
 fn persist_item(app: &AppHandle, id: &str, f: impl FnOnce(&mut Item) -> bool) -> Result<Option<Item>, ApiError> {
     let state = app.state::<crate::AppState>();
     let conn = state.conn.lock().map_err(|_| ApiError::new("DB_BUSY", "数据库连接被占用"))?;
@@ -283,7 +290,7 @@ fn create_window(app: &AppHandle, item: &Item) -> Result<(), ApiError> {
                 let left: Vec<Item> = read_items(&conn).into_iter().filter(|i| i.id != id).collect();
                 let _ = write_items(&conn, &left);
             }
-            let _ = app_for_event.emit("widget-changed", json!({ "id": id }));
+            notify_changed(&app_for_event);
         }
     });
     let _ = win.show();
@@ -426,6 +433,7 @@ fn create(app: &AppHandle, p: &Value) -> Result<Value, ApiError> {
         write_items(&conn, &items)?;
     }
     spawn_create(app, item.clone());
+    notify_changed(app);
     Ok(json!({ "id": item.id, "created": true, "reason": "ok" }))
 }
 
@@ -476,6 +484,8 @@ pub fn handle(app: &AppHandle, state: &crate::AppState, method: &str, p: &Value)
             let conn = state.conn.lock().map_err(|_| ApiError::new("DB_BUSY", "数据库连接被占用"))?;
             let left: Vec<Item> = read_items(&conn).into_iter().filter(|i| i.id != id).collect();
             write_items(&conn, &left)?;
+            drop(conn);
+            notify_changed(app);
             Ok(json!(true))
         }
         "removeAll" => {
@@ -484,6 +494,8 @@ pub fn handle(app: &AppHandle, state: &crate::AppState, method: &str, p: &Value)
             }
             let conn = state.conn.lock().map_err(|_| ApiError::new("DB_BUSY", "数据库连接被占用"))?;
             write_items(&conn, &[])?;
+            drop(conn);
+            notify_changed(app);
             Ok(json!(true))
         }
         "patch" => {
