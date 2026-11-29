@@ -5,7 +5,12 @@
 .pm-ring-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
 .pm-time-text { font-size: 54px; line-height: 1; font-weight: 650; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
 .pm-cap-text { font-size: var(--fs-12); }
-.pm-task-row { display: flex; align-items: center; gap: 8px; font-size: var(--fs-13); }
+/* 绑定任务名可能是一条很长的信息流标题：标签与按钮固定，中间单行省略，
+   不让它把「切换任务」挤出行外，完整名字走 title 提示 */
+.pm-task-row { display: flex; align-items: center; gap: 8px; font-size: var(--fs-13); width: 100%; min-width: 0; justify-content: center; }
+.pm-task-label { flex: none; }
+.pm-task-row strong { min-width: 0; max-width: 420px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pm-task-row .n-button { flex: none; }
 .pm-dots { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
 .pm-dot { width: 10px; height: 10px; border: 1.5px solid var(--app-primary, #0f766e); border-radius: 50%; }
 .pm-dot.on { background: var(--app-primary, #0f766e); }

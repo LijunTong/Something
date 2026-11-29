@@ -217,7 +217,8 @@ onUnmounted(() => {
           </div>
         </div>
         <div class="pm-task-row">
-          当前任务：<strong>{{ taskTitle }}</strong>
+          <span class="pm-task-label">当前任务：</span>
+          <strong :title="taskTitle">{{ taskTitle }}</strong>
           <n-button size="tiny" quaternary @click="openTaskPicker">切换任务</n-button>
         </div>
         <div class="pm-dots">
