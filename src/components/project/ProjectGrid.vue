@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { NButton, NCard, NEmpty, NGrid, NGridItem, NProgress, NSpin, NTag, NText, NDropdown } from 'naive-ui'
+import { NButton, NCard, NDropdown, NEllipsis, NEmpty, NGrid, NGridItem, NProgress, NSpin, NTag, NText } from 'naive-ui'
 import type { DropdownOption } from 'naive-ui'
 import type { ProjectRow } from '@/types/api'
 
 /**
- * 项目页的卡片网格：进度环 + 任务统计 + 目标日期 + 优先级/颜色。
- * 页面只保留这一层，点整张卡片打开详情弹窗；排序优先看完成进度（高的在前），
- * 同进度再按状态（进行中 → 规划中 → 暂停 → 已完成），归档项目始终排最后。
+ * 项目页的卡片网格：左侧进度环 + 右侧任务/进度/专注/起止/说明，
+ * 视觉与详情弹窗同一套信息顺序，卡片里不放仓库路径，点整张卡打开详情弹窗。
+ * 排序优先看完成进度（高的在前），同进度再按状态，归档项目始终排最后。
  */
 const props = defineProps<{
   projects: ProjectRow[]
@@ -51,10 +51,22 @@ function onMenu(p: ProjectRow, key: string) {
   else if (key === 'remove') emit('remove', p)
 }
 
-/** 目标日期在后端是本地日期字符串（YYYY-MM-DD），这里只做展示格式化 */
-function dueText(date: string | null): string {
-  if (!date) return '未设目标日期'
-  return date.replace(/-/g, '/')
+/** 后端存的是本地日期字符串（YYYY-MM-DD），只做展示格式化 */
+function dateText(date: string | null): string {
+  return date ? date.replace(/-/g, '/') : '未设'
+}
+
+function rangeText(p: ProjectRow): string {
+  if (!p.startDate && !p.dueDate) return '未设'
+  return dateText(p.startDate) + ' – ' + dateText(p.dueDate)
+}
+
+/** 过了目标日期且还没完成，卡片上把日期标成提醒色（颜色由主题给） */
+function isOverdue(p: ProjectRow): boolean {
+  if (!p.dueDate || p.archivedAt || p.status === '已完成') return false
+  const now = new Date()
+  const today = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0')
+  return p.dueDate < today
 }
 
 function priorityType(p: string): 'default' | 'info' | 'warning' | 'error' | 'success' {
@@ -62,6 +74,10 @@ function priorityType(p: string): 'default' | 'info' | 'warning' | 'error' | 'su
   if (p === '中') return 'warning'
   if (p === '低') return 'info'
   return 'default'
+}
+
+function openCount(p: ProjectRow): number {
+  return p.doingCount + p.todoCount + p.blockedCount
 }
 </script>
 
@@ -83,12 +99,13 @@ function priorityType(p: string): 'default' | 'info' | 'warning' | 'error' | 'su
             @click="emit('select', p)"
             @keydown.enter="emit('select', p)"
           >
-            <n-card size="small" class="proj-card" :class="{ 'is-archived': !!p.archivedAt }">
+            <n-card size="small" hoverable class="proj-card" :class="{ 'is-archived': !!p.archivedAt }">
               <template #header>
                 <div class="proj-card-head">
                   <span class="proj-dot" :style="p.color ? { background: p.color } : undefined" />
-                  <span class="proj-name">{{ p.name }}</span>
-                  <n-tag v-if="p.archivedAt" size="small" :bordered="false">已归档</n-tag>
+                  <n-button text strong class="proj-name" @click.stop="emit('select', p)">
+                    <n-ellipsis :line-clamp="1" :tooltip="false">{{ p.name }}</n-ellipsis>
+                  </n-button>
                 </div>
               </template>
               <template #header-extra>
@@ -99,6 +116,13 @@ function priorityType(p: string): 'default' | 'info' | 'warning' | 'error' | 'su
                 </div>
               </template>
 
+              <div class="proj-card-tags">
+                <n-tag size="small" :bordered="false">{{ p.status }}</n-tag>
+                <n-tag size="small" :bordered="false" :type="priorityType(p.priority)">{{ p.priority }}优先级</n-tag>
+                <n-tag v-if="p.archivedAt" size="small" :bordered="false">已归档</n-tag>
+                <n-tag v-if="openCount(p)" size="small" :bordered="false">{{ openCount(p) }} 条未完成</n-tag>
+              </div>
+
               <div class="proj-card-body">
                 <div class="proj-ring">
                   <n-progress
@@ -108,19 +132,41 @@ function priorityType(p: string): 'default' | 'info' | 'warning' | 'error' | 'su
                     :show-indicator="false"
                     :color="p.color || undefined"
                     class="proj-ring-graph"
-                    style="width: 76px; height: 76px"
+                    style="width: 84px; height: 84px"
                   />
                   <span class="proj-ring-text"><n-text>{{ p.progress }}%</n-text></span>
+                  <small class="hc-muted">{{ p.progressMode === 'manual' ? '手动进度' : '按完成比例' }}</small>
                 </div>
-                <div class="proj-meta">
-                  <div class="proj-tags">
-                    <n-tag size="small" :bordered="false">{{ p.status }}</n-tag>
-                    <n-tag size="small" :bordered="false" :type="priorityType(p.priority)">{{ p.priority }}优先级</n-tag>
+
+                <dl class="proj-facts">
+                  <div class="proj-fact">
+                    <dt>任务</dt>
+                    <dd>{{ p.taskCount }} 条（取消 {{ p.canceledCount }}）</dd>
                   </div>
-                  <small class="hc-muted">进行中 {{ p.doingCount }} · 待办 {{ p.todoCount }} · 阻塞 {{ p.blockedCount }}</small>
-                  <small class="hc-muted">已完成 {{ p.doneCount }}/{{ p.taskCount - p.canceledCount }}（取消 {{ p.canceledCount }}）</small>
-                  <small class="hc-muted">目标 {{ dueText(p.dueDate) }}</small>
-                </div>
+                  <div class="proj-fact">
+                    <dt>进度</dt>
+                    <dd>已完成 {{ p.doneCount }} · 进行中 {{ p.doingCount }} · 阻塞 {{ p.blockedCount }}</dd>
+                  </div>
+                  <div class="proj-fact">
+                    <dt>专注</dt>
+                    <dd>本周 {{ p.focusWeek || 0 }} · 近 7 天 {{ p.focusMinutes || 0 }} · 累计 {{ p.focusTotal || 0 }} 分钟</dd>
+                  </div>
+                  <div class="proj-fact">
+                    <dt>起止</dt>
+                    <dd>
+                      <n-text :type="isOverdue(p) ? 'error' : 'default'" :depth="isOverdue(p) ? 1 : 2">{{ rangeText(p) }}</n-text>
+                    </dd>
+                  </div>
+                  <div class="proj-fact">
+                    <dt>说明</dt>
+                    <dd>
+                      <n-ellipsis v-if="p.description" :line-clamp="2" :tooltip="false" class="proj-fact-desc">
+                        {{ p.description }}
+                      </n-ellipsis>
+                      <n-text v-else depth="3">—</n-text>
+                    </dd>
+                  </div>
+                </dl>
               </div>
             </n-card>
           </div>

@@ -10,6 +10,8 @@ const props = defineProps<{
   show: boolean
   task: ProjectTaskRow | null
   projectId: string
+  /** 新建任务时默认带出的截止时间（通常取项目目标日期当天 23:59） */
+  defaultDueAt?: number | null
   tags: ProjectTagRow[]
   /** 父组件负责真正建标签，返回新标签 id 以便在这里直接选中 */
   createTag?: (name: string) => Promise<string>
@@ -58,7 +60,7 @@ watch(
       notes: t?.notes || '',
       status: t?.status || '待办',
       priority: t?.priority || '中',
-      dueAt: t?.dueAt || null,
+      dueAt: t?.dueAt ?? props.defaultDueAt ?? null,
       remindBefore: t?.remindBefore || 0,
       estimateMin: t?.estimateMin ?? null,
       blockedReason: t?.blockedReason || '',

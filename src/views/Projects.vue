@@ -165,9 +165,20 @@ async function onMove(task: ProjectTaskRow, status: string) {
   }
 }
 
+/** 项目目标日期是本地日期字符串，任务截止默认落在当天 23:59 */
+function projectDueMs(p: ProjectRow | null | undefined): number | null {
+  const date = p?.dueDate
+  if (!date) return null
+  const [y, m, d] = date.split('-').map(Number)
+  if (!y || !m || !d) return null
+  return new Date(y, m - 1, d, 23, 59, 0, 0).getTime()
+}
+
 async function onCreateTask(projectId: string, title: string) {
+  const project = projects.value.find((x) => x.id === projectId) || (detail.value?.id === projectId ? detail.value : null)
   try {
-    await call(() => bridge().project.createTask({ projectId, title }))
+    // 快速添加继承项目目标日期，避免任务建出来没有截止时间
+    await call(() => bridge().project.createTask({ projectId, title, dueAt: projectDueMs(project) }))
     await afterTaskChange(projectId)
   } catch (e) {
     log.exception('projects.createTask', e)
@@ -195,6 +206,8 @@ async function onToggleTask(task: ProjectTaskRow, done: boolean) {
 const drawerShow = ref(false)
 const drawerTask = ref<ProjectTaskRow | null>(null)
 const drawerProjectId = ref('')
+/** 新建任务时的默认截止：跟着项目目标日期走，编辑已有任务时为空 */
+const drawerDefaultDue = ref<number | null>(null)
 
 function openTaskCreate() {
   const pid = filterProject.value || detail.value?.id || projects.value[0]?.id
@@ -209,12 +222,14 @@ function openTaskCreateFor(pid: string) {
   }
   drawerTask.value = null
   drawerProjectId.value = pid
+  drawerDefaultDue.value = projectDueMs(projects.value.find((p) => p.id === pid) || (detail.value?.id === pid ? detail.value : null))
   drawerShow.value = true
 }
 
 function openTaskEdit(task: ProjectTaskRow) {
   drawerTask.value = task
   drawerProjectId.value = task.projectId
+  drawerDefaultDue.value = null
   drawerShow.value = true
 }
 
@@ -296,10 +311,16 @@ const pform = ref({
   startDate: null as number | null, dueDate: null as number | null, repoPath: ''
 })
 
+/** 新项目默认用当前强调色，避免颜色选择器空值显示棋盘格 */
+function defaultProjectColor(): string | null {
+  const v = getComputedStyle(document.documentElement).getPropertyValue('--primary').trim()
+  return v || null
+}
+
 function openProjectCreate() {
   editingProject.value = null
   pform.value = {
-    name: '', description: '', status: '规划中', priority: '中', color: null,
+    name: '', description: '', status: '规划中', priority: '中', color: defaultProjectColor(),
     progressMode: 'auto', progressManual: 0, startDate: null, dueDate: null, repoPath: ''
   }
   projectModal.value = true
@@ -312,7 +333,7 @@ function openProjectEdit(p: ProjectRow) {
     description: p.description,
     status: PROJECT_STATUS.includes(p.status) ? p.status : '规划中',
     priority: PRIORITY.includes(p.priority) ? p.priority : '中',
-    color: p.color,
+    color: p.color || defaultProjectColor(),
     progressMode: p.progressMode,
     progressManual: p.progressManual,
     startDate: p.startDate ? Date.parse(p.startDate) : null,
@@ -332,6 +353,15 @@ async function submitProject() {
   const name = pform.value.name.trim()
   if (!name) {
     message.warning('项目名不能为空')
+    return
+  }
+  // 起止日期是项目排期与任务默认截止的来源，新建/编辑都不允许留空或倒挂
+  if (!pform.value.startDate || !pform.value.dueDate) {
+    message.warning('请选择开始日期和目标日期')
+    return
+  }
+  if (pform.value.dueDate < pform.value.startDate) {
+    message.warning('目标日期不能早于开始日期')
     return
   }
   projectSaving.value = true
@@ -533,6 +563,7 @@ const subtitle = computed(() => {
       v-model:show="drawerShow"
       :task="drawerTask"
       :project-id="drawerProjectId"
+      :default-due-at="drawerDefaultDue"
       :tags="tags"
       :create-tag="onCreateTag"
       @save="onTaskSave"
@@ -569,11 +600,11 @@ const subtitle = computed(() => {
           <n-input-number v-model:value="pform.progressManual" :min="0" :max="100" />
         </n-form-item>
         <div class="proj-form-row">
-          <n-form-item label="开始日期">
-            <n-date-picker v-model:value="pform.startDate" type="date" clearable />
+          <n-form-item label="开始日期" required>
+            <n-date-picker v-model:value="pform.startDate" type="date" class="proj-date-picker" />
           </n-form-item>
-          <n-form-item label="目标日期">
-            <n-date-picker v-model:value="pform.dueDate" type="date" clearable />
+          <n-form-item label="目标日期" required>
+            <n-date-picker v-model:value="pform.dueDate" type="date" class="proj-date-picker" />
           </n-form-item>
         </div>
         <n-form-item label="仓库路径（可选）">

@@ -973,12 +973,52 @@ fn list_projects(conn: &Connection, include_archived: bool) -> Result<Value, Api
         &[json!(if include_archived { 1 } else { 0 })],
     )?;
     let counts = counts_of(conn, None)?;
+    // 卡片要展示专注统计：一次按项目聚合，避免逐个项目查三遍
+    let since = db::now_ms() - 7 * 86_400_000;
+    let week_start = db::scalar_i64(
+        conn,
+        "SELECT CAST((julianday('now','localtime','start of day', \
+            '-' || ((strftime('%w','now','localtime') + 6) % 7) || ' days') - 2440587.5) * 86400000 AS INTEGER)",
+        &[],
+    )
+    .unwrap_or(0);
+    let focus_rows = db::query(
+        conn,
+        "SELECT pt.project_id AS pid, \
+            COALESCE(SUM(ps.actual_min), 0) AS total, \
+            COALESCE(SUM(CASE WHEN ps.started_at >= ? THEN ps.actual_min ELSE 0 END), 0) AS week, \
+            COALESCE(SUM(CASE WHEN ps.started_at >= ? THEN ps.actual_min ELSE 0 END), 0) AS seven \
+         FROM pomodoro_session ps JOIN project_task pt ON pt.todo_id = ps.task_id \
+         GROUP BY pt.project_id",
+        &[json!(week_start), json!(since)],
+    )?;
+    let mut focus: std::collections::HashMap<String, (i64, i64, i64)> = std::collections::HashMap::new();
+    for row in &focus_rows {
+        let pid = s_of(row.get("pid"));
+        if pid.is_empty() {
+            continue;
+        }
+        focus.insert(
+            pid,
+            (
+                db::i64v(row, "week").unwrap_or(0),
+                db::i64v(row, "seven").unwrap_or(0),
+                db::i64v(row, "total").unwrap_or(0),
+            ),
+        );
+    }
     let zero = Counts::default();
     let items: Vec<Value> = rows
         .iter()
         .map(|row| {
             let id = row.get("id").and_then(|v| v.as_str()).unwrap_or("");
-            with_counts(row, counts.get(id).unwrap_or(&zero))
+            let mut item = with_counts(row, counts.get(id).unwrap_or(&zero));
+            if let (Some((week, seven, total)), Some(obj)) = (focus.get(id), item.as_object_mut()) {
+                obj.insert("focusWeek".to_string(), json!(week));
+                obj.insert("focusMinutes".to_string(), json!(seven));
+                obj.insert("focusTotal".to_string(), json!(total));
+            }
+            item
         })
         .collect();
     Ok(json!({ "items": items }))
@@ -1174,6 +1214,15 @@ fn create_project(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
     if name.is_empty() {
         return Err(ApiError::invalid("项目名不能为空"));
     }
+    // 起止日期是项目排期的唯一依据：新建时必填，目标日期不得早于开始日期
+    let start_date = s_of(p.get("startDate"));
+    let due_date = s_of(p.get("dueDate"));
+    if start_date.is_empty() || due_date.is_empty() {
+        return Err(ApiError::invalid("项目必须有开始日期和目标日期"));
+    }
+    if due_date < start_date {
+        return Err(ApiError::invalid("目标日期不能早于开始日期"));
+    }
     let status = pick_one(p.get("status"), &PROJECT_STATUS, "规划中", "项目状态")?;
     let priority = pick_one(p.get("priority"), &PRIORITY, "中", "优先级")?;
     let mode = if s_of(p.get("progressMode")) == "manual" { "manual" } else { "auto" };
@@ -1194,8 +1243,8 @@ fn create_project(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
             db::arg(db::s(p, "color")),
             json!(mode),
             json!(manual),
-            db::arg(db::s(p, "startDate")),
-            db::arg(db::s(p, "dueDate")),
+            json!(start_date),
+            json!(due_date),
             db::arg(db::s(p, "repoPath")),
             json!(db::i64v(p, "sort").unwrap_or(0)),
             json!(t),
@@ -1234,6 +1283,23 @@ fn update_project(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
         let mode = s_of(p.get("progressMode"));
         if mode != "auto" && mode != "manual" {
             return Err(ApiError::invalid("进度模式只能是 auto 或 manual"));
+        }
+    }
+    // 编辑时也不允许把起止日期清空或倒挂：先按「本次改动 + 现有值」合成最终日期再校验
+    if has(p, "startDate") || has(p, "dueDate") {
+        let cur = db::query_one(
+            conn,
+            "SELECT start_date, due_date FROM project WHERE id = ?",
+            &[json!(id.clone())],
+        )?
+        .unwrap_or(Value::Null);
+        let next_start = if has(p, "startDate") { s_of(p.get("startDate")) } else { s_of(cur.get("startDate")) };
+        let next_due = if has(p, "dueDate") { s_of(p.get("dueDate")) } else { s_of(cur.get("dueDate")) };
+        if next_start.is_empty() || next_due.is_empty() {
+            return Err(ApiError::invalid("项目必须有开始日期和目标日期"));
+        }
+        if next_due < next_start {
+            return Err(ApiError::invalid("目标日期不能早于开始日期"));
         }
     }
     let mut sets: Vec<String> = Vec::new();

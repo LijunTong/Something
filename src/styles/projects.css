@@ -46,18 +46,22 @@
 .proj-grid-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .proj-sort-hint { margin-left: auto; }
 .proj-card-hit { display: block; height: 100%; }
-.proj-card { height: 100%; }
-.proj-card-body { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 14px; align-items: center; cursor: pointer; }
+.proj-card { height: 100%; cursor: pointer; }
+/* 卡片信息顺序对齐详情弹窗：标签行 + 左环右文，仓库路径不再展示 */
+.proj-card-tags { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+.proj-card-body { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 16px; align-items: start; }
 /* 进度环：n-progress type="circle" 没有 size 属性（height 只对 line 生效），
    按番茄钟卡同款做法给外层固定尺寸 + 自叠一层百分比文字 */
-.proj-ring { position: relative; width: 76px; height: 76px; flex: none; }
+.proj-ring { position: relative; width: 84px; flex: none; display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .proj-ring-graph { display: block; }
-.proj-ring-text { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
-.proj-meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.proj-tags { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 2px; }
+.proj-ring-text { position: absolute; inset: 0 0 auto 0; height: 84px; display: flex; align-items: center; justify-content: center; }
+.proj-facts { display: flex; flex-direction: column; gap: 4px; margin: 0; min-width: 0; }
+.proj-fact { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 8px; align-items: start; }
+.proj-fact dt, .proj-fact dd { margin: 0; min-width: 0; }
+.proj-fact-desc { display: block; }
 .proj-card-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .proj-card-menu { display: flex; align-items: center; }
-.proj-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.proj-name { max-width: 100%; min-width: 0; }
 /* 项目色块：颜色来自用户设置，用内联 style 绑 background（本文件不写颜色字面量） */
 .proj-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--border-strong); }
 .proj-card.is-archived { opacity: 0.7; }
@@ -75,15 +79,15 @@
 .proj-detail-tasks { display: flex; flex-direction: column; gap: 4px; }
 .proj-tasks-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .proj-tasks-add { display: flex; align-items: center; gap: 6px; margin-left: auto; }
-.proj-quick-input { width: 260px; }
+.proj-quick-input { width: 300px; }
 .proj-task-group { display: flex; flex-direction: column; gap: 2px; margin-top: 8px; }
 .proj-task-group-head { display: flex; align-items: center; gap: 6px; padding: 2px 0; }
 .proj-task-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: 32px; padding: 0 2px; }
 .proj-task-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .proj-task-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
 .proj-task-title { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; cursor: pointer; }
-.proj-task-due { white-space: nowrap; }
-.proj-task-ops { display: flex; align-items: center; gap: 2px; }
+.proj-task-time { white-space: nowrap; }
+.proj-task-ops { display: flex; align-items: center; gap: 8px; }
 .proj-task-row.is-done .proj-task-title { opacity: 0.65; }
 
 @media (max-width: 940px) {
@@ -93,6 +97,7 @@
 
 /* ---------- 表单与抽屉 ---------- */
 .proj-form-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.proj-date-picker { width: 100%; }
 .proj-modal { width: 560px; }
 .proj-modal-foot, .proj-drawer-foot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
 .proj-drawer-num { width: 140px; }

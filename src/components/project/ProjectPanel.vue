@@ -65,8 +65,14 @@ function overdue(t: ProjectTaskRow): boolean {
   return !!t.dueAt && t.dueAt < Date.now() && t.status !== '已完成' && t.status !== '已取消'
 }
 
-function dueText(ts: number | null): string {
-  if (!ts) return ''
+/** 任务行只展示一个时间：已完成的给完成时间，其余给截止时间 */
+function timeText(t: ProjectTaskRow): string {
+  if (t.status === '已完成' && t.completedAt) return '完成 ' + stamp(t.completedAt)
+  if (t.dueAt) return stamp(t.dueAt)
+  return ''
+}
+
+function stamp(ts: number): string {
   const d = new Date(ts)
   const now = new Date()
   const hm = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0')
@@ -75,6 +81,12 @@ function dueText(ts: number | null): string {
   if (d.toDateString() === tomorrow.toDateString()) return '明天 ' + hm
   return d.getMonth() + 1 + '/' + d.getDate() + ' ' + hm
 }
+
+/** 快速添加继承项目目标日期：提示里写明，避免加完才发现没截止 */
+const quickDue = computed(() => {
+  const due = props.detail?.dueDate
+  return due ? '截止 ' + due.slice(5).replace(/-/g, '/') : ''
+})
 
 function rowMenu(t: ProjectTaskRow): DropdownOption[] {
   const items: DropdownOption[] = [
@@ -190,7 +202,6 @@ function confirmRemoveProject() {
                   </div>
                 </div>
               </n-descriptions-item>
-              <n-descriptions-item label="仓库路径" :span="2">{{ detail.repoPath || '未关联' }}</n-descriptions-item>
               <n-descriptions-item label="说明" :span="2">{{ detail.description || '—' }}</n-descriptions-item>
             </n-descriptions>
           </div>
@@ -205,7 +216,7 @@ function confirmRemoveProject() {
                 <n-input
                   v-model:value="quick"
                   size="small"
-                  placeholder="加一条任务，回车提交"
+                  :placeholder="quickDue ? '新任务（' + quickDue + '）' : '新任务，回车提交'"
                   class="proj-quick-input"
                   @keydown.enter="addQuick"
                 />
@@ -239,17 +250,17 @@ function confirmRemoveProject() {
                     <n-tag v-if="t.hasTodo" size="tiny" :bordered="false" type="info">待办</n-tag>
                     <n-tag v-if="t.hasSchedule" size="tiny" :bordered="false" type="success">日程</n-tag>
                     <small v-if="tagText(t)" class="proj-task-tags">{{ tagText(t) }}</small>
-                    <!-- 逾期用 n-text 的 error 态，颜色由主题给，不在这里写死颜色 -->
-                    <n-text
-                      v-if="t.dueAt"
-                      :type="overdue(t) ? 'error' : 'default'"
-                      depth="3"
-                      class="proj-task-due"
-                    >{{ dueText(t.dueAt) }}</n-text>
                     <small v-if="t.status === '已阻塞' && t.blockedReason" class="hc-muted">阻塞：{{ t.blockedReason }}</small>
                   </div>
                 </div>
                 <div class="proj-task-ops">
+                  <!-- 逾期借 n-text 的 error 态取色，不在样式里写死颜色 -->
+                  <n-text
+                    v-if="timeText(t)"
+                    class="proj-task-time"
+                    :type="overdue(t) ? 'error' : 'default'"
+                    depth="3"
+                  >{{ timeText(t) }}</n-text>
                   <n-dropdown
                     trigger="click"
                     :options="rowMenu(t)"
