@@ -956,6 +956,7 @@ impl Imap {
     }
 }
 
+#[derive(Clone)]
 struct Message {
     uid: String,
     msg_id: String,
@@ -1333,6 +1334,7 @@ fn smtp_ping(host: &str, port: u16, user: &str, pass: &str) -> Result<(), ApiErr
 const ACCOUNT_COLUMNS: &str =
     "id,alias,email,protocol,imap_host,imap_port,smtp_host,smtp_port,username,secret_enc,sync_days,enabled,last_sync_at";
 
+#[derive(Clone)]
 struct Account {
     id: String,
     email: String,
@@ -1547,7 +1549,13 @@ fn accounts_value(conn: &Connection) -> Result<Value, ApiError> {
 }
 
 /// IMAP 同步：网络阶段在事务外，落库一次性提交。
-pub fn sync_account(conn: &Connection, account_id: &str, limit: usize) -> Result<Value, ApiError> {
+/// 同步任务的前半段：校验账户与参数（纯数据库，毫秒级）。
+pub struct SyncPlan {
+    acct: Account,
+    limit: usize,
+}
+
+fn sync_prepare(conn: &Connection, account_id: &str, limit: usize) -> Result<SyncPlan, ApiError> {
     let acct = require_account(conn, account_id)?;
     if acct.protocol != "imap" {
         return Err(ApiError::new("PROTOCOL_NOT_SUPPORTED", "当前账户协议不是 IMAP，无法同步"));
@@ -1555,26 +1563,34 @@ pub fn sync_account(conn: &Connection, account_id: &str, limit: usize) -> Result
     if acct.imap_host.trim().is_empty() {
         return Err(ApiError::new("IMAP_HOST_REQUIRED", "缺少 IMAP 服务器地址"));
     }
-    let secret = secret_of(&acct);
-    if secret.is_empty() {
+    if secret_of(&acct).is_empty() {
         return Err(ApiError::new("SECRET_REQUIRED", "缺少授权码：请先填写邮箱授权码"));
     }
-    let user = username_of(&acct);
-    if !user.contains('@') {
+    if !username_of(&acct).contains('@') {
         return Err(ApiError::new(
             "USERNAME_NOT_EMAIL",
             "用户名需填完整邮箱地址（如 name@qq.com）",
         ));
     }
     let limit = if limit == 0 { 50 } else { limit.min(50) };
-    let port = imap_port_of(&acct);
-    let host = acct.imap_host.trim().to_string();
-    let mut imap = Imap::open(&host, port, &user, &secret)?;
-    let messages = imap.fetch_inbox(limit, UNSEEN_LIMIT);
-    imap.close();
-    let messages = messages?;
+    Ok(SyncPlan { acct, limit })
+}
 
-    let (added, updated) = db::with_tx(conn, |c| {
+/// 中间段：连 IMAP 收信。**不碰数据库**，可能几十秒，调用方必须已释放库锁。
+fn sync_fetch(plan: &SyncPlan) -> Result<Vec<Message>, ApiError> {
+    let secret = secret_of(&plan.acct);
+    let user = username_of(&plan.acct);
+    let port = imap_port_of(&plan.acct);
+    let host = plan.acct.imap_host.trim().to_string();
+    let mut imap = Imap::open(&host, port, &user, &secret)?;
+    let messages = imap.fetch_inbox(plan.limit, UNSEEN_LIMIT);
+    imap.close();
+    messages
+}
+
+/// 后半段：把抓到的信件一次性落库。
+fn sync_store(conn: &Connection, acct: &Account, messages: &[Message]) -> Result<(i64, i64), ApiError> {
+    db::with_tx(conn, |c| {
         let inbox = folder_id_of(c, &acct.id, "inbox", true)?;
         // 演示/夹具数据在真实同步时清掉，否则会与新邮件混在一起
         db::exec(
@@ -1585,7 +1601,7 @@ pub fn sync_account(conn: &Connection, account_id: &str, limit: usize) -> Result
         let mut added = 0i64;
         let mut updated = 0i64;
         let now = db::now_ms();
-        for m in &messages {
+        for m in messages {
             let existing = db::query_one(
                 c,
                 "SELECT id FROM mail WHERE account_id = ? AND msg_id = ?",
@@ -1662,11 +1678,16 @@ pub fn sync_account(conn: &Connection, account_id: &str, limit: usize) -> Result
             &[db::argi(Some(now)), db::arg(Some(acct.id.clone()))],
         )?;
         Ok((added, updated))
-    })?;
+    })
+}
 
+pub fn sync_account(conn: &Connection, account_id: &str, limit: usize) -> Result<Value, ApiError> {
+    let plan = sync_prepare(conn, account_id, limit)?;
+    let messages = sync_fetch(&plan)?;
+    let (added, updated) = sync_store(conn, &plan.acct, &messages)?;
     Ok(json!({
         "ok": true,
-        "accountId": acct.id,
+        "accountId": plan.acct.id,
         "added": added,
         "updated": updated,
         "total": messages.len() as i64,
@@ -1674,7 +1695,24 @@ pub fn sync_account(conn: &Connection, account_id: &str, limit: usize) -> Result
 }
 
 /// 发信：有 SMTP 主机且有收件人才真正投递，其余情况只落本地「已发送」。
-pub fn send_mail(conn: &Connection, dto: &Value) -> Result<Value, ApiError> {
+/// 发信任务：参数与 MIME 都已就绪，只剩投递与落库两段。
+struct SendPlan {
+    acct: Account,
+    to_addrs: Vec<String>,
+    cc_addrs: Vec<String>,
+    subject: String,
+    body_text: String,
+    body_html: String,
+    snippet: String,
+    important: bool,
+    labels: Value,
+    from_addr: String,
+    mime: String,
+    online: bool,
+    acct_id: String,
+}
+
+fn send_prepare(conn: &Connection, dto: &Value) -> Result<SendPlan, ApiError> {
     let acct = require_account(conn, &field_str(dto, "accountId"))?;
     let to_addrs = str_list(dto, "toAddrs");
     let cc_addrs = str_list(dto, "ccAddrs");
@@ -1682,23 +1720,15 @@ pub fn send_mail(conn: &Connection, dto: &Value) -> Result<Value, ApiError> {
     let subject = if subject_raw.is_empty() { "(无主题)".to_string() } else { subject_raw };
     let body_text = field_str(dto, "bodyText");
     let from_addr = if acct.email.trim().is_empty() { field_trim(dto, "fromAddr") } else { acct.email.trim().to_string() };
-    let mut delivered = false;
-
-    if !acct.smtp_host.trim().is_empty() && !to_addrs.is_empty() {
-        let secret = secret_of(&acct);
-        if secret.is_empty() {
-            return Err(ApiError::new("SECRET_REQUIRED", "缺少授权码：请在账户设置里补填后重试"));
-        }
-        let user = username_of(&acct);
-        let port = smtp_port_of(&acct);
-        let smtp_host = acct.smtp_host.trim().to_string();
-        let mime = build_mime("我", &from_addr, &to_addrs, &cc_addrs, &subject, &body_text);
-        let mut smtp = Smtp::open(&smtp_host, port, &user, &secret)?;
-        let send_result = smtp.send_message(&from_addr, &to_addrs, &cc_addrs, &mime);
-        smtp.close();
-        send_result?;
-        delivered = true;
+    let online = !acct.smtp_host.trim().is_empty() && !to_addrs.is_empty();
+    if online && secret_of(&acct).is_empty() {
+        return Err(ApiError::new("SECRET_REQUIRED", "缺少授权码：请在账户设置里补填后重试"));
     }
+    let mime = if online {
+        build_mime("我", &from_addr, &to_addrs, &cc_addrs, &subject, &body_text)
+    } else {
+        String::new()
+    };
 
     let html_input = field_trim(dto, "bodyHtml");
     let body_html = if html_input.is_empty() {
@@ -1712,16 +1742,60 @@ pub fn send_mail(conn: &Connection, dto: &Value) -> Result<Value, ApiError> {
     };
     let important = dto.get("important").and_then(|v| v.as_bool()).unwrap_or(false);
     let labels = dto.get("labels").cloned().filter(|v| v.is_array()).unwrap_or_else(|| json!([]));
-    let account_id = acct.id.clone();
-    let mail_id = db::uid("mail");
+    let acct_id = acct.id.clone();
+    Ok(SendPlan {
+        acct,
+        to_addrs,
+        cc_addrs,
+        subject,
+        body_text,
+        body_html,
+        snippet,
+        important,
+        labels,
+        from_addr,
+        mime,
+        online,
+        acct_id,
+    })
+}
 
+/// 投递阶段：只发 SMTP，不碰数据库。
+fn send_deliver(plan: &SendPlan) -> Result<bool, ApiError> {
+    if !plan.online {
+        return Ok(false);
+    }
+    let secret = secret_of(&plan.acct);
+    let user = username_of(&plan.acct);
+    let port = smtp_port_of(&plan.acct);
+    let smtp_host = plan.acct.smtp_host.trim().to_string();
+    let mut smtp = Smtp::open(&smtp_host, port, &user, &secret)?;
+    let send_result = smtp.send_message(&plan.from_addr, &plan.to_addrs, &plan.cc_addrs, &plan.mime);
+    smtp.close();
+    send_result?;
+    Ok(true)
+}
+
+fn send_store(conn: &Connection, plan: &SendPlan, dto: &Value, delivered: bool) -> Result<String, ApiError> {
+    let account_id = plan.acct_id.clone();
+    let mail_id = db::uid("mail");
+    let to_addrs = plan.to_addrs.clone();
+    let cc_addrs = plan.cc_addrs.clone();
+    let subject = plan.subject.clone();
+    let snippet = plan.snippet.clone();
+    let body_html = plan.body_html.clone();
+    let body_text = plan.body_text.clone();
+    let important = plan.important;
+    let labels = plan.labels.clone();
+    let from_addr = plan.from_addr.clone();
+    let mail_id_for_tx = mail_id.clone();
     db::with_tx(conn, |c| {
         let sent = folder_id_of(c, &account_id, "sent", true)?;
         db::exec(
             c,
             "INSERT INTO mail (id,account_id,folder_id,uid,msg_id,from_name,from_addr,to_addrs,cc_addrs,subject,snippet,body_html,body_text,has_attach,sent_at,read,starred,important,labels) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             &[
-                db::arg(Some(mail_id.clone())),
+                db::arg(Some(mail_id_for_tx.clone())),
                 db::arg(Some(account_id.clone())),
                 db::arg(Some(sent.clone())),
                 db::arg(Some(format!("local-{}", db::uid("u")))),
@@ -1731,8 +1805,8 @@ pub fn send_mail(conn: &Connection, dto: &Value) -> Result<Value, ApiError> {
                 db::arg(Some(json!(to_addrs).to_string())),
                 db::arg(Some(json!(cc_addrs).to_string())),
                 db::arg(Some(subject.clone())),
-                db::arg(Some(snippet)),
-                db::arg(Some(body_html)),
+                db::arg(Some(snippet.clone())),
+                db::arg(Some(body_html.clone())),
                 db::arg(Some(body_text.clone())),
                 db::argb(Some(false)),
                 db::argi(Some(db::now_ms())),
@@ -1754,7 +1828,7 @@ pub fn send_mail(conn: &Connection, dto: &Value) -> Result<Value, ApiError> {
                     "INSERT INTO mail_attachment (id,mail_id,filename,size,local_path) VALUES (?,?,?,?,?)",
                     &[
                         db::arg(Some(db::uid("att"))),
-                        db::arg(Some(mail_id.clone())),
+                        db::arg(Some(mail_id_for_tx.clone())),
                         db::arg(Some(filename)),
                         db::argi(Some(size)),
                         db::arg(att.get("localPath").and_then(|v| v.as_str()).map(|s| s.to_string())),
@@ -1765,7 +1839,14 @@ pub fn send_mail(conn: &Connection, dto: &Value) -> Result<Value, ApiError> {
         recount(c, &sent)?;
         Ok(())
     })?;
+    let _ = delivered;
+    Ok(mail_id)
+}
 
+pub fn send_mail(conn: &Connection, dto: &Value) -> Result<Value, ApiError> {
+    let plan = send_prepare(conn, dto)?;
+    let delivered = send_deliver(&plan)?;
+    let mail_id = send_store(conn, &plan, dto, delivered)?;
     Ok(json!({ "ok": true, "id": mail_id, "delivered": delivered }))
 }
 
@@ -1868,7 +1949,18 @@ fn mask_user(user: &str) -> String {
 }
 
 /// 连接测试：不抛错，把 IMAP / SMTP 两段结果都带给界面。
-pub fn test_account(conn: &Connection, dto: &Value) -> Result<Value, ApiError> {
+/// 连接测试的参数集合；准备工作只读账户与入参，不发网络。
+struct TestPlan {
+    imap_host: String,
+    imap_port: u16,
+    smtp_host: String,
+    smtp_port: u16,
+    user: String,
+    secret: String,
+}
+
+/// 准备阶段：返回 Ok(Err(json)) 表示参数不足、直接把结果交给前端（不抛异常）。
+fn test_prepare(conn: &Connection, dto: &Value) -> Result<Result<TestPlan, Value>, ApiError> {
     let dto_id = field_trim(dto, "id");
     let acct = if dto_id.is_empty() { None } else { account_row(conn, &dto_id)? };
     let mut secret = field_trim(dto, "secret");
@@ -1878,13 +1970,13 @@ pub fn test_account(conn: &Connection, dto: &Value) -> Result<Value, ApiError> {
         }
     }
     if secret.is_empty() {
-        return Ok(json!({
+        return Ok(Err(json!({
             "ok": false,
             "code": "SECRET_REQUIRED",
             "message": "缺少授权码：新增账户请先填写，编辑账户可留空复用原授权码",
             "imap": { "ok": false, "message": "未测试" },
             "smtp": { "ok": false, "message": "未测试" },
-        }));
+        })));
     }
     let imap_host = {
         let v = field_trim(dto, "imapHost");
@@ -1920,33 +2012,44 @@ pub fn test_account(conn: &Connection, dto: &Value) -> Result<Value, ApiError> {
         u
     };
     if imap_host.trim().is_empty() && smtp_host.trim().is_empty() {
-        return Ok(json!({
+        return Ok(Err(json!({
             "ok": false,
             "code": "HOST_REQUIRED",
             "message": "请先填写 IMAP 或 SMTP 服务器地址",
             "imap": { "ok": false, "message": "未测试" },
             "smtp": { "ok": false, "message": "未测试" },
-        }));
+        })));
     }
     if !user.contains('@') {
-        return Ok(json!({
+        return Ok(Err(json!({
             "ok": false,
             "code": "USERNAME_NOT_EMAIL",
             "message": "用户名必须是完整邮箱地址（如 name@qq.com）：QQ/163 不接受纯数字或纯名字的账号",
             "imap": { "ok": false, "message": "未测试" },
             "smtp": { "ok": false, "message": "未测试" },
-        }));
+        })));
     }
+    Ok(Ok(TestPlan {
+        imap_host,
+        imap_port: imap_port as u16,
+        smtp_host,
+        smtp_port: smtp_port as u16,
+        user,
+        secret,
+    }))
+}
 
+/// 测试阶段：两次网络握手，不碰数据库。
+fn test_run(plan: &TestPlan) -> Value {
     let mut parts: Vec<String> = Vec::new();
     let mut first_code = String::new();
-    let imap_ok = if imap_host.trim().is_empty() {
+    let imap_ok = if plan.imap_host.trim().is_empty() {
         parts.push("IMAP 未填写".to_string());
         true
     } else {
-        match imap_ping(imap_host.trim(), imap_port as u16, &user, &secret) {
+        match imap_ping(plan.imap_host.trim(), plan.imap_port, &plan.user, &plan.secret) {
             Ok(()) => {
-                parts.push(format!("IMAP 通过：{}:{}", imap_host.trim(), imap_port));
+                parts.push(format!("IMAP 通过：{}:{}", plan.imap_host.trim(), plan.imap_port));
                 true
             }
             Err(e) => {
@@ -1958,13 +2061,13 @@ pub fn test_account(conn: &Connection, dto: &Value) -> Result<Value, ApiError> {
             }
         }
     };
-    let smtp_ok = if smtp_host.trim().is_empty() {
+    let smtp_ok = if plan.smtp_host.trim().is_empty() {
         parts.push("SMTP 未填写".to_string());
         true
     } else {
-        match smtp_ping(smtp_host.trim(), smtp_port as u16, &user, &secret) {
+        match smtp_ping(plan.smtp_host.trim(), plan.smtp_port, &plan.user, &plan.secret) {
             Ok(()) => {
-                parts.push(format!("SMTP 通过：{}:{}", smtp_host.trim(), smtp_port));
+                parts.push(format!("SMTP 通过：{}:{}", plan.smtp_host.trim(), plan.smtp_port));
                 true
             }
             Err(e) => {
@@ -1978,17 +2081,24 @@ pub fn test_account(conn: &Connection, dto: &Value) -> Result<Value, ApiError> {
     };
 
     let mut message = parts.join(" · ");
-    if !(imap_ok && smtp_ok) && !user.is_empty() {
-        message = format!("{}（登录账号：{}）", message, mask_user(&user));
+    if !(imap_ok && smtp_ok) && !plan.user.is_empty() {
+        message = format!("{}（登录账号：{}）", message, mask_user(&plan.user));
     }
     let ok = imap_ok && smtp_ok;
-    Ok(json!({
+    json!({
         "ok": ok,
         "code": if ok { "OK".to_string() } else if first_code.is_empty() { "NETWORK".to_string() } else { first_code },
         "message": message,
         "imap": { "ok": imap_ok, "message": parts.first().cloned().unwrap_or_default() },
         "smtp": { "ok": smtp_ok, "message": parts.get(1).cloned().unwrap_or_default() },
-    }))
+    })
+}
+
+pub fn test_account(conn: &Connection, dto: &Value) -> Result<Value, ApiError> {
+    match test_prepare(conn, dto)? {
+        Err(early) => Ok(early),
+        Ok(plan) => Ok(test_run(&plan)),
+    }
 }
 
 // —— 账户维护（对齐 mail.cjs 的 addAccount / updateAccount / removeAccount / revealSecret）——
@@ -2154,6 +2264,67 @@ pub fn reveal_secret(conn: &Connection, dto: &Value) -> Result<Value, ApiError> 
 }
 
 /// mail 域剩余方法的入口：domains/mail.rs 只做转发。
+/// 需要发网络请求的邮件方法：这些方法必须在不持库锁的状态下跑，
+/// 否则 IMAP/SMTP 慢的时候整个应用其他操作都要排队等锁（同 feed.refresh 的处理方式）。
+pub fn is_network_method(method: &str) -> bool {
+    matches!(method, "sync" | "send" | "testAccount")
+}
+
+fn lock_conn(state: &crate::AppState) -> Result<std::sync::MutexGuard<'_, Connection>, ApiError> {
+    state
+        .conn
+        .lock()
+        .map_err(|_| ApiError::new("DB_BUSY", "数据库连接被占用"))
+}
+
+/// 不持锁版本的入口：取数 → 放锁走网络 → 再锁落库。
+pub fn handle_detached(state: &crate::AppState, method: &str, p: &Value) -> Result<Value, ApiError> {
+    match method {
+        "sync" => {
+            let account_id = field_str(p, "accountId");
+            let limit = p.get("limit").and_then(|v| v.as_i64()).unwrap_or(50);
+            let plan = {
+                let conn = lock_conn(state)?;
+                sync_prepare(&conn, &account_id, limit.max(0) as usize)?
+            };
+            let messages = sync_fetch(&plan)?;
+            let conn = lock_conn(state)?;
+            let (added, updated) = sync_store(&conn, &plan.acct, &messages)?;
+            Ok(json!({
+                "ok": true,
+                "accountId": plan.acct.id,
+                "added": added,
+                "updated": updated,
+                "total": messages.len() as i64,
+            }))
+        }
+        "send" => {
+            let plan = {
+                let conn = lock_conn(state)?;
+                send_prepare(&conn, p)?
+            };
+            let delivered = send_deliver(&plan)?;
+            let conn = lock_conn(state)?;
+            let mail_id = send_store(&conn, &plan, p, delivered)?;
+            Ok(json!({ "ok": true, "id": mail_id, "delivered": delivered }))
+        }
+        "testAccount" => {
+            let prepared = {
+                let conn = lock_conn(state)?;
+                test_prepare(&conn, p)?
+            };
+            match prepared {
+                Err(early) => Ok(early),
+                Ok(plan) => Ok(test_run(&plan)),
+            }
+        }
+        other => {
+            let conn = lock_conn(state)?;
+            handle(&conn, other, p)
+        }
+    }
+}
+
 pub fn handle(conn: &Connection, method: &str, p: &Value) -> Result<Value, ApiError> {
     match method {
         "sync" => {

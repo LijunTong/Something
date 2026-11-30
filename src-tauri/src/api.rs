@@ -90,6 +90,10 @@ fn dispatch(
         "widget" => crate::domains::widget::handle(app, state, method, p),
         // 抓取订阅源要先放掉库锁再走网络：一个不可达的源原本能把所有其他 IPC 堵 20s 以上
         "feed" if method == "refresh" => crate::domains::feed::refresh_detached(state, p),
+        // 邮件同理：sync / send / testAccount 里是 IMAP、SMTP 握手，慢起来会把所有 IPC 堵在锁上
+        "mail" if crate::mail_net::is_network_method(method) => {
+            crate::mail_net::handle_detached(state, method, p)
+        }
         other => {
             let conn = match state.conn.lock() {
                 Ok(c) => c,
