@@ -4,7 +4,7 @@
 // 之所以做成全局单例而不是塞在设置页里：下载在弹窗关闭后仍会继续（主进程单例任务），
 // 从托盘再点开时要能直接接上进度，而不是重新开一个只显示「检查中」的新面板。
 import { computed, h, onBeforeUnmount, onMounted } from 'vue'
-import { NButton, useMessage, useNotification } from 'naive-ui'
+import { NButton, NText, useMessage, useNotification } from 'naive-ui'
 import { useAppStore } from '@/stores/app'
 import {
   checkUpdate,
@@ -101,17 +101,29 @@ function onIgnore() {
   message.info('已忽略版本 ' + version.value + '，有更新版本时再提示')
 }
 
-/** 通知里的三个动作，用渲染函数放进去（n-notification 只接受 VNode） */
-function notifyActions() {
-  return h(
-    'div',
-    { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '4px' } },
-    [
-      h(NButton, { size: 'small', type: 'primary', onClick: () => { dismissNote(); s.visible = true; s.phase = 'details' } }, { default: () => '查看详情' }),
-      h(NButton, { size: 'small', tertiary: true, onClick: () => { dismissNote(); void snoozeUpdate(24) } }, { default: () => '稍后提醒' }),
-      h(NButton, { size: 'small', tertiary: true, onClick: () => { dismissNote(); void ignoreUpdateVersion(version.value) } }, { default: () => '忽略此版本' })
-    ]
-  )
+/**
+ * 通知正文：一行版本对比 + 一行「发布时间 + 两个小文字动作」。
+ * 原来三个按钮塞进 notification 的 action 槽，会被排成右侧竖排的一列，
+ * 左边 meta 文字孤零零贴着，看着像坏掉；改成正文内联后与其它系统提醒一致。
+ */
+function notifyContent() {
+  const released = s.info?.publishedAt ? formatDate(s.info.publishedAt) : ''
+  return h('div', { style: { display: 'flex', flexDirection: 'column', gap: '4px' } }, [
+    h('span', null, '当前 ' + currentVersion.value + '，新版本 ' + version.value),
+    released
+      ? h(NText, { depth: 3 }, { default: () => '发布于 ' + released })
+      : null,
+    h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginTop: '4px' } }, [
+      h(NButton, {
+        size: 'tiny',
+        secondary: true,
+        type: 'primary',
+        onClick: () => { dismissNote(); s.visible = true; s.phase = 'details' }
+      }, { default: () => '查看详情' }),
+      h(NButton, { size: 'tiny', text: true, onClick: () => { dismissNote(); void snoozeUpdate(24) } }, { default: () => '稍后提醒' }),
+      h(NButton, { size: 'tiny', text: true, onClick: () => { dismissNote(); void ignoreUpdateVersion(version.value) } }, { default: () => '忽略此版本' })
+    ])
+  ])
 }
 
 // 通知一旦被点过动作就收掉：否则「稍后提醒 / 忽略此版本」之后它还会挂满 15 秒，
@@ -128,11 +140,10 @@ function announce() {
   markAnnounced(version.value)
   note = notification.info({
     title: '发现新版本 ' + version.value,
-    content: () => '当前 ' + currentVersion.value + '，新版本 ' + version.value + (s.info?.publishedAt ? '（' + formatDate(s.info.publishedAt) + ' 发布）' : ''),
-    meta: '点「查看详情」看更新日志，确认后再下载',
+    // 动作全部放进正文：拆到 action 槽里会被排到正文下方单独一行，视觉上像多出来的按钮
+    content: notifyContent,
     duration: 15000,
-    keepAliveOnHover: true,
-    action: notifyActions
+    keepAliveOnHover: true
   })
   ;(window as unknown as Record<string, unknown>).__updNote = note
 }
