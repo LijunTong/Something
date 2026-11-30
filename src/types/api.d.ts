@@ -264,7 +264,7 @@ export interface WeatherTestResult {
   host: string; geoHost?: string; cacheMin: number
   message: string; city?: string; code?: string
 }
-export interface SearchItem { id: string; title: string; meta: string; target: string }
+export interface SearchItem { id: string; title: string; meta: string; target: string; /** 标题没命中时，正文/摘要里命中词附近的一段（用于高亮提示） */ snippet?: string | null }
 export interface SearchGroup { module: string; label: string; items: SearchItem[] }
 export interface NotificationItem {
   id: string; module: string; level: string; title: string; body: string | null
@@ -621,7 +621,8 @@ export interface FeedApi {
   toggleStar(id: string): Promise<IpcResult<boolean>>
   toggleLater(id: string): Promise<IpcResult<boolean>>
   refresh(dto?: { sourceId?: string }): Promise<IpcResult<{ added: number; updated: number; skipped: number; failed: number; deleted?: number; errors?: Array<{ message: string; sourceId?: string; url?: string }> }>>
-  importOPML(dto: { text: string }): Promise<IpcResult<{ imported: number }>>
+  /** 导入 OPML：imported 新增条数，skipped 已存在而跳过的条数，groups 新建分组数 */
+  importOPML(dto: { text: string }): Promise<IpcResult<{ imported: number; skipped: number; groups: number }>>
   exportOPML(): Promise<IpcResult<string>>
 }
 

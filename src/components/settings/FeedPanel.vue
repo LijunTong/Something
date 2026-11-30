@@ -269,8 +269,11 @@ async function importOPML(payload: { file: { file: File | null } }) {
   busy.value = 'opml'
   try {
     const text = await readFileText(raw)
-    const r = await call(() => bridge().feed.importOPML({ text }), null as unknown as { imported: number } | null)
-    message.success('已导入 ' + (r?.imported ?? 0) + ' 个订阅源')
+    const r = await call(() => bridge().feed.importOPML({ text }), null as unknown as { imported: number; skipped?: number } | null)
+    const done = r?.imported ?? 0
+    const dup = r?.skipped ?? 0
+    if (!done && dup) message.info('这 ' + dup + ' 个订阅源都已经在列表里了')
+    else message.success('已导入 ' + done + ' 个订阅源' + (dup ? '，跳过 ' + dup + ' 个已存在' : ''))
     await load()
     emit('changed')
   } catch (e) {

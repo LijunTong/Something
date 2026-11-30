@@ -563,8 +563,11 @@ async function onImportOpml(options: UploadCustomRequestOptions): Promise<void> 
   if (!file) { message.warning('未选择文件'); return }
   try {
     const text = await file.text()
-    const r = await call(() => feedBridge().importOPML(plain({ text })), { imported: 0 })
-    message.success('已导入 ' + (Number((r as { imported?: number }).imported) || 0) + ' 个订阅源')
+    const r = await call(() => feedBridge().importOPML(plain({ text })), { imported: 0, skipped: 0, groups: 0 })
+    const done = Number((r as { imported?: number }).imported) || 0
+    const dup = Number((r as { skipped?: number }).skipped) || 0
+    if (!done && dup) message.info('这 ' + dup + ' 个订阅源都已经在列表里了')
+    else message.success('已导入 ' + done + ' 个订阅源' + (dup ? '，跳过 ' + dup + ' 个已存在' : ''))
     await loadAll()
   } catch (e) {
     log.exception('feed.importOPML', e)

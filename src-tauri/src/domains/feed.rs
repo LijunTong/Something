@@ -1,5 +1,5 @@
 //! 信息流领域：分组、订阅源、文章列表与已读/星标（对齐 electron/services/feed.cjs 的本地部分）。
-//! 抓取刷新（RSS/Atom）已在 refresh 里实现；OPML 只做导出（exportOPML），导入仍返回 NOT_MIGRATED。
+//! 抓取刷新（RSS/Atom）已在 refresh 里实现；OPML 导出与导入（importOPML）都在本文件里做，不落盘。
 use crate::db::{self, ApiError};
 use rusqlite::Connection;
 use serde_json::{json, Value};
@@ -634,6 +634,252 @@ fn source_outline(s: &Value, indent: &str) -> String {
     )
 }
 
+/// OPML 属性值反转义（导入用）：XML 五个实体 + 数字实体，其余原样保留。
+fn xml_unescape(raw: &str) -> String {
+    let mut out = String::with_capacity(raw.len());
+    let mut rest = raw;
+    while let Some(i) = rest.find('&') {
+        out.push_str(&rest[..i]);
+        rest = &rest[i..];
+        let end = match rest.find(';') {
+            Some(e) if e <= 10 => e,
+            _ => {
+                out.push('&');
+                rest = &rest[1..];
+                continue;
+            }
+        };
+        let ent = &rest[1..end];
+        let ch = match ent {
+            "amp" => Some('&'),
+            "lt" => Some('<'),
+            "gt" => Some('>'),
+            "quot" => Some('"'),
+            "apos" => Some('\''),
+            other if other.starts_with("#x") || other.starts_with("#X") => {
+                u32::from_str_radix(&other[2..], 16).ok().and_then(char::from_u32)
+            }
+            other if other.starts_with('#') => {
+                other[1..].parse::<u32>().ok().and_then(char::from_u32)
+            }
+            _ => None,
+        };
+        match ch {
+            Some(c) => out.push(c),
+            None => {
+                out.push('&');
+                out.push_str(ent);
+                out.push(';');
+            }
+        }
+        rest = &rest[end + 1..];
+    }
+    out.push_str(rest);
+    out
+}
+
+/// 解析一个标签里的属性（键名统一小写）。只用双引号/单引号包住的值，
+/// 裸值（少数导出器会写 `xmlUrl=http://...`）也收，碰到空白或 `/>` 结束。
+fn tag_attrs(tag: &str) -> Vec<(String, String)> {
+    let bytes: Vec<char> = tag.chars().collect();
+    let mut out: Vec<(String, String)> = Vec::new();
+    let mut i = 0usize;
+    while i < bytes.len() {
+        // 跳过空白与斜杠
+        if bytes[i].is_whitespace() || bytes[i] == '/' || bytes[i] == '<' || bytes[i] == '>' {
+            i += 1;
+            continue;
+        }
+        let start = i;
+        while i < bytes.len() && !bytes[i].is_whitespace() && bytes[i] != '=' && bytes[i] != '>' && bytes[i] != '/' {
+            i += 1;
+        }
+        let key: String = bytes[start..i].iter().collect::<String>().to_lowercase();
+        while i < bytes.len() && bytes[i].is_whitespace() {
+            i += 1;
+        }
+        if i >= bytes.len() || bytes[i] != '=' {
+            continue;
+        }
+        i += 1;
+        while i < bytes.len() && bytes[i].is_whitespace() {
+            i += 1;
+        }
+        let value: String = if i < bytes.len() && (bytes[i] == '"' || bytes[i] == '\'') {
+            let quote = bytes[i];
+            i += 1;
+            let vstart = i;
+            while i < bytes.len() && bytes[i] != quote {
+                i += 1;
+            }
+            let v: String = bytes[vstart..i.min(bytes.len())].iter().collect();
+            if i < bytes.len() {
+                i += 1;
+            }
+            v
+        } else {
+            let vstart = i;
+            while i < bytes.len() && !bytes[i].is_whitespace() && bytes[i] != '>' {
+                i += 1;
+            }
+            bytes[vstart..i].iter().collect()
+        };
+        if !key.is_empty() {
+            out.push((key, xml_unescape(&value)));
+        }
+    }
+    out
+}
+
+/// 扫描 OPML 里所有 `<outline …>` / `</outline>`，按嵌套深度还原分组：
+/// 有 xmlUrl 的是订阅源，它的分组取最近的祖先 outline 的 text/title。
+fn parse_opml(text: &str) -> Vec<(Option<String>, String, String)> {
+    let chars: Vec<char> = text.chars().collect();
+    let n = chars.len();
+    let mut stack: Vec<String> = Vec::new();
+    let mut sources: Vec<(Option<String>, String, String)> = Vec::new();
+    let mut i = 0usize;
+    while i < n {
+        if chars[i] != '<' {
+            i += 1;
+            continue;
+        }
+        // 读完整一个标签；引号里的 '>' 不算结束
+        let start = i;
+        let mut j = i + 1;
+        let mut quote: Option<char> = None;
+        while j < n {
+            let ch = chars[j];
+            match quote {
+                Some(q) => {
+                    if ch == q {
+                        quote = None;
+                    }
+                }
+                None => {
+                    if ch == '"' || ch == '\'' {
+                        quote = Some(ch);
+                    } else if ch == '>' {
+                        break;
+                    }
+                }
+            }
+            j += 1;
+        }
+        if j >= n {
+            break;
+        }
+        let tag: String = chars[start..=j].iter().collect();
+        let head = tag.to_lowercase();
+        if head.starts_with("<outline") {
+            let self_closing = tag.trim_end().ends_with("/>");
+            let attrs = tag_attrs(&tag);
+            let pick = |names: &[&str]| -> Option<String> {
+                for (k, v) in &attrs {
+                    if names.iter().any(|name| name == k) && !v.trim().is_empty() {
+                        return Some(v.trim().to_string());
+                    }
+                }
+                None
+            };
+            match pick(&["xmlurl", "url"]) {
+                Some(url) => {
+                    let group = stack.iter().rev().find(|g| !g.is_empty()).cloned();
+                    let title = pick(&["text", "title"]).unwrap_or_else(|| url.clone());
+                    sources.push((group, title, url));
+                    if !self_closing {
+                        stack.push(String::new()); // 订阅源占一层，保证 </outline> 能对上
+                    }
+                }
+                None if !self_closing => stack.push(pick(&["text", "title"]).unwrap_or_default()),
+                None => {}
+            }
+        } else if head.starts_with("</outline") {
+            stack.pop();
+        }
+        i = j + 1;
+    }
+    sources
+}
+
+/// 导入 OPML：同一个 URL 只留一条（库内已有或文件内重复都算跳过）。
+/// 返回值：{ imported, skipped, groups, total }
+fn import_opml(conn: &Connection, text: &str) -> Result<Value, ApiError> {
+    if text.trim().is_empty() {
+        return Err(ApiError::new("OPML_EMPTY", "OPML 文件是空的"));
+    }
+    let sources = parse_opml(text);
+    if sources.is_empty() {
+        return Err(ApiError::new(
+            "OPML_NO_SOURCE",
+            "没有在文件里找到订阅源（需要 <outline xmlUrl=\"…\">）",
+        ));
+    }
+    db::with_tx(conn, |c| {
+        let fallback = default_group(c)?
+            .and_then(|g| g.get("id").and_then(|v| v.as_str()).map(|s| s.to_string()));
+        let mut imported = 0i64;
+        let mut skipped = 0i64;
+        let mut created_groups: Vec<(String, String)> = Vec::new();
+        for (group, title, url) in sources {
+            let url = url.trim().to_string();
+            if url.is_empty() {
+                skipped += 1;
+                continue;
+            }
+            if db::query_one(c, "SELECT id FROM feed_source WHERE url = ?", &[db::arg(Some(url.clone()))])?.is_some() {
+                skipped += 1;
+                continue;
+            }
+            // 分组：同名复用（大小写不敏感），没有就建
+            let group_id = match group.as_deref().map(|g| g.trim()).filter(|g| !g.is_empty()) {
+                Some(name) => {
+                    if let Some((_, id)) = created_groups.iter().find(|(n, _)| n.eq_ignore_ascii_case(name)) {
+                        Some(id.clone())
+                    } else if let Some(row) = db::query_one(
+                        c,
+                        "SELECT id FROM feed_group WHERE lower(name) = lower(?)",
+                        &[db::arg(Some(name.to_string()))],
+                    )? {
+                        row.get("id").and_then(|v| v.as_str()).map(|s| s.to_string())
+                    } else {
+                        let id = db::uid("grp");
+                        db::exec(
+                            c,
+                            "INSERT INTO feed_group (id, name) VALUES (?,?)",
+                            &[db::arg(Some(id.clone())), db::arg(Some(name.to_string()))],
+                        )?;
+                        created_groups.push((name.to_string(), id.clone()));
+                        Some(id)
+                    }
+                }
+                None => fallback.clone(),
+            };
+            let id = db::uid("src");
+            db::exec(
+                c,
+                "INSERT INTO feed_source (id,url,title,group_id,interval_min,enabled,last_fetch_at,etag) VALUES (?,?,?,?,?,?,?,?)",
+                &[
+                    db::arg(Some(id)),
+                    db::arg(Some(url)),
+                    db::arg(Some(title)),
+                    db::arg(group_id),
+                    db::argi(Some(60)),
+                    db::argi(Some(1)),
+                    Value::Null,
+                    Value::Null,
+                ],
+            )?;
+            imported += 1;
+        }
+        Ok(json!({
+            "imported": imported,
+            "skipped": skipped,
+            "groups": created_groups.len(),
+        }))
+    })
+}
+
 /// 导出 OPML 2.0 文本（对齐 Electron 的 exportOPML）。只返回字符串、不落盘：
 /// 落盘由 settings 的 exportData 负责，渲染层拿到文本自己触发下载。
 /// 结构：非默认分组各套一层 outline，默认分组与失配分组摊平到 body 直接层。
@@ -742,7 +988,10 @@ pub fn handle_logged(
         // 与 Electron 一致：直接回 OPML 文本，渲染层拿它当 Blob 内容
         "exportOPML" => Ok(json!(export_opml(conn)?)),
         // 导入要解析 XML 并按 guid 去重落库，尚未迁移
-        "importOPML" => Err(ApiError::new("NOT_MIGRATED", "Tauri 版暂未支持 OPML 导入")),
+        "importOPML" => {
+            let text = p.get("text").and_then(|v| v.as_str()).unwrap_or("");
+            import_opml(conn, text)
+        }
         other => Err(ApiError::not_migrated(&format!("feed:{}", other))),
     }
 }

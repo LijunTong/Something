@@ -215,6 +215,7 @@ function onKeydown(e: KeyboardEvent) {
             <span class="sr-item-main">
               <strong><span v-for="(s, i) in segs(it.title)" :key="i" :class="{ 'sr-hit': s.hit }">{{ s.text }}</span></strong>
               <small><span v-for="(s, i) in segs(it.meta)" :key="i" :class="{ 'sr-hit': s.hit }">{{ s.text }}</span></small>
+              <small v-if="it.snippet" class="sr-snippet"><span v-for="(s, i) in segs(it.snippet)" :key="i" :class="{ 'sr-hit': s.hit }">{{ s.text }}</span></small>
             </span>
             <span class="sr-item-open">打开</span>
           </div>

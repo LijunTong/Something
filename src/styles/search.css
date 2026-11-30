@@ -13,6 +13,8 @@
 .sr-item-main { display: flex; flex-direction: column; min-width: 0; }
 .sr-item-main strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sr-item-main small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 命中片段比 meta 弱一档，占满一行、超长省略 */
+.sr-item-main .sr-snippet { display: block; margin-top: 2px; }
 .sr-item-open { white-space: nowrap; }
 /* 命中片段高亮：Naive UI 主题里没有「搜索结果命中」这个键，按 AGENTS 2.2.1 的例外处理。
    底色取 App.vue 注入的 --primary-soft（强调色 12% 淡染），文字保持继承色，

@@ -31,6 +31,70 @@ fn join_meta(parts: &[String]) -> String {
     parts.iter().filter(|s| !s.is_empty()).cloned().collect::<Vec<_>>().join(" · ")
 }
 
+/// 去掉 HTML 标签与多余空白，把正文压成一行纯文本（用于搜索结果里的命中片段）。
+fn plain_text(raw: &str) -> String {
+    let mut out = String::with_capacity(raw.len());
+    let mut in_tag = false;
+    let mut last_space = false;
+    for ch in raw.chars() {
+        match ch {
+            '<' => in_tag = true,
+            '>' => {
+                in_tag = false;
+                last_space = false;
+            }
+            _ if in_tag => {}
+            _ if ch.is_whitespace() => {
+                if !last_space {
+                    out.push(' ');
+                    last_space = true;
+                }
+            }
+            _ => {
+                out.push(ch);
+                last_space = false;
+            }
+        }
+    }
+    out.trim().to_string()
+}
+
+/// 从摘要/正文里裁出命中词附近的一段，让用户能看见「为什么这条被搜到」。
+/// 返回 None 表示标题已经命中，不需要额外片段。
+fn snippet_of(fields: &[String], keyword: &str) -> Option<String> {
+    let needle = keyword.to_lowercase();
+    if needle.is_empty() {
+        return None;
+    }
+    for raw in fields {
+        if raw.trim().is_empty() {
+            continue;
+        }
+        let plain = plain_text(raw);
+        let lower = plain.to_lowercase();
+        let pos = match lower.find(&needle) {
+            Some(p) => p,
+            None => continue,
+        };
+        let chars: Vec<char> = plain.chars().collect();
+        let hit_at = lower[..pos].chars().count();
+        let hit_len = needle.chars().count();
+        let start = hit_at.saturating_sub(20);
+        let end = (hit_at + hit_len + 40).min(chars.len());
+        let body: String = chars[start..end].iter().collect();
+        let mut text = String::new();
+        if start > 0 {
+            text.push('…');
+        }
+        text.push_str(body.trim());
+        if end < chars.len() {
+            text.push('…');
+        }
+        return Some(text);
+    }
+    None
+}
+
 /// 毫秒时间戳 → `M/D HH:mm`（按 UTC+8 显示，不引 chrono）。
 fn clock(ts: i64) -> String {
     let secs = ts / 1000 + 8 * 3600;
@@ -125,7 +189,9 @@ fn query(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
 
     let feeds = db::query(
         conn,
-        "SELECT i.id, i.title, i.published_at, s.title AS source_title FROM feed_item i LEFT JOIN feed_source s ON s.id = i.source_id \
+        "SELECT i.id, i.title, i.published_at, s.title AS source_title, \
+                COALESCE(i.summary,'') AS summary, COALESCE(i.content,'') AS content \
+         FROM feed_item i LEFT JOIN feed_source s ON s.id = i.source_id \
          WHERE i.title LIKE ? ESCAPE '\\' OR COALESCE(i.summary,'') LIKE ? ESCAPE '\\' OR COALESCE(i.content,'') LIKE ? ESCAPE '\\' \
          ORDER BY i.published_at DESC LIMIT ?",
         &[arg(), arg(), arg(), db::argi(Some(LIMIT))],
@@ -135,10 +201,17 @@ fn query(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
         .map(|r| {
             let id = str_of(&r, "id");
             let published = int_of(&r, "publishedAt").map(clock).unwrap_or_default();
+            let title_hit = str_of(&r, "title").to_lowercase().contains(&keyword.to_lowercase());
+            let snippet = if title_hit {
+                None
+            } else {
+                snippet_of(&[str_of(&r, "summary"), str_of(&r, "content")], &keyword)
+            };
             json!({
                 "id": id,
                 "title": r.get("title").cloned().unwrap_or(Value::Null),
                 "meta": join_meta(&[str_of(&r, "sourceTitle"), published]),
+                "snippet": snippet,
                 "target": format!("/feed?item={}", id)
             })
         })
