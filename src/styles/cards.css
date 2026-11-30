@@ -94,7 +94,8 @@
 .hc-mail-time { text-align: right; font-variant-numeric: tabular-nums; }
 
 /* 通知卡 */
-.hc-notice-row { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 8px; align-items: start; padding: 6px 0; }
+/* 图标对整行（标题+摘要两行）垂直居中，与标题行顶部对齐会显得偏上 */
+.hc-notice-row { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 8px; align-items: center; padding: 6px 0; }
 .hc-notice-main { display: flex; flex-direction: column; min-width: 0; }
 /* 卡片弹窗里的文章正文：只约束宽度与滚动，排版交给浏览器默认（外观仍由主题控制） */
 .hc-article { max-height: 420px; overflow: auto; }

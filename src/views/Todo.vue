@@ -123,13 +123,15 @@ const visible = computed<TodoRow[]>(() => {
 })
 
 /* ---------- 四象限视图 ---------- */
-/** 每格只取当前筛选结果（visible）里落在该象限的条目 */
-// 四象限是「排优先级」的全局视图：左侧「今天 / 本周」只作用于列表视图，
-// 否则默认只看到今天到期的少数任务，其余待办在矩阵里根本没有位置。
+/** 每格只取当前筛选结果里落在该象限的条目 */
+// 四象限默认展示全部未完成待办（不受清单外的视图限制），但左侧「今天 / 本周」与筛选
+// 同样生效：选了智能清单就按那份日期范围收窄，和列表视图口径一致。
 const quadBase = computed<TodoRow[]>(() => {
   let rows = store.todos
   if (smart.value === '已完成') rows = rows.filter((t) => t.status === '已完成')
   else rows = rows.filter((t) => t.status !== '已完成')
+  if (smart.value === '今天') rows = rows.filter((t) => t.dueAt !== null && t.dueAt < startOfToday() + 86400000)
+  else if (smart.value === '本周') rows = rows.filter((t) => t.dueAt !== null && t.dueAt <= endOfWeek())
   if (activeListId.value) rows = rows.filter((t) => t.listId === activeListId.value)
   if (filter.value === '重要') rows = rows.filter((t) => isImportant(t.priority))
   if (filter.value === '紧急') rows = rows.filter((t) => isUrgent(t.priority))
@@ -764,7 +766,7 @@ watch(activeListId, () => { void refreshPlanMeta() })
           <template v-else>
             <div class="td-filters">
               <n-button v-for="f in filters" :key="f" size="tiny" round :type="filter === f ? 'primary' : 'default'" @click="filter = f">{{ f }}</n-button>
-              <n-text v-if="smart !== '已完成'" depth="3" class="td-quad-note">四象限展示全部未完成待办，左侧「今天 / 本周」只作用于列表视图</n-text>
+              <n-text v-if="smart !== '已完成'" depth="3" class="td-quad-note">四象限跟着左侧智能清单与筛选一起收窄；不选「今天 / 本周」就是全部未完成待办</n-text>
             </div>
             <div class="td-quad">
               <div
