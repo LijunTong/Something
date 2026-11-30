@@ -106,6 +106,9 @@ function palette(dark: boolean, accent: string): Record<string, string> {
     '--overlay': dark ? 'rgba(2,6,23,.6)' : 'rgba(15,23,42,.38)',
     // 品牌标里的「白色面板」：浅色下是白卡，深色下换成深底，避免整枚标在深色里发光
     '--brand-plate': dark ? '#0f172a' : '#ffffff',
+    // 侧栏品牌标的容器：白/深底 + 品牌色柔和投影（见 styles/app.css .brand-mark 注释）
+    '--brand-shadow-1': mixColor(surface, primary, dark ? 0.4 : 0.2),
+    '--brand-shadow-2': mixColor(surface, primary, dark ? 0.34 : 0.16),
     '--toast-bg': dark ? '#0b1220' : '#1f2937',
     '--toast-text': '#ffffff',
     '--focus-bg': '#0b1220'
