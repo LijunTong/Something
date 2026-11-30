@@ -3,7 +3,7 @@
 > 一个只在本机运行的桌面效率工具：首页仪表盘 + 独立模块页 + 统一通知与搜索。
 > 没有账户体系、没有云端同步、没有 AI 生成——数据全在本地 SQLite 里，联网只用于天气、信息流抓取与邮件收发。
 
-技术栈：**Tauri 2（Rust）+ Vue 3 + TypeScript + Naive UI + SQLite**，Windows 10/11 桌面应用，当前版本 2.0.0。
+技术栈：**Tauri 2（Rust）+ Vue 3 + TypeScript + Naive UI + SQLite**，Windows 10/11 桌面应用，当前版本 2.0.1。
 
 ![仪表盘](docs/screenshots/v2/01-home.png)
 
@@ -244,7 +244,7 @@ RSS/Atom 三栏阅读器，能离线保留正文。
 
 ## 安装与运行
 
-- **安装包**：`Something_2.0.0_x64-setup.exe`（NSIS，可选安装目录，卸载保留数据目录）。
+- **安装包**：`Something_2.0.1_x64-setup.exe`（NSIS，可选安装目录，卸载保留数据目录）。
 - **便携运行**：直接运行解压后的 `something.exe`，无需安装。
 - **环境**：Windows 10 1809+ / Windows 11，需要 WebView2 运行时（Win11 已内置）。
 - **数据目录**：`%APPDATA%\Something`，里面是 `toolkit.db`（SQLite，WAL 模式）、`logs/`、`exports/`、`backups/`。
@@ -301,7 +301,7 @@ npx tauri build      # 打包安装程序
 | --- | --- |
 | [docs/功能说明.md](docs/功能说明.md) | 逐功能的界面、操作、边界与状态说明 |
 | [docs/技术实现.md](docs/技术实现.md) | 架构、IPC 链路、数据库、并发锁、通知与日志的实现说明 |
-| [docs/修复计划-2.0.1.md](docs/修复计划-2.0.1.md) | 2.0.x 迭代期间发现的问题、修复过程与验收记录（文档名沿用 2.0.1 计划版本号） |
+| [docs/design/修复计划-2.0.1.md](docs/design/修复计划-2.0.1.md) | 2.0.x 迭代期间发现的问题、修复过程与验收记录（文档名沿用 2.0.1 计划版本号） |
 | [AGENTS.md](AGENTS.md) | 本项目的开发硬性约定 |
 
 历史版本（Electron 1.x）的文档已移入 [docs/_archive/](docs/_archive/)，仅作留档。
