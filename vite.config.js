@@ -59,7 +59,6 @@ export default defineConfig({
         './src/main.ts',
         './src/App.vue',
         './src/components/Shell.vue',
-        './src/components/BootSkeleton.vue',
         './src/components/SearchDialog.vue',
         './src/components/NotifyHost.vue',
         './src/stores/app.ts',
