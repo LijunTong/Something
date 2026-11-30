@@ -125,9 +125,39 @@ pub fn is_newer(latest: &str, current: &str) -> bool {
     lp.is_empty() && !cp.is_empty()
 }
 
-/// 主版本 ≥ 2 视为换代包（Electron → Tauri）。
-pub fn is_generation_shift(version: &str) -> bool {
-    parse_version(version).map(|(nums, _)| nums.first().copied().unwrap_or(0) >= 2).unwrap_or(false)
+/// 换代包判定：当前仍是 1.x（Electron 时代）而目标已是 2.x（Tauri）。
+/// 只看目标版本会把 2.0.0 → 2.0.1 这种同代小版本也判成换代，所以必须两边都比。
+pub fn is_generation_shift(current: &str, latest: &str) -> bool {
+    let (Some((cur, _)), Some((lat, _))) = (parse_version(current), parse_version(latest)) else {
+        return false;
+    };
+    cur.first().copied().unwrap_or(0) < 2 && lat.first().copied().unwrap_or(0) >= 2
+}
+
+/// 安装包命名打分。两代产物并存：
+/// - Electron 时代：`Something-Setup-1.2.3.exe`
+/// - Tauri 时代：`Something_2.0.1_x64-setup.exe`
+fn asset_score(name: &str, version: &str) -> i64 {
+    let lower = name.to_ascii_lowercase();
+    let ver = version.to_ascii_lowercase();
+    let mut score = 0i64;
+    if !ver.is_empty() && lower.contains(&ver) {
+        score += 40;
+    }
+    if lower.contains("setup") || lower.contains("installer") {
+        score += 30;
+    }
+    if lower.contains("x64") || lower.contains("amd64") {
+        score += 10;
+    }
+    // 明确排除的平台/形态
+    if lower.contains("arm64") || lower.contains("aarch64") || lower.contains("ia32") || lower.contains("x86-") {
+        return -1;
+    }
+    if lower.contains("portable") || lower.contains(".msi") {
+        return -1;
+    }
+    score
 }
 
 fn pick_asset(rel: &Value, version: &str) -> Option<Value> {
@@ -138,16 +168,9 @@ fn pick_asset(rel: &Value, version: &str) -> Option<Value> {
         if !name.to_ascii_lowercase().ends_with(".exe") {
             continue;
         }
-        let mut score = 0i64;
-        let expected = format!("Something-Setup-{}.exe", version);
-        if name == expected {
-            score += 100;
-        }
-        if name.contains("Something-Setup") {
-            score += 20;
-        }
-        if name.contains("x64") {
-            score += 5;
+        let score = asset_score(name, version);
+        if score < 0 {
+            continue;
         }
         if best.as_ref().map(|(s, _)| score > *s).unwrap_or(true) {
             best = Some((score, a));
@@ -220,7 +243,7 @@ pub fn check(current: &str) -> Result<Value, ApiError> {
         .collect();
     let has_update = is_newer(&latest, current);
     out["hasUpdate"] = json!(has_update);
-    let migrated = is_generation_shift(&latest);
+    let migrated = is_generation_shift(current, &latest);
     out["migrated"] = json!(migrated);
     if migrated {
         // 换代包：只提示有新版本，不给可安装资产
@@ -383,7 +406,8 @@ fn do_download(app: &tauri::AppHandle, url: &str, target: &PathBuf) -> Result<u6
 }
 
 /// 静默启动下载好的安装包（NSIS /S），随后退出当前进程由安装器接管。
-pub fn install() -> Result<Value, ApiError> {
+/// 必须先让本进程退出：NSIS 要覆盖 `Something.exe`，文件被占用时静默安装会卡在「请关闭应用」。
+pub fn install(app: &tauri::AppHandle) -> Result<Value, ApiError> {
     let file = {
         let job = JOB.lock().map(|j| j.clone()).unwrap_or_else(|_| job_idle());
         if job.state != "done" {
@@ -399,6 +423,12 @@ pub fn install() -> Result<Value, ApiError> {
         .args(["/S", "--updated", "--force-run"])
         .spawn()
         .map_err(|e| ApiError::new("SPAWN_FAILED", &format!("无法启动安装包：{}", e)))?;
+    // 留一点时间让 IPC 把成功回执送到前端，再退出；安装器自己会继续跑
+    let handle = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(1500));
+        handle.exit(0);
+    });
     Ok(json!({ "started": true, "file": file }))
 }
 
@@ -432,10 +462,15 @@ mod tests {
 
     #[test]
     fn generation_shift() {
-        assert!(is_generation_shift("2.0.0"));
-        assert!(is_generation_shift("v10.0.0"));
-        assert!(!is_generation_shift("1.9.9"));
-        assert!(!is_generation_shift(""));
+        // 1.x（Electron）→ 2.x（Tauri）：换代，只能手动装
+        assert!(is_generation_shift("1.0.8", "2.0.0"));
+        assert!(is_generation_shift("1.9.9", "v2.0.1"));
+        // 2.x → 2.x：同代，正常下载安装
+        assert!(!is_generation_shift("2.0.0", "2.0.1"));
+        assert!(!is_generation_shift("2.0.1", "2.1.0"));
+        // 解析不了时按非换代处理
+        assert!(!is_generation_shift("", "2.0.1"));
+        assert!(!is_generation_shift("2.0.0", ""));
     }
 
     #[test]
@@ -448,7 +483,7 @@ mod tests {
             ]
         });
         let picked = pick_asset(&rel, "2.0.0").expect("应挑到 exe");
-        assert_eq!(picked["name"], serde_json::json!("Something-Setup-2.0.0.exe"));
+        assert_eq!(picked["name"], serde_json::json!("something_2.0.0_x64-setup.exe"));
         assert!(host_allowed("https://github.com/x/y/releases/download/v2.0.0/a.exe"));
         assert!(host_allowed("https://objects.githubusercontent.com/abc"));
         assert!(!host_allowed("http://github.com/a.exe"));

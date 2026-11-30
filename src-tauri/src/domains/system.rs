@@ -82,7 +82,7 @@ pub fn handle(app: &tauri::AppHandle, state: &crate::AppState, method: &str, p: 
             let url = db::s(p, "url").ok_or_else(|| ApiError::invalid("url 必填"))?;
             crate::update::download(app.clone(), &version, &url)
         }
-        "installUpdate" => crate::update::install(),
+        "installUpdate" => crate::update::install(app),
         "snoozeUpdate" => {
             let version = db::s(p, "version").unwrap_or_default();
             let until = p.get("until").and_then(|v| v.as_i64()).unwrap_or(0);
