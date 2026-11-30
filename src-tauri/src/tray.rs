@@ -309,6 +309,22 @@ fn snapshot(app: &AppHandle) -> Counts {
     out
 }
 
+/// 最近一次托盘图标设置失败的原因（None = 正常）。
+/// Windows 只在 Shell_NotifyIcon 失败时给错误码，tray-icon 会把它转成 io 错误，
+/// 最典型的是「拒绝访问 (os error 5)」——进程完整性级别低于 explorer.exe 时必然出现
+/// （低完整性进程不允许往中完整性的通知区域注册图标）。
+static LAST_ERROR: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
+fn set_last_error(msg: Option<String>) {
+    if let Ok(mut slot) = LAST_ERROR.lock() {
+        *slot = msg;
+    }
+}
+
+fn last_error() -> Option<String> {
+    LAST_ERROR.lock().ok().and_then(|s| s.clone())
+}
+
 pub fn refresh(app: &AppHandle) {
     let Some(tray) = app.tray_by_id(TRAY_ID) else { return };
     let state = app.state::<AppState>();
@@ -337,8 +353,12 @@ pub fn refresh(app: &AppHandle) {
     // Windows 托盘只有 16~32px，直接用 512px 的窗口图标缩放会糊，也不叠数字角标
     // （数字在这么小的地方会盖住图标主体、认不出是哪个应用），未读数走 tooltip 与菜单项。
     if let Some(icon) = tray_icon(app) {
-        if let Err(e) = tray.set_icon(Some(icon)) {
-            eprintln!("[tray] 更新托盘图标失败：{}", e);
+        match tray.set_icon(Some(icon)) {
+            Ok(()) => set_last_error(None),
+            Err(e) => {
+                eprintln!("[tray] 更新托盘图标失败：{}", e);
+                set_last_error(Some(format!("{}", e)));
+            }
         }
     }
     // 任务栏叠加角标仍然用数字（叠加在窗口图标右下角，不会盖住图标主体）。
@@ -351,8 +371,11 @@ pub fn refresh(app: &AppHandle) {
 /// 给设置页 / 自测用的托盘快照：计数、角标数字、tooltip 与菜单项文案。
 pub fn info(app: &AppHandle) -> serde_json::Value {
     let c = snapshot(app);
+    let err = last_error();
     serde_json::json!({
         "enabled": app.tray_by_id(TRAY_ID).is_some(),
+        "healthy": err.is_none(),
+        "error": err,
         "tip": tooltip(&c),
         "badge": c.badge(),
         "counts": {
