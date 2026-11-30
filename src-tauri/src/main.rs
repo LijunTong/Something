@@ -247,6 +247,8 @@ fn main() {
                 !probe_hidden || std::env::var("TK_PROBE_TRAY").ok().as_deref() == Some("1");
             if want_tray {
                 tray::init(&handle)?;
+            } else {
+                eprintln!("[tray] 无头探针模式（TK_PROBE_HIDDEN=1）跳过托盘；需要验证时加 TK_PROBE_TRAY=1");
             }
 
             // MCP 服务：设置里启用过就随应用启动（端口被占用只记录错误，不影响主界面）

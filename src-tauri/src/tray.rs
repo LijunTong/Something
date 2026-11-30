@@ -16,12 +16,52 @@ pub const TRAY_ID: &str = "something-tray";
 /// 托盘图标：优先用从 `icons/icon.ico` 里导出的 32px 帧（与原图完全一致、在托盘尺寸下最清晰），
 /// 取不到时退回窗口图标，保证托盘上永远能看到应用自己的图标。
 fn tray_icon(app: &AppHandle) -> Option<tauri::image::Image<'static>> {
-    if let Ok(img) = tauri::image::Image::from_bytes(include_bytes!("../icons/tray-32.png")) {
-        return Some(img);
+    match tauri::image::Image::from_bytes(include_bytes!("../icons/tray-32.png")) {
+        Ok(img) => return Some(img),
+        // 打出来：托盘图标为空时 Windows 那边是「静默失败」，只剩一个看不见的隐藏窗口，
+        // 排查时没有任何线索，所以这里必须留一行。
+        Err(e) => eprintln!("[tray] 读取 icons/tray-32.png 失败：{}", e),
     }
     // 兜底：窗口图标是借用 AppHandle 的，复制成 owned 才能和上面统一成 'static
-    app.default_window_icon()
-        .map(|i| tauri::image::Image::new_owned(i.rgba().to_vec(), i.width(), i.height()))
+    match app.default_window_icon() {
+        Some(i) => Some(tauri::image::Image::new_owned(
+            i.rgba().to_vec(),
+            i.width(),
+            i.height(),
+        )),
+        None => {
+            eprintln!("[tray] 窗口图标也不可用，改用代码绘制的兜底图标");
+            Some(fallback_icon())
+        }
+    }
+}
+
+/// 兜底图标：32×32 实心方块 + 四宫格白点，不依赖任何外部资源。
+/// 为什么要有它：Windows 的 Shell_NotifyIcon 在 hIcon 为 NULL 时直接失败且不报错，
+/// 托盘会「创建成功但什么都看不见」，用户只知道「托盘没了」。
+fn fallback_icon() -> tauri::image::Image<'static> {
+    const N: u32 = 32;
+    let mut rgba = vec![0u8; (N * N * 4) as usize];
+    for y in 0..N {
+        for x in 0..N {
+            let i = ((y * N + x) * 4) as usize;
+            // 圆角方块：中心 24×24 区域用品牌青绿，四角透明
+            let dx = if x < 16 { 16 - x } else { x - 15 };
+            let dy = if y < 16 { 16 - y } else { y - 15 };
+            let inside = (dx + dy) <= 20;
+            let dot = {
+                let gx = matches!(x, 10..=13) || matches!(x, 18..=21);
+                let gy = matches!(y, 10..=13) || matches!(y, 18..=21);
+                gx && gy
+            };
+            if dot {
+                rgba[i..i + 4].copy_from_slice(&[255, 255, 255, 255]);
+            } else if inside {
+                rgba[i..i + 4].copy_from_slice(&[15, 118, 110, 255]);
+            }
+        }
+    }
+    tauri::image::Image::new_owned(rgba, N, N)
 }
 
 /// 托盘要考虑的计数：全部来自本地库，没有网络请求。
@@ -297,7 +337,9 @@ pub fn refresh(app: &AppHandle) {
     // Windows 托盘只有 16~32px，直接用 512px 的窗口图标缩放会糊，也不叠数字角标
     // （数字在这么小的地方会盖住图标主体、认不出是哪个应用），未读数走 tooltip 与菜单项。
     if let Some(icon) = tray_icon(app) {
-        let _ = tray.set_icon(Some(icon));
+        if let Err(e) = tray.set_icon(Some(icon)) {
+            eprintln!("[tray] 更新托盘图标失败：{}", e);
+        }
     }
     // 任务栏叠加角标仍然用数字（叠加在窗口图标右下角，不会盖住图标主体）。
     if let Some(win) = app.get_webview_window("main") {
@@ -403,18 +445,26 @@ pub fn init(app: &AppHandle) -> tauri::Result<()> {
             }
         });
     // 没有图标＝任务栏上什么都看不见（Windows 允许创建无图标的托盘项，只是不可见），
-    // 所以默认窗口图标取不到时退回打包进二进制的 icon.png，绝不建空图标。
-    let icon = app
-        .default_window_icon()
-        .cloned();
-    let icon = tray_icon(app).or(icon);
+    // so 图标永远用 tray_icon() 那个兜底链，绝不建空图标。
+    let icon = tray_icon(app).or_else(|| app.default_window_icon().cloned());
     match icon {
         Some(icon) => {
+            eprintln!(
+                "[tray] 创建托盘，图标 {}×{}",
+                icon.width(),
+                icon.height()
+            );
             builder = builder.icon(icon);
         }
         None => eprintln!("[tray] 没有可用的托盘图标，跳过创建"),
     }
-    builder.build(app)?;
+    match builder.build(app) {
+        Ok(_) => {}
+        Err(e) => {
+            eprintln!("[tray] 创建托盘失败：{}", e);
+            return Err(e);
+        }
+    }
     // 立刻带上角标（启动时可能已经有未读）
     refresh(app);
     Ok(())
