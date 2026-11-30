@@ -49,6 +49,27 @@ const flat = computed(() => [
   ...groups.value.flatMap((g) => g.items.map((it) => ({ ...it, module: g.module })))
 ])
 
+/**
+ * 把文本按当前关键词切成「命中 / 未命中」片段，用于高亮。
+ * 用 indexOf 循环而不是正则：关键词可能含 . * ( ) 等字符，构造 RegExp 会误伤或抛错。
+ */
+function segs(text: string): { text: string; hit: boolean }[] {
+  const q = keyword.value.trim()
+  if (!q || !text) return [{ text, hit: false }]
+  const low = text.toLowerCase()
+  const ql = q.toLowerCase()
+  const out: { text: string; hit: boolean }[] = []
+  let i = 0
+  while (i < text.length) {
+    const at = low.indexOf(ql, i)
+    if (at < 0) { out.push({ text: text.slice(i), hit: false }); break }
+    if (at > i) out.push({ text: text.slice(i, at), hit: false })
+    out.push({ text: text.slice(at, at + q.length), hit: true })
+    i = at + q.length
+  }
+  return out.length ? out : [{ text, hit: false }]
+}
+
 function activeOf(moduleName: string, id: string): boolean {
   const item = flat.value[activeIndex.value]
   return !!item && item.module === moduleName && item.id === id
@@ -164,8 +185,8 @@ function onKeydown(e: KeyboardEvent) {
           @keydown.enter.prevent="open(c)"
         >
           <span class="sr-item-main">
-            <strong>{{ c.title }}</strong>
-            <small>{{ c.meta }}</small>
+            <strong><span v-for="(s, i) in segs(c.title)" :key="i" :class="{ 'sr-hit': s.hit }">{{ s.text }}</span></strong>
+            <small><span v-for="(s, i) in segs(c.meta)" :key="i" :class="{ 'sr-hit': s.hit }">{{ s.text }}</span></small>
           </span>
           <span class="sr-item-open">执行</span>
         </div>
@@ -192,8 +213,8 @@ function onKeydown(e: KeyboardEvent) {
             @keydown.enter.prevent="open(it)"
           >
             <span class="sr-item-main">
-              <strong>{{ it.title }}</strong>
-              <small>{{ it.meta }}</small>
+              <strong><span v-for="(s, i) in segs(it.title)" :key="i" :class="{ 'sr-hit': s.hit }">{{ s.text }}</span></strong>
+              <small><span v-for="(s, i) in segs(it.meta)" :key="i" :class="{ 'sr-hit': s.hit }">{{ s.text }}</span></small>
             </span>
             <span class="sr-item-open">打开</span>
           </div>
