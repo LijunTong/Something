@@ -167,7 +167,12 @@ export async function startUpdateDownload(): Promise<'started' | 'noAsset' | 'la
   state.visible = true
   lastSample = { at: 0, received: 0 }
   try {
-    const res = await call(() => bridge().system.downloadUpdate(), { started: false, hasUpdate: false, version: null })
+    // 安装包地址来自上一次 check 的结果；不传的话主进程拿不到 url，会报「url 必填」
+    const asset = state.info?.asset
+    const res = await call(
+      () => bridge().system.downloadUpdate({ version: state.info?.latest ?? undefined, url: asset?.url ?? undefined }),
+      { started: false, hasUpdate: false, version: null }
+    )
     if (res.started) return 'started'
     if (res.noAsset) {
       state.phase = 'details'

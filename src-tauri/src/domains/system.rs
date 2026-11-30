@@ -79,7 +79,9 @@ pub fn handle(app: &tauri::AppHandle, state: &crate::AppState, method: &str, p: 
         "updateStatus" => Ok(crate::update::status()),
         "downloadUpdate" => {
             let version = db::s(p, "version").unwrap_or_else(|| app.package_info().version.to_string());
-            let url = db::s(p, "url").ok_or_else(|| ApiError::invalid("url 必填"))?;
+            let url = db::s(p, "url").ok_or_else(|| {
+                ApiError::new("ASSET_MISSING", "没有拿到安装包下载地址，请到发布页手动下载")
+            })?;
             crate::update::download(app.clone(), &version, &url)
         }
         "installUpdate" => crate::update::install(app),

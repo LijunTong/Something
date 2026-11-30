@@ -473,7 +473,7 @@ export interface Api {
     /** 自动更新：返回当前下载/安装进度快照，面板重挂载时恢复显示 */
     updateStatus(): Promise<IpcResult<UpdateProgressEvent>>
     /** 自动更新：开始下载最新版安装包；进度通过 onUpdateProgress 推送 */
-    downloadUpdate(): Promise<IpcResult<{ started: boolean; hasUpdate: boolean; version: string | null; noAsset?: boolean; migrated?: boolean }>>
+    downloadUpdate(dto?: { version?: string; url?: string }): Promise<IpcResult<{ started: boolean; hasUpdate: boolean; version: string | null; noAsset?: boolean; migrated?: boolean }>>
     /** 自动更新：启动安装程序并退出应用 */
     installUpdate(): Promise<IpcResult<boolean>>
     chooseDir(dto?: { title?: string; defaultPath?: string }): Promise<IpcResult<{ path: string | null }>>
