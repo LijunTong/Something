@@ -267,19 +267,30 @@ fn main() {
                 }
             }
 
-            // 关闭窗口不退出：隐藏到托盘。
+            // 关窗/最小化行为跟随设置（设置 → 窗口与启动）：
+            // 关闭窗口时最小化到托盘 = 隐藏；取消勾选 = 真正退出（否则托盘里一直留着进程）。
             if let Some(win) = app.get_webview_window("main") {
                 let w = win.clone();
                 let handle_for_event = app.handle().clone();
                 win.on_window_event(move |event| match event {
                     tauri::WindowEvent::CloseRequested { api, .. } => {
-                        api.prevent_close();
-                        let _ = w.hide();
+                        if crate::domains::window::close_to_tray(&handle_for_event) {
+                            api.prevent_close();
+                            let _ = w.hide();
+                        } else {
+                            handle_for_event.exit(0);
+                        }
                     }
                     // 最大化状态变化告诉渲染层：Shell 的标题栏按钮要跟着换图标
+                    // 最小化：按设置决定是缩到任务栏还是收进托盘
                     tauri::WindowEvent::Resized(_) => {
                         if let Ok(max) = w.is_maximized() {
                             let _ = handle_for_event.emit("window-maximized", max);
+                        }
+                        if w.is_minimized().unwrap_or(false)
+                            && crate::domains::window::minimize_to_tray(&handle_for_event)
+                        {
+                            let _ = w.hide();
                         }
                     }
                     _ => {}

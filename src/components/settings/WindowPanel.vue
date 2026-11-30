@@ -100,7 +100,11 @@ onMounted(async () => {
     <div class="set-field">
       <span class="set-field-key">
         关闭窗口时最小化到托盘
-        <small class="set-hint">点关闭只隐藏窗口，从托盘菜单「退出」才结束进程</small>
+        <small class="set-hint">{{
+          settings.window.closeToTray
+            ? '点关闭只隐藏窗口，从托盘菜单「退出」才结束进程'
+            : '点关闭直接退出应用，托盘图标一并消失'
+        }}</small>
       </span>
       <n-switch :value="settings.window.closeToTray" @update:value="(v: boolean) => patch({ closeToTray: v })" />
     </div>
