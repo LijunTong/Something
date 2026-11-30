@@ -215,7 +215,26 @@ export function buildOverrides(theme: '浅色' | '深色' | '跟随系统', font
       fillColor: tunedAccent,
       fillColorInfo: tunedAccent
     },
-    common: { ...base.common, fontSize: fontSizes[font] ?? '13px', ...accentPalette(tunedAccent) }
+    common: { ...base.common, fontSize: fontSizes[font] ?? '13px', ...accentPalette(tunedAccent) },
+    // 单选按钮组（设置里的主题 / 字号、通知的 全部 / 未读）统一改成实心填充：
+    // 默认只有一圈描边，落在白卡片上几乎看不出哪个是选中项。
+    // 选中项用主色底 + 反色文字，与报告页周期切换、天气 °C / °F 保持同一形态。
+    Radio: {
+      ...(base.Radio ?? {}),
+      buttonColor: dark ? '#1e293b' : '#ffffff',
+      buttonColorActive: tunedAccent,
+      buttonBorderColor: dark ? '#334155' : '#e5e7eb',
+      buttonBorderColorActive: tunedAccent,
+      buttonBorderColorHover: dark ? '#475569' : '#cbd5e1',
+      buttonTextColor: dark ? '#e2e8f0' : '#3f4b56',
+      buttonTextColorActive: dark ? '#0f172a' : '#ffffff',
+      buttonTextColorHover: tunedAccent,
+      buttonBorderRadius: '6px',
+      // 默认这三个键会再叠一圈 inset 描边，实心填充后会和底色打架，压成透明
+      buttonBoxShadow: 'inset 0 0 0 1px transparent',
+      buttonBoxShadowHover: 'inset 0 0 0 1px transparent',
+      buttonBoxShadowFocus: `inset 0 0 0 1px ${tunedAccent}`
+    }
   }
 }
 

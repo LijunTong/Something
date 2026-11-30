@@ -358,11 +358,29 @@ fn remove_items(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
 
 /// 抓取订阅源并落库（对齐 electron/services/feed.cjs 的 refresh）。
 /// 单个源失败只记账，不影响其他源；guid 幂等、content_hash 变化才更新。
+///
+/// 这个函数全程持有连接锁，只给「已经拿着锁」的调用方用；
+/// 渲染层触发的 feed.refresh 走 refresh_detached()——网络阶段不占锁。
 fn refresh(
     conn: &Connection,
     data_dir: Option<&std::path::Path>,
     p: &Value,
 ) -> Result<Value, ApiError> {
+    let targets = refresh_targets(conn, p)?;
+    let fetched = fetch_all(&targets, data_dir);
+    store_fetched(conn, &fetched, data_dir)
+}
+
+/// 网络阶段的产物：一个源一条，成功失败都在这里，落库时不再碰网络。
+struct FetchedSource {
+    id: String,
+    title: String,
+    url: String,
+    result: Result<crate::rss::FetchOutcome, ApiError>,
+}
+
+/// 只读：取出这次要抓的源，不碰网络（几十毫秒就能放锁）。
+fn refresh_targets(conn: &Connection, p: &Value) -> Result<Vec<Value>, ApiError> {
     let source_id = p.get("sourceId").and_then(|v| v.as_str()).unwrap_or("").to_string();
     let sources = if source_id.is_empty() {
         db::query(conn, "SELECT * FROM feed_source WHERE enabled = 1", &[])?
@@ -372,7 +390,38 @@ fn refresh(
     if sources.is_empty() {
         return Err(ApiError::new("SOURCE_NOT_FOUND", "没有可刷新的订阅源"));
     }
+    Ok(sources)
+}
 
+/// 网络阶段：串行抓取，单源失败只记账并写日志。**不加库锁**，慢也不会挡住别的 IPC。
+fn fetch_all(sources: &[Value], data_dir: Option<&std::path::Path>) -> Vec<FetchedSource> {
+    let mut out: Vec<FetchedSource> = Vec::with_capacity(sources.len());
+    for source in sources {
+        let sid = source.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
+        let url = source.get("url").and_then(|v| v.as_str()).unwrap_or("").to_string();
+        let title = source.get("title").and_then(|v| v.as_str()).unwrap_or("").to_string();
+        let etag = source.get("etag").and_then(|v| v.as_str()).map(|s| s.to_string());
+        let last_fetch = source.get("lastFetchAt").and_then(|v| v.as_i64());
+        let result = crate::rss::fetch_feed(&url, etag.as_deref(), last_fetch);
+        if let (Err(e), Some(dir)) = (&result, data_dir) {
+            crate::domains::log::note(
+                dir,
+                "error",
+                "feed",
+                &format!("抓取订阅源失败 {} {}({})：{}", title, url, e.code, e.message),
+            );
+        }
+        out.push(FetchedSource { id: sid, title, url, result });
+    }
+    out
+}
+
+/// 落库阶段：抓完一次性写库，计数器与错误列表在这里汇总。
+fn store_fetched(
+    conn: &Connection,
+    fetched: &[FetchedSource],
+    data_dir: Option<&std::path::Path>,
+) -> Result<Value, ApiError> {
     let mut added = 0i64;
     let mut updated = 0i64;
     let mut skipped = 0i64;
@@ -380,24 +429,14 @@ fn refresh(
     let mut failed = 0i64;
     let mut errors: Vec<Value> = Vec::new();
 
-    for source in &sources {
-        let sid = source.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
-        let url = source.get("url").and_then(|v| v.as_str()).unwrap_or("").to_string();
-        let title = source.get("title").and_then(|v| v.as_str()).unwrap_or("").to_string();
-        let etag = source.get("etag").and_then(|v| v.as_str()).map(|s| s.to_string());
-        let last_fetch = source.get("lastFetchAt").and_then(|v| v.as_i64());
-        let fetched = match crate::rss::fetch_feed(&url, etag.as_deref(), last_fetch) {
+    for f in fetched {
+        let sid = f.id.clone();
+        let title = f.title.clone();
+        let url = f.url.clone();
+        let fetched = match &f.result {
             Ok(v) => v,
             Err(e) => {
                 failed += 1;
-                if let Some(dir) = data_dir {
-                    crate::domains::log::note(
-                        dir,
-                        "error",
-                        "feed",
-                        &format!("抓取订阅源失败 {} {}({})：{}", title, url, e.code, e.message),
-                    );
-                }
                 errors.push(json!({ "sourceId": sid, "url": url, "message": e.message }));
                 continue;
             }
@@ -540,6 +579,26 @@ fn refresh(
         "added": added, "updated": updated, "skipped": skipped,
         "deleted": deleted, "failed": failed, "errors": errors
     }))
+}
+
+/// 渲染层入口：取源 → 放锁 → 抓网络 → 再拿锁一次性落库。
+/// 原实现从进 handle 到返回全程持有全局连接锁，抓一个不可达的源要 20s 以上，
+/// 期间所有其他 IPC（点导航、切 tab、读待办）都排在锁后面（实测 todo.stats 等了 21.3s）。
+pub fn refresh_detached(state: &crate::AppState, p: &Value) -> Result<Value, ApiError> {
+    let targets = {
+        let conn = state
+            .conn
+            .lock()
+            .map_err(|_| ApiError::new("DB_BUSY", "数据库连接被占用"))?;
+        refresh_targets(&conn, p)?
+    };
+    // 网络阶段不持锁：这一步可能几十秒，期间其他页面照常读写
+    let fetched = fetch_all(&targets, Some(&state.data_dir));
+    let conn = state
+        .conn
+        .lock()
+        .map_err(|_| ApiError::new("DB_BUSY", "数据库连接被占用"))?;
+    store_fetched(&conn, &fetched, Some(&state.data_dir))
 }
 
 /// OPML 属性值转义：& < > " ' 五个字符必须转，否则源名里的引号/尖括号会把 XML 拆坏。

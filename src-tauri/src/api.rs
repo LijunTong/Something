@@ -88,6 +88,8 @@ fn dispatch(
         "mcp" => crate::domains::mcp::handle(state, method, p),
         // widget 自己要锁连接（还要建窗口），同样不能先进连接锁
         "widget" => crate::domains::widget::handle(app, state, method, p),
+        // 抓取订阅源要先放掉库锁再走网络：一个不可达的源原本能把所有其他 IPC 堵 20s 以上
+        "feed" if method == "refresh" => crate::domains::feed::refresh_detached(state, p),
         other => {
             let conn = match state.conn.lock() {
                 Ok(c) => c,

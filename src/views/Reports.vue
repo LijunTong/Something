@@ -4,7 +4,7 @@
 // 人工补充单独存一列，重新汇总不会冲掉；导出时两者拼成一份 Markdown 落到数据目录 exports/。
 import { computed, onMounted, ref, watch } from 'vue'
 import {
-  NButton, NButtonGroup, NCard, NEmpty, NH2, NH3, NInput, NModal, NTag, NText, useMessage
+  NButton, NCard, NEmpty, NH2, NH3, NInput, NModal, NRadioButton, NRadioGroup, NTag, NText, useMessage
 } from 'naive-ui'
 import Shell from '@/components/Shell.vue'
 import { call, hasBridge } from '@/lib/ipc'
@@ -16,13 +16,6 @@ type Kind = 'daily' | 'weekly' | 'monthly'
 
 const message = useMessage()
 const KIND_LABEL: Record<Kind, string> = { daily: '日报', weekly: '周报', monthly: '月报' }
-// 周期切换用按钮组（选中项实心填充），与天气页的 °C / °F 同一形态；
-// n-radio-group 的按钮态只有描边，视觉上和卡片底色贴在一起分不清选中项。
-const KINDS: Array<{ key: Kind; label: string }> = [
-  { key: 'daily', label: '日报' },
-  { key: 'weekly', label: '周报' },
-  { key: 'monthly', label: '月报' }
-]
 
 const kind = ref<Kind>('daily')
 const current = ref<ReportRow | null>(null)
@@ -210,16 +203,12 @@ onMounted(async () => {
 
     <n-card size="small" class="rp-card">
       <div class="rp-toolbar">
-        <n-button-group size="small" class="rp-kinds">
-          <n-button
-            v-for="k in KINDS"
-            :key="k.key"
-            :type="kind === k.key ? 'primary' : 'default'"
-            @click="kind = k.key"
-          >
-            {{ k.label }}
-          </n-button>
-        </n-button-group>
+        <!-- 选中态实心填充由主题层统一控制（src/theme/naive.ts 的 Radio），见报告页周期切换 -->
+        <n-radio-group v-model:value="kind" size="small">
+          <n-radio-button value="daily">日报</n-radio-button>
+          <n-radio-button value="weekly">周报</n-radio-button>
+          <n-radio-button value="monthly">月报</n-radio-button>
+        </n-radio-group>
         <n-text depth="3" class="rp-period">{{ current ? periodText : '还没有生成过' + KIND_LABEL[kind] }}</n-text>
         <div class="rp-toolbar-right">
           <n-button size="small" :disabled="!current" @click="copyMarkdown">复制</n-button>
