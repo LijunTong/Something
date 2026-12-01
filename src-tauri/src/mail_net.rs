@@ -633,21 +633,12 @@ fn header_param(header: &str, name: &str) -> Option<String> {
     None
 }
 
-#[derive(Clone, Copy, PartialEq)]
-enum PartKind {
-    Plain,
-    Html,
-    Mixed,
-    Other,
-}
-
 struct Part {
-    kind: PartKind,
     text: String,
     html: String,
 }
 
-/// 正文解析：multipart 里同时保留 text/plain 与 text/html 原文（depth 最多 3 层）。
+/// 正文解析：multipart 里同时保留 text/plain 与 text/html 原文（depth 最多 6 层）。
 fn parse_part(raw: &str, depth: usize) -> Option<Part> {
     let (head, body) = match raw.find("\r\n\r\n") {
         Some(i) => (&raw[..i], &raw[i + 4..]),
@@ -659,13 +650,13 @@ fn parse_part(raw: &str, depth: usize) -> Option<Part> {
         .cloned()
         .unwrap_or_else(|| "text/plain; charset=utf-8".to_string());
     let cte = headers.get("content-transfer-encoding").cloned().unwrap_or_default();
-    if ctype.trim().to_ascii_lowercase().starts_with("multipart/") && depth < 3 {
+    if ctype.trim().to_ascii_lowercase().starts_with("multipart/") && depth < 6 {
         let Some(boundary) = header_param(&ctype, "boundary") else {
             return None;
         };
         let sep = format!("--{}", boundary);
-        let mut plain: Option<Part> = None;
-        let mut html: Option<Part> = None;
+        let mut text = String::new();
+        let mut html_text = String::new();
         for chunk in body.split(&sep) {
             let trimmed = chunk.trim();
             if trimmed.is_empty() || trimmed == "--" {
@@ -676,35 +667,32 @@ fn parse_part(raw: &str, depth: usize) -> Option<Part> {
                 .or_else(|| chunk.strip_prefix('\n'))
                 .unwrap_or(chunk);
             if let Some(part) = parse_part(chunk, depth + 1) {
-                // 同一封信可能有多个 alternative 分支，各取第一个非空的即可，不要提前 return
-                if part.kind == PartKind::Plain && !part.text.is_empty() && plain.is_none() {
-                    plain = Some(part);
-                } else if part.kind == PartKind::Html && !part.html.is_empty() && html.is_none() {
-                    html = Some(part);
+                // 同一封信可能有多个分支（alternative 的纯文本与 HTML、内嵌 multipart），
+                // 每个字段各取第一个非空值；嵌套 multipart 的 kind 是 Mixed，必须一并收下，
+                // 否则 multipart/mixed → multipart/alternative 这种常见结构会被整封丢掉。
+                if text.trim().is_empty() && !part.text.trim().is_empty() {
+                    text = part.text;
+                }
+                if html_text.trim().is_empty() && !part.html.trim().is_empty() {
+                    html_text = part.html;
                 }
             }
         }
-        if plain.is_none() && html.is_none() {
+        if text.trim().is_empty() && html_text.trim().is_empty() {
             return None;
         }
-        let text = match (&plain, &html) {
-            (Some(p), _) => p.text.clone(),
-            (None, Some(h)) => h.text.clone(),
-            _ => String::new(),
-        };
-        let html_text = html.map(|h| h.html).unwrap_or_default();
-        return Some(Part { kind: PartKind::Mixed, text, html: html_text });
+        return Some(Part { text, html: html_text });
     }
     let charset = header_param(&ctype, "charset").unwrap_or_else(|| "utf-8".to_string());
     let text = decode_transfer(body, &cte, &charset);
     let ct = ctype.trim().to_ascii_lowercase();
     if ct.starts_with("text/html") {
-        return Some(Part { kind: PartKind::Html, text: strip_tags(&text), html: text });
+        return Some(Part { text: strip_tags(&text), html: text });
     }
     if ct.starts_with("text/plain") {
-        return Some(Part { kind: PartKind::Plain, text, html: String::new() });
+        return Some(Part { text, html: String::new() });
     }
-    Some(Part { kind: PartKind::Other, text: String::new(), html: String::new() })
+    Some(Part { text: String::new(), html: String::new() })
 }
 // —— IMAP 客户端 ——
 
@@ -988,12 +976,16 @@ fn to_message(fetched: &Fetched) -> Option<Message> {
         if v.trim().is_empty() { "text/plain; charset=utf-8".to_string() } else { v }
     };
     let body_text_latin = latin1(&fetched.body);
-    let raw = format!("Content-Type: {}\r\n\r\n{}", ctype, body_text_latin);
-    let part = parse_part(&raw, 0).unwrap_or(Part {
-        kind: PartKind::Plain,
-        text: String::new(),
-        html: String::new(),
-    });
+    // 单段邮件（非 multipart）的正文解码要依赖顶层 Content-Transfer-Encoding，
+    // 这里必须把它一起带进合成报文，否则 base64 / quoted-printable 正文会原样落库。
+    let cte_top = header_of(&headers, "content-transfer-encoding");
+    let mut raw = format!("Content-Type: {}\r\n", ctype);
+    if !cte_top.trim().is_empty() {
+        raw.push_str(&format!("Content-Transfer-Encoding: {}\r\n", cte_top.trim()));
+    }
+    raw.push_str("\r\n");
+    raw.push_str(&body_text_latin);
+    let part = parse_part(&raw, 0).unwrap_or(Part { text: String::new(), html: String::new() });
     let msg_id_header = header_of(&headers, "message-id").trim().trim_matches(['<', '>']).to_string();
     let msg_id = if msg_id_header.is_empty() {
         format!("imap-{}@{}", fetched.uid, from_addr)

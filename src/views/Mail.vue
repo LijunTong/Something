@@ -233,6 +233,22 @@ async function syncAll() {
   }
 }
 
+/** 收件人/抄送在库里是 JSON 数组文本，详情接口又是数组，两种都要能读成可读字符串。 */
+function addrText(v?: string | string[] | null): string {
+  if (!v) return ''
+  if (Array.isArray(v)) return v.join(', ')
+  const s = String(v).trim()
+  if (s.startsWith('[')) {
+    try {
+      const arr = JSON.parse(s)
+      return Array.isArray(arr) ? arr.join(', ') : s
+    } catch {
+      return s
+    }
+  }
+  return s
+}
+
 async function openMail(row: MailRow) {
   try {
     const detail = await call(() => mailApi().read(plain(row.id)), { ...row })
@@ -700,8 +716,8 @@ async function reloadAll() {
                 <time>{{ fmtTime(selected.sentAt) }}</time>
               </div>
               <div class="ml-to">
-                <span>收件人：{{ selected.toAddrs || '我' }}</span>
-                <span v-if="selected.ccAddrs">抄送：{{ selected.ccAddrs }}</span>
+                <span>收件人：{{ addrText(selected.toAddrs) || '我' }}</span>
+                <span v-if="addrText(selected.ccAddrs)">抄送：{{ addrText(selected.ccAddrs) }}</span>
               </div>
               <div class="ml-tagline">
                 <n-tag v-if="selected.important" size="tiny" type="warning">重要</n-tag>
