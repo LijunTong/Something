@@ -3722,7 +3722,7 @@ dependencies = [
 
 [[package]]
 name = "something"
-version = "2.0.8"
+version = "2.0.9"
 dependencies = [
  "aes-gcm",
  "base64 0.22.1",
