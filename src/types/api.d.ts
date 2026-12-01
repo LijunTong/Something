@@ -35,6 +35,24 @@ export interface UpdateProgressEvent {
   message?: string
 }
 
+/** 网络代理：auto=系统代理/环境变量，off=直连，custom=用 proxy 里的地址 */
+export interface NetworkSetting {
+  /** auto=系统代理/环境变量，off=直连，custom=用 proxy 里的地址 */
+  proxyMode: 'auto' | 'off' | 'custom'
+  /** custom 模式下生效，例如 http://127.0.0.1:7897 */
+  proxy: string
+}
+
+/** 当前实际生效的代理（设置页展示用） */
+export interface ProxyInfo {
+  mode: string
+  /** 配置里写的地址，可能为空 */
+  proxy: string
+  /** 实际使用的代理地址；空串表示直连 */
+  effective: string
+  source: 'custom' | 'system' | 'env' | 'none'
+}
+
 /** 更新提醒偏好：忽略某个版本、稍后提醒的截止时间、是否自动检查 */
 export interface UpdateSetting {
   /** 用户点过「忽略此版本」的版本号；空串表示没有忽略 */
@@ -247,6 +265,7 @@ export interface AllSettings {
   home: HomeSetting
   widgets: WidgetsSetting
   update: UpdateSetting
+  network: NetworkSetting
 }
 export interface StorageSegment { key: string; label: string; color: string; bytes: number }
 export interface StorageUsage {
@@ -472,6 +491,8 @@ export interface Api {
     checkUpdate(): Promise<IpcResult<UpdateCheckResult>>
     /** 自动更新：返回当前下载/安装进度快照，面板重挂载时恢复显示 */
     updateStatus(): Promise<IpcResult<UpdateProgressEvent>>
+    /** 当前实际生效的代理（系统代理 / 环境变量 / 自定义 / 直连） */
+    proxy(): Promise<IpcResult<ProxyInfo>>
     /** 自动更新：开始下载最新版安装包；进度通过 onUpdateProgress 推送 */
     downloadUpdate(dto?: { version?: string; url?: string }): Promise<IpcResult<{ started: boolean; hasUpdate: boolean; version: string | null; noAsset?: boolean; migrated?: boolean }>>
     /** 自动更新：启动安装程序并退出应用 */

@@ -214,6 +214,10 @@ fn main() {
             eprintln!("[db] file={:?} version={} applied={:?}", db_file, ver, applied);
             // 先按库里的主题判断深浅：下面给窗口铺底色用，必须早于第一次 show
             let boot_dark = startup_theme_is_dark(&conn);
+            // 代理设置要在第一次联网前生效：更新检查、天气、信息流都走 net::get
+            if let Ok(all) = crate::domains::settings::handle(&conn, "all", &json!(null)) {
+                crate::domains::settings::apply_network(&all);
+            }
             let handle = app.handle().clone();
             // 启动基线：本次启动前就存在的未读提醒只登记、不推送（setup 内的连接还没进 AppState）
             crate::domains::notify::baseline(&conn);

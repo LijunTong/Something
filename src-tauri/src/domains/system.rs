@@ -77,6 +77,8 @@ pub fn handle(app: &tauri::AppHandle, state: &crate::AppState, method: &str, p: 
             crate::update::check(&current)
         }
         "updateStatus" => Ok(crate::update::status()),
+        // 设置页展示当前实际生效的代理（来源：系统代理 / 环境变量 / 自定义 / 直连）
+        "proxy" => Ok(crate::net::proxy_info()),
         "downloadUpdate" => {
             let version = db::s(p, "version").unwrap_or_else(|| app.package_info().version.to_string());
             let url = db::s(p, "url").ok_or_else(|| {

@@ -1,7 +1,8 @@
 // 在线请求的公共层：HTTP 客户端、超时、错误归一化，以及凭据解包。
 // 只做网络与解析，不写库；各域自己决定怎么落库。
 use serde_json::Value;
-use std::time::Duration;
+use std::sync::{Mutex, RwLock};
+use std::time::{Duration, Instant};
 
 use crate::db::ApiError;
 
@@ -12,15 +13,218 @@ pub struct HttpResponse {
     pub last_modified: Option<String>,
 }
 
-fn agent(timeout_ms: u64) -> ureq::Agent {
-    ureq::AgentBuilder::new()
-        .timeout(Duration::from_millis(timeout_ms))
-        .build()
+/// 代理设置（对应 settings 里的 network 段）：
+/// - `auto`：先读 Windows 系统代理（注册表 ProxyEnable / ProxyServer），再退回 HTTPS_PROXY 这类环境变量；
+/// - `off`：直连，忽略系统代理；
+/// - `custom`：用 proxy 里的地址（例如 http://127.0.0.1:7897）。
+/// 由 domains/settings.rs 在启动与保存设置时下发，见 apply_network()。
+static PROXY_MODE: RwLock<(String, String)> = RwLock::new((String::new(), String::new()));
+/// 读注册表有开销，系统代理缓存 60 秒；设置变更时清空。
+static SYS_PROXY: Mutex<Option<(Instant, Option<String>)>> = Mutex::new(None);
+
+/// 设置变更时调用：写入模式与地址，并让系统代理缓存失效。
+pub fn set_proxy_config(mode: &str, url: &str) {
+    if let Ok(mut g) = PROXY_MODE.write() {
+        *g = (mode.trim().to_ascii_lowercase(), url.trim().to_string());
+    }
+    if let Ok(mut c) = SYS_PROXY.lock() {
+        *c = None;
+    }
+}
+
+fn proxy_config() -> (String, String) {
+    PROXY_MODE
+        .read()
+        .map(|g| g.clone())
+        .unwrap_or_else(|_| (String::new(), String::new()))
+}
+
+/// 解析当前生效的代理：第二个值是来源（custom / system / env / none），设置页要显示。
+fn resolve_proxy() -> (Option<String>, &'static str) {
+    let (mode, url) = proxy_config();
+    match mode.as_str() {
+        "off" => (None, "none"),
+        "custom" => {
+            if url.is_empty() {
+                auto_proxy()
+            } else {
+                (Some(normalize_proxy(&url)), "custom")
+            }
+        }
+        _ => auto_proxy(),
+    }
+}
+
+fn auto_proxy() -> (Option<String>, &'static str) {
+    if let Some(p) = system_proxy() {
+        return (Some(p), "system");
+    }
+    match env_proxy() {
+        Some(p) => (Some(p), "env"),
+        None => (None, "none"),
+    }
+}
+
+#[cfg(windows)]
+fn system_proxy() -> Option<String> {
+    if let Ok(c) = SYS_PROXY.lock() {
+        if let Some((at, v)) = c.as_ref() {
+            if at.elapsed() < Duration::from_secs(60) {
+                return v.clone();
+            }
+        }
+    }
+    let v = read_system_proxy();
+    if let Ok(mut c) = SYS_PROXY.lock() {
+        *c = Some((Instant::now(), v.clone()));
+    }
+    v
+}
+
+#[cfg(not(windows))]
+fn system_proxy() -> Option<String> {
+    None
+}
+
+/// 读 Windows 系统代理：ProxyEnable=1 且 ProxyServer 非空才算开启（与浏览器同一份设置）。
+#[cfg(windows)]
+fn read_system_proxy() -> Option<String> {
+    use winreg::enums::HKEY_CURRENT_USER;
+    use winreg::RegKey;
+    let hkcu = RegKey::predef(HKEY_CURRENT_USER);
+    let key = hkcu
+        .open_subkey("Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings")
+        .ok()?;
+    let enabled: u32 = key.get_value("ProxyEnable").ok()?;
+    if enabled == 0 {
+        return None;
+    }
+    let server: String = key.get_value("ProxyServer").ok()?;
+    parse_proxy_server(&server)
+}
+
+/// ProxyServer 有两种写法：`127.0.0.1:7897` 或 `http=127.0.0.1:7897;https=127.0.0.1:7897`。
+fn parse_proxy_server(server: &str) -> Option<String> {
+    let server = server.trim();
+    if server.is_empty() {
+        return None;
+    }
+    if !server.contains('=') {
+        return Some(normalize_proxy(server));
+    }
+    let mut fallback = None;
+    let mut http_addr = None;
+    for item in server.split(';') {
+        let Some((scheme, addr)) = item.split_once('=') else {
+            continue;
+        };
+        let addr = addr.trim();
+        if addr.is_empty() {
+            continue;
+        }
+        if fallback.is_none() {
+            fallback = Some(addr.to_string());
+        }
+        if scheme.trim().eq_ignore_ascii_case("http") {
+            http_addr = Some(addr.to_string());
+        }
+    }
+    let addr = http_addr.or(fallback)?;
+    Some(normalize_proxy(&addr))
+}
+
+fn normalize_proxy(addr: &str) -> String {
+    let addr = addr.trim().trim_end_matches('/');
+    if addr.contains("://") {
+        addr.to_string()
+    } else {
+        format!("http://{addr}")
+    }
+}
+
+fn env_proxy() -> Option<String> {
+    for key in ["HTTPS_PROXY", "https_proxy", "ALL_PROXY", "all_proxy", "HTTP_PROXY", "http_proxy"] {
+        if let Ok(v) = std::env::var(key) {
+            let v = v.trim();
+            if !v.is_empty() {
+                return Some(normalize_proxy(v));
+            }
+        }
+    }
+    None
+}
+
+/// 取 URL 里的主机名（不带端口，IPv6 保留方括号）。
+fn host_of(url: &str) -> Option<String> {
+    let rest = url.trim();
+    let rest = match rest.split_once("://") {
+        Some((_, r)) => r,
+        None => rest,
+    };
+    let authority = rest.split(['/', '?', '#']).next()?;
+    let authority = match authority.rsplit_once('@') {
+        Some((_, a)) => a,
+        None => authority,
+    };
+    let host = if authority.starts_with('[') {
+        match authority.find(']') {
+            Some(end) => &authority[..=end],
+            None => authority,
+        }
+    } else {
+        authority.split(':').next().unwrap_or("")
+    };
+    Some(host.to_ascii_lowercase())
+}
+
+/// 本机回环（本地 MCP 服务、探针）不能走代理，否则一律连不上。
+fn is_bypass(url: &str) -> bool {
+    match host_of(url) {
+        Some(h) => h == "localhost" || h == "[::1]" || h == "::1" || h == "0.0.0.0" || h.starts_with("127."),
+        None => false,
+    }
+}
+
+/// 给任意 AgentBuilder 套上代理；本机回环直连。更新下载自己建 Agent，也要走这里。
+pub fn apply_proxy(builder: ureq::AgentBuilder, url: &str) -> ureq::AgentBuilder {
+    if is_bypass(url) {
+        return builder;
+    }
+    match resolve_proxy() {
+        (Some(addr), _) => match ureq::Proxy::new(&addr) {
+            Ok(proxy) => builder.proxy(proxy),
+            Err(e) => {
+                eprintln!("[net] 代理地址无效 {}：{}", addr, e);
+                builder
+            }
+        },
+        (None, _) => builder,
+    }
+}
+
+/// 设置页用：当前模式、配置地址、实际生效地址与来源。
+pub fn proxy_info() -> Value {
+    let (mode, url) = proxy_config();
+    let (effective, source) = resolve_proxy();
+    serde_json::json!({
+        "mode": if mode.is_empty() { "auto".to_string() } else { mode },
+        "proxy": url,
+        "effective": effective.unwrap_or_default(),
+        "source": source,
+    })
+}
+
+fn agent(url: &str, timeout_ms: u64) -> ureq::Agent {
+    apply_proxy(
+        ureq::AgentBuilder::new().timeout(Duration::from_millis(timeout_ms)),
+        url,
+    )
+    .build()
 }
 
 /// GET，返回状态码与文本；4xx/5xx 不抛错，交给调用方按业务处理。
 pub fn get(url: &str, headers: &[(&str, &str)], timeout_ms: u64) -> Result<HttpResponse, ApiError> {
-    let ag = agent(timeout_ms);
+    let ag = agent(url, timeout_ms);
     let mut req = ag.get(url);
     for (k, v) in headers {
         req = req.set(k, v);
@@ -110,6 +314,40 @@ pub fn encode_query(pairs: &[(&str, String)]) -> String {
         out.push_str(&percent_encode(v));
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_plain_proxy_server() {
+        assert_eq!(parse_proxy_server("127.0.0.1:7897").as_deref(), Some("http://127.0.0.1:7897"));
+    }
+
+    #[test]
+    fn parses_scheme_mapped_proxy_server() {
+        assert_eq!(
+            parse_proxy_server("http=127.0.0.1:7897;https=127.0.0.1:7898").as_deref(),
+            Some("http://127.0.0.1:7897")
+        );
+    }
+
+    #[test]
+    fn keeps_existing_scheme_and_strips_slash() {
+        assert_eq!(parse_proxy_server("http://10.0.0.2:8080/").as_deref(), Some("http://10.0.0.2:8080"));
+        assert_eq!(parse_proxy_server("  ").as_deref(), None);
+    }
+
+    #[test]
+    fn loopback_bypasses_proxy() {
+        assert!(is_bypass("http://127.0.0.1:9000/mcp"));
+        assert!(is_bypass("http://localhost:5173/"));
+        assert!(is_bypass("http://[::1]:8080/x"));
+        assert!(!is_bypass("https://github.com/a"));
+        assert_eq!(host_of("https://api.github.com/repos/x").as_deref(), Some("api.github.com"));
+        assert_eq!(host_of("http://[::1]:8080/x").as_deref(), Some("[::1]"));
+    }
 }
 
 pub fn percent_encode(input: &str) -> String {

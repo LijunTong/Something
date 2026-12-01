@@ -34,7 +34,9 @@ const FALLBACK: AllSettings = {
     useTransparent: true
   },
   // 更新提醒：忽略某个版本 / 稍后提醒的截止时间 / 是否自动检查
-  update: { ignored: '', snoozeUntil: 0, autoCheck: true }
+  update: { ignored: '', snoozeUntil: 0, autoCheck: true },
+  // 代理：auto=系统代理/环境变量，off=直连，custom=用 proxy 里的地址
+  network: { proxyMode: 'auto', proxy: '' }
 }
 
 const current = ref<AllSettings>(JSON.parse(JSON.stringify(FALLBACK)) as AllSettings)

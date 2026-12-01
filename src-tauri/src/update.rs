@@ -363,11 +363,14 @@ pub fn download(app: tauri::AppHandle, version: &str, url: &str) -> Result<Value
 fn do_download(app: &tauri::AppHandle, url: &str, target: &PathBuf) -> Result<u64, ApiError> {
     // 不要用 .timeout()：它算的是整个请求（含读完 body）的总时长，5MB 安装包在慢网下
     // 会被拦腰掐断。这里只限制单次读，只要数据还在流动就不判失败。
-    let resp = ureq::AgentBuilder::new()
-        .timeout_connect(Duration::from_secs(15))
-        .timeout_read(Duration::from_secs(60))
-        .build()
-        .get(url)
+    let resp = crate::net::apply_proxy(
+        ureq::AgentBuilder::new()
+            .timeout_connect(Duration::from_secs(15))
+            .timeout_read(Duration::from_secs(60)),
+        url,
+    )
+    .build()
+    .get(url)
         .set("User-Agent", "Something/update")
         .set("Accept", "application/octet-stream")
         .call()

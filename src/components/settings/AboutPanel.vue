@@ -2,7 +2,7 @@
 import SectionTitle from '@/components/settings/SectionTitle.vue'
 import BrandMark from '@/components/BrandMark.vue'
 import { computed, onMounted, ref } from 'vue'
-import { NCard, NButton, NTag, NModal, NDescriptions, NDescriptionsItem, NAlert, NList, NListItem, NProgress, NSwitch, useMessage } from 'naive-ui'
+import { NCard, NButton, NTag, NModal, NDescriptions, NDescriptionsItem, NAlert, NList, NListItem, NProgress, NSwitch, NSelect, NInput, useMessage } from 'naive-ui'
 import { call, bridge, hasBridge } from '@/lib/ipc'
 import { log } from '@/lib/logger'
 import { checkUpdate, formatBytes, ignoreUpdateVersion, initUpdate, restoreUpdateNotice, updatePrefsSnapshot, updateState } from '@/composables/useUpdate'
@@ -37,9 +37,67 @@ const lastCheckText = computed(() => {
 
 const downloading = computed(() => s.phase === 'downloading')
 
+// 代理：auto=读系统代理（再退回环境变量），off=直连，custom=用下面填的地址。
+// 保存后 Rust 侧立刻下发到 net 模块，信息流 / 天气 / 物流 / 更新下载同时生效。
+const proxyMode = ref<'auto' | 'off' | 'custom'>('auto')
+const proxyUrl = ref('')
+const proxyInfo = ref<{ effective: string; source: string } | null>(null)
+const proxyHint = 'http://127.0.0.1:7897'
+const PROXY_MODES = [
+  { label: '自动（系统代理 / 环境变量）', value: 'auto' },
+  { label: '直连（不使用代理）', value: 'off' },
+  { label: '自定义代理', value: 'custom' }
+]
+const proxyEffText = computed(() => {
+  if (!proxyInfo.value) return ''
+  const p = proxyInfo.value
+  if (!p.effective) return '当前直连'
+  const label: Record<string, string> = { custom: '自定义', system: '系统代理', env: '环境变量' }
+  return '当前生效：' + p.effective + (label[p.source] ? '（' + label[p.source] + '）' : '')
+})
+
+async function loadProxy() {
+  const n = store.settings?.network
+  if (n) {
+    proxyMode.value = n.proxyMode
+    proxyUrl.value = n.proxy
+  }
+  if (!hasBridge()) return
+  try {
+    proxyInfo.value = await call(() => bridge().system.proxy(), null)
+  } catch (e) {
+    log.exception('settings.about', e)
+  }
+}
+
+/** 落库后回读一次实际生效的代理，界面显示的永远是真在用的那个 */
+async function applyProxy(mode: 'auto' | 'off' | 'custom', url: string) {
+  await store.saveSettings({ network: { proxyMode: mode, proxy: url } })
+  if (!hasBridge()) return
+  try {
+    proxyInfo.value = await call(() => bridge().system.proxy(), null)
+  } catch (e) {
+    log.exception('settings.about', e)
+  }
+}
+
+function onProxyMode(value: string) {
+  proxyMode.value = value as 'auto' | 'off' | 'custom'
+  void applyProxy(proxyMode.value, proxyUrl.value)
+}
+
+function onProxyUrl() {
+  const url = proxyUrl.value.trim()
+  if (url && !/^[a-zA-Z][\w+.-]*:\/\//.test(url)) {
+    proxyUrl.value = 'http://' + url
+  }
+  void applyProxy(proxyMode.value, proxyUrl.value.trim())
+}
+
 onMounted(async () => {
   if (!hasBridge()) return
   void initUpdate()
+  void loadProxy()
   try {
     info.value = await call(() => bridge().system.info(), null)
   } catch (e) {
@@ -114,6 +172,30 @@ async function ignoreLatest() {
       <n-button size="small" @click="showLicense = true">查看开源许可</n-button>
     </div>
 
+    <SectionTitle title="网络代理" />
+    <div class="set-inline set-inline-between">
+      <span>代理方式</span>
+      <n-select
+        :value="proxyMode"
+        :options="PROXY_MODES"
+        size="small"
+        class="set-proxy-select"
+        @update:value="onProxyMode"
+      />
+    </div>
+    <div v-if="proxyMode === 'custom'" class="set-inline set-inline-between">
+      <span>代理地址</span>
+      <n-input
+        v-model:value="proxyUrl"
+        size="small"
+        class="set-proxy-select"
+        :placeholder="proxyHint"
+        @blur="onProxyUrl"
+      />
+    </div>
+    <span v-if="proxyEffText" class="set-muted">{{ proxyEffText }}</span>
+    <span class="set-muted">作用于信息流抓取、天气与更新下载；本机回环地址（127.0.0.1）始终直连。</span>
+
     <SectionTitle title="更新提醒" />
     <div class="set-inline set-inline-between">
       <span>发现新版本时发送通知</span>
@@ -149,3 +231,10 @@ async function ignoreLatest() {
     </n-modal>
   </n-card>
 </template>
+
+<style scoped>
+/* 只放布局：下拉/输入框固定的宽度，外观交给 Naive UI 主题 */
+.set-proxy-select {
+  width: 260px;
+}
+</style>

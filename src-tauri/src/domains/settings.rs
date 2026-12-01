@@ -17,6 +17,8 @@ fn defaults() -> Value {
         "shortcuts": { "search": "Ctrl+K", "newTodo": "N", "focus": "F" },
         "window": { "closeToTray": true, "minimizeToTray": false, "launchAtLogin": false },
         "update": { "ignored": "", "snoozeUntil": 0, "autoCheck": true },
+        // 代理：auto=系统代理/环境变量，off=直连，custom=用 proxy 里的地址（见 src/net.rs）
+        "network": { "proxyMode": "auto", "proxy": "" },
         "backup": { "auto": true, "path": "", "freq": "每天", "encrypted": false, "passwordSet": false, "keep": 10, "lastAt": null, "lastFile": null },
         "weather": {
             "source": "qweather", "host": "", "geoHost": "", "cacheMin": 5, "refreshMin": 5, "authType": "jwt",
@@ -133,11 +135,20 @@ fn write_key(conn: &Connection, key: &str, value: &Value) -> Result<(), ApiError
     Ok(())
 }
 
+/// 把 network 段（代理设置）下发给 net 模块：启动时与每次保存设置后各调一次。
+/// net 不读库，代理是进程内全局状态，这样 RSS / 天气 / 更新检查共用一份配置。
+pub fn apply_network(all: &Value) {
+    let n = all.get("network");
+    let mode = n.and_then(|x| x.get("proxyMode")).and_then(|x| x.as_str()).unwrap_or("auto");
+    let url = n.and_then(|x| x.get("proxy")).and_then(|x| x.as_str()).unwrap_or("");
+    crate::net::set_proxy_config(mode, url);
+}
+
 fn set(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
     let Some(dto) = p.as_object() else {
         return Err(ApiError::invalid("设置必须是对象"));
     };
-    db::with_tx(conn, |tx| {
+    let all = db::with_tx(conn, |tx| {
         let base = defaults();
         for (k, v) in dto.iter() {
             if is_internal(k) {
@@ -168,7 +179,10 @@ fn set(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
             &[json!("settings.set"), json!(keys.join(",")), json!(db::now_ms())],
         )?;
         read_all(tx)
-    })
+    })?;
+    // 保存后立刻生效，不必重启应用
+    apply_network(&all);
+    Ok(all)
 }
 
 pub fn handle(conn: &Connection, method: &str, p: &Value) -> Result<Value, ApiError> {
