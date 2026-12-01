@@ -187,11 +187,19 @@ fn pick_asset(rel: &Value, version: &str) -> Option<Value> {
 
 fn fetch_latest(current: &str) -> Result<Option<Value>, ApiError> {
     let ua = format!("Something/{}", current);
-    let resp = crate::net::get(
-        LATEST_API,
-        &[("User-Agent", ua.as_str()), ("Accept", "application/vnd.github+json")],
-        8000,
-    )?;
+    let headers = [("User-Agent", ua.as_str()), ("Accept", "application/vnd.github+json")];
+    let mut resp = crate::net::get(LATEST_API, &headers, 8000)?;
+    // GitHub 接口按出口 IP 限流：代理出口常被别的用户跑满（403/429），直连的配额是独立的。
+    // 只在确实走了代理时才回退直连，避免代理本身是被墙环境下唯一可用通道时白等一次。
+    if (resp.status == 403 || resp.status == 429) && crate::net::proxy_in_use(LATEST_API) {
+        crate::domains::log::note(
+            &crate::data_dir(),
+            "warn",
+            "update",
+            &format!("GitHub 接口 HTTP {}（代理出口被限流），回退直连重试", resp.status),
+        );
+        resp = crate::net::get_direct(LATEST_API, &headers, 8000)?;
+    }
     if resp.status == 404 {
         return Ok(None);
     }

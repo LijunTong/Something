@@ -234,7 +234,18 @@ fn agent(url: &str, timeout_ms: u64) -> ureq::Agent {
 
 /// GET，返回状态码与文本；4xx/5xx 不抛错，交给调用方按业务处理。
 pub fn get(url: &str, headers: &[(&str, &str)], timeout_ms: u64) -> Result<HttpResponse, ApiError> {
-    let ag = agent(url, timeout_ms);
+    do_get(agent(url, timeout_ms), url, headers)
+}
+
+/// 强制直连的一版（不走代理）：GitHub 接口按出口 IP 限流，代理出口被限时用它重试一次。
+pub fn get_direct(url: &str, headers: &[(&str, &str)], timeout_ms: u64) -> Result<HttpResponse, ApiError> {
+    let ag = ureq::AgentBuilder::new()
+        .timeout(Duration::from_millis(timeout_ms))
+        .build();
+    do_get(ag, url, headers)
+}
+
+fn do_get(ag: ureq::Agent, url: &str, headers: &[(&str, &str)]) -> Result<HttpResponse, ApiError> {
     let mut req = ag.get(url);
     for (k, v) in headers {
         req = req.set(k, v);
@@ -244,6 +255,11 @@ pub fn get(url: &str, headers: &[(&str, &str)], timeout_ms: u64) -> Result<HttpR
         Err(ureq::Error::Status(_, resp)) => Ok(read(resp)),
         Err(e) => Err(network_error(&e.to_string())),
     }
+}
+
+/// 这个地址当前是否真的会走代理（回环与本机直连返回 false）。
+pub fn proxy_in_use(url: &str) -> bool {
+    !is_bypass(url) && resolve_proxy().0.is_some()
 }
 
 fn read(resp: ureq::Response) -> HttpResponse {
