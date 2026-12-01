@@ -1,0 +1,28 @@
+# 行尾策略：仓库统一存 LF，检出也用 LF（不依赖本机 core.autocrlf 设置）
+* text=auto eol=lf
+
+# 二进制资源不做文本/行尾转换
+*.png binary
+*.ico binary
+*.icns binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.bmp binary
+*.exe binary
+*.dll binary
+*.node binary
+*.so binary
+*.dylib binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.otf binary
+*.pdf binary
+*.zip binary
+*.gz binary
+*.tar binary
+*.7z binary
+*.db binary
+*.bin binary
