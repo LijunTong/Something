@@ -1,6 +1,6 @@
 [package]
 name = "something"
-version = "2.0.6"
+version = "2.0.7"
 description = "几件事 · 本地优先的个人效率工具集"
 edition = "2021"
 rust-version = "1.77"
