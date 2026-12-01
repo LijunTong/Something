@@ -177,12 +177,22 @@ fn host_of(url: &str) -> Option<String> {
     Some(host.to_ascii_lowercase())
 }
 
-/// 本机回环（本地 MCP 服务、探针）不能走代理，否则一律连不上。
+/// 本机回环（本地 MCP 服务、探针、本机自建邮件服务）不能走代理，否则一律连不上。
+fn is_bypass_host(host: &str) -> bool {
+    let h = host.trim().to_ascii_lowercase();
+    h == "localhost" || h == "[::1]" || h == "::1" || h == "0.0.0.0" || h.starts_with("127.")
+}
+
 fn is_bypass(url: &str) -> bool {
-    match host_of(url) {
-        Some(h) => h == "localhost" || h == "[::1]" || h == "::1" || h == "0.0.0.0" || h.starts_with("127."),
-        None => false,
+    host_of(url).map(|h| is_bypass_host(&h)).unwrap_or(false)
+}
+
+/// 裸 TCP 客户端用（邮件 IMAP/SMTP 走 HTTP CONNECT 隧道）：给主机名，返回该用的代理；None = 直连。
+pub fn proxy_for_host(host: &str) -> Option<String> {
+    if is_bypass_host(host) {
+        return None;
     }
+    resolve_proxy().0
 }
 
 /// 给任意 AgentBuilder 套上代理；本机回环直连。更新下载自己建 Agent，也要走这里。

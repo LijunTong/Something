@@ -170,20 +170,23 @@ impl Stream {
     }
 }
 
-/// 建 TCP 连接：逐个候选地址试，超时 15 s，读完写超时都要设（TLS 里也生效）。
-fn tcp_connect(host: &str, port: u16) -> Result<TcpStream, ApiError> {
+/// 给连接套读写超时与 nodelay（TLS 握手也吃这份超时）。
+fn tune(stream: TcpStream) -> TcpStream {
+    let _ = stream.set_read_timeout(Some(Duration::from_millis(TIMEOUT_MS)));
+    let _ = stream.set_write_timeout(Some(Duration::from_millis(TIMEOUT_MS)));
+    let _ = stream.set_nodelay(true);
+    stream
+}
+
+/// 直连：逐个候选地址试，超时 15 s。
+fn tcp_connect_direct(host: &str, port: u16) -> Result<TcpStream, ApiError> {
     let addrs = (host, port).to_socket_addrs().map_err(|e| {
         ApiError::new("NETWORK", &format!("解析服务器地址失败：{}", err_text(&e.to_string())))
     })?;
     let mut last = String::new();
     for addr in addrs {
         match TcpStream::connect_timeout(&addr, Duration::from_millis(TIMEOUT_MS)) {
-            Ok(s) => {
-                let _ = s.set_read_timeout(Some(Duration::from_millis(TIMEOUT_MS)));
-                let _ = s.set_write_timeout(Some(Duration::from_millis(TIMEOUT_MS)));
-                let _ = s.set_nodelay(true);
-                return Ok(s);
-            }
+            Ok(s) => return Ok(tune(s)),
             Err(e) => last = e.to_string(),
         }
     }
@@ -191,6 +194,103 @@ fn tcp_connect(host: &str, port: u16) -> Result<TcpStream, ApiError> {
         "NETWORK",
         &format!("连接 {}:{} 失败：{}", host, port, err_text(&last)),
     ))
+}
+
+/// 拆代理地址：支持 `http://user:pass@127.0.0.1:7897`，也允许省略 scheme 与尾部斜杠。
+/// 返回 (Proxy-Authorization 的 base64, 代理主机, 代理端口)。
+fn proxy_endpoint(proxy: &str) -> Result<(Option<String>, String, u16), ApiError> {
+    let raw = proxy.trim();
+    let rest = match raw.split_once("://") {
+        Some((_, r)) => r,
+        None => raw,
+    };
+    let rest = rest.trim_end_matches('/');
+    let (auth, hostport) = match rest.rsplit_once('@') {
+        Some((userinfo, hp)) => (Some(STANDARD.encode(userinfo)), hp),
+        None => (None, rest),
+    };
+    let Some((host, port_text)) = hostport.rsplit_once(':') else {
+        return Err(ApiError::new("NETWORK", &format!("代理地址缺少端口：{}", proxy)));
+    };
+    if host.is_empty() || port_text.is_empty() {
+        return Err(ApiError::new("NETWORK", &format!("代理地址不完整：{}", proxy)));
+    }
+    let port = port_text
+        .parse::<u16>()
+        .map_err(|_| ApiError::new("NETWORK", &format!("代理端口无效：{}", port_text)))?;
+    Ok((auth, host.to_string(), port))
+}
+
+/// 读代理响应头直到空行；代理头很短，上限 8 KB，避免异常响应把内存吃光。
+fn read_proxy_head(stream: &mut TcpStream) -> Result<String, ApiError> {
+    const MAX_HEAD: usize = 8 * 1024;
+    let mut buf: Vec<u8> = Vec::with_capacity(256);
+    let mut chunk = [0u8; 256];
+    loop {
+        let n = stream.read(&mut chunk).map_err(|e| {
+            ApiError::new("NETWORK", &format!("等待代理响应失败：{}", err_text(&e.to_string())))
+        })?;
+        if n == 0 {
+            return Err(ApiError::new("NETWORK", "代理在建立隧道前关闭了连接"));
+        }
+        buf.extend_from_slice(&chunk[..n]);
+        if buf.windows(4).any(|w| w == b"\r\n\r\n") {
+            return Ok(String::from_utf8_lossy(&buf).to_string());
+        }
+        if buf.len() > MAX_HEAD {
+            return Err(ApiError::new("NETWORK", "代理响应头过长，已放弃"));
+        }
+    }
+}
+
+/// 经 HTTP 代理建隧道：发 CONNECT，等 `200` 后把这条 socket 当直连返回，TLS 照旧握在隧道上。
+/// IMAP/SMTP 不是 HTTP，代理只能帮我们开一条 TCP 隧道，不能像 ureq 那样直接传 URL。
+fn tcp_connect_via_proxy(proxy: &str, host: &str, port: u16) -> Result<TcpStream, ApiError> {
+    let (auth, proxy_host, proxy_port) = proxy_endpoint(proxy)?;
+    let mut stream = tcp_connect_direct(&proxy_host, proxy_port)?;
+    let mut req = format!(
+        "CONNECT {host}:{port} HTTP/1.1\r\nHost: {host}:{port}\r\nProxy-Connection: keep-alive\r\n"
+    );
+    if let Some(token) = auth {
+        req.push_str(&format!("Proxy-Authorization: Basic {token}\r\n"));
+    }
+    req.push_str("\r\n");
+    stream.write_all(req.as_bytes()).map_err(|e| {
+        ApiError::new("NETWORK", &format!("向代理发送 CONNECT 失败：{}", err_text(&e.to_string())))
+    })?;
+    stream.flush().ok();
+    let head = read_proxy_head(&mut stream)?;
+    let status = head.lines().next().unwrap_or("").trim().to_string();
+    let code = status
+        .split_whitespace()
+        .nth(1)
+        .and_then(|c| c.parse::<u16>().ok())
+        .unwrap_or(0);
+    if code != 200 {
+        return Err(ApiError::new(
+            "NETWORK",
+            &format!("代理拒绝建立隧道（{}）：{}", proxy, status),
+        ));
+    }
+    Ok(stream)
+}
+
+/// 建 TCP 连接：配置了代理就走 HTTP CONNECT 隧道，代理失败回退直连——
+/// 代理挂了不该连邮件一起挂（这也是「先试代理、失败重试直连」的落点）。
+fn tcp_connect(host: &str, port: u16) -> Result<TcpStream, ApiError> {
+    let Some(proxy) = crate::net::proxy_for_host(host) else {
+        return tcp_connect_direct(host, port);
+    };
+    match tcp_connect_via_proxy(&proxy, host, port) {
+        Ok(stream) => Ok(stream),
+        Err(e) => {
+            eprintln!(
+                "[mail] 经代理 {} 连 {}:{} 失败（{}），回退直连",
+                proxy, host, port, e.message
+            );
+            tcp_connect_direct(host, port)
+        }
+    }
 }
 
 /// 把已建立的连接升级成 TLS（隐式 TLS 与 STARTTLS 共用）。
@@ -2332,5 +2432,39 @@ pub fn handle(conn: &Connection, method: &str, p: &Value) -> Result<Value, ApiEr
         "removeAccount" => remove_account(conn, p),
         "revealSecret" => reveal_secret(conn, p),
         other => Err(ApiError::not_migrated(&format!("mail:{}", other))),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_proxy_endpoint_with_scheme() {
+        let (auth, host, port) = proxy_endpoint("http://127.0.0.1:7897").unwrap();
+        assert!(auth.is_none());
+        assert_eq!(host, "127.0.0.1");
+        assert_eq!(port, 7897);
+    }
+
+    #[test]
+    fn parses_proxy_endpoint_without_scheme_and_trailing_slash() {
+        let (_, host, port) = proxy_endpoint("127.0.0.1:7897/").unwrap();
+        assert_eq!(host, "127.0.0.1");
+        assert_eq!(port, 7897);
+    }
+
+    #[test]
+    fn parses_proxy_endpoint_with_auth() {
+        let (auth, host, port) = proxy_endpoint("http://user:pa55@proxy.local:8080").unwrap();
+        assert_eq!(auth.as_deref(), Some(STANDARD.encode("user:pa55").as_str()));
+        assert_eq!(host, "proxy.local");
+        assert_eq!(port, 8080);
+    }
+
+    #[test]
+    fn rejects_proxy_endpoint_without_port() {
+        assert!(proxy_endpoint("http://127.0.0.1").is_err());
+        assert!(proxy_endpoint("http://127.0.0.1:abc").is_err());
     }
 }
