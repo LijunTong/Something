@@ -338,8 +338,17 @@ pub fn download(app: tauri::AppHandle, version: &str, url: &str) -> Result<Value
                 emit(&app2, &status());
             }
             Err(e) => {
+                // 失败原因落一行日志：弹窗关掉后前端就查不到了，事后只能靠日志复盘
+                crate::domains::log::note(
+                    &crate::data_dir(),
+                    "error",
+                    "update",
+                    &format!("下载 {} 失败：{}", version, e.message),
+                );
                 let mut job = job_idle();
-                job.state = "failed".into();
+                // 状态名用 error，对齐前端契约（src/types/api.d.ts 的 state 联合类型）：
+                // 之前发 "failed"，applyProgress 认不出来，会把进度静默复位成 idle。
+                job.state = "error".into();
                 job.version = Some(version);
                 job.message = Some(e.message);
                 set_job(job);
@@ -352,8 +361,11 @@ pub fn download(app: tauri::AppHandle, version: &str, url: &str) -> Result<Value
 }
 
 fn do_download(app: &tauri::AppHandle, url: &str, target: &PathBuf) -> Result<u64, ApiError> {
+    // 不要用 .timeout()：它算的是整个请求（含读完 body）的总时长，5MB 安装包在慢网下
+    // 会被拦腰掐断。这里只限制单次读，只要数据还在流动就不判失败。
     let resp = ureq::AgentBuilder::new()
-        .timeout(Duration::from_millis(30_000))
+        .timeout_connect(Duration::from_secs(15))
+        .timeout_read(Duration::from_secs(60))
         .build()
         .get(url)
         .set("User-Agent", "Something/update")

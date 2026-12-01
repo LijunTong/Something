@@ -81,6 +81,8 @@ function applyProgress(p: UpdateProgressEvent | null) {
     state.error = p.message || '下载失败'
     state.errorCode = ''
     state.speed = 0
+    // 下载时用户可能点过弹窗的关闭按钮：失败必须重新弹出来，否则又变成「悄悄消失」
+    state.visible = true
     return
   }
   state.phase = 'idle'

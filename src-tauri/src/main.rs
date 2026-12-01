@@ -54,7 +54,7 @@ fn dev_data_dir() -> Option<PathBuf> {
 /// 开发（debug）默认用仓库 `.data`：与安装版数据隔离，也避开受限沙箱对 %APPDATA% 的写限制
 /// （那种情况下 SQLite 读得开、一写就报 "attempt to write a readonly database"）。
 /// TK_DATA_DIR 仍然优先，可指向任意目录（自测用临时库）。
-fn data_dir() -> PathBuf {
+pub(crate) fn data_dir() -> PathBuf {
     if let Ok(p) = std::env::var("TK_DATA_DIR") {
         if !p.is_empty() {
             return PathBuf::from(p);
