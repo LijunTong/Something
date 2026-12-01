@@ -166,7 +166,7 @@ async function loadFolders() {
   try {
     const all: MailFolder[] = []
     for (const a of enabledAccounts.value) {
-      const rows = await call(() => mailApi().folders(plain(a.id)), [] as MailFolder[])
+      const rows = await call(() => mailApi().folders(plain({ accountId: a.id })), [] as MailFolder[])
       all.push(...rows)
     }
     folders.value = all
@@ -591,7 +591,8 @@ async function reloadAll() {
       <section class="card ml-list">
         <div class="ml-tools">
           <n-checkbox :checked="checkedAll" @update:checked="toggleAll" />
-          <n-button size="tiny" quaternary title="刷新" @click="loadMails">
+          <!-- 刷新 = 真的去服务器拉一次（只重读本地库的话，列表看起来永远不变） -->
+          <n-button size="tiny" quaternary title="刷新" :loading="loading" @click="syncAll">
             <template #icon><svg class="mi" aria-hidden="true"><use href="#i-refresh" /></svg></template>
           </n-button>
           <span class="ml-spacer"></span>

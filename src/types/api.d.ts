@@ -639,7 +639,7 @@ export interface MailApi {
   revealSecret(dto: { id: string }): Promise<IpcResult<{ id: string; value: string }>>
   testAccount(dto: Record<string, unknown>): Promise<IpcResult<{ ok: boolean; code?: string; message?: string; imap?: { ok: boolean; message?: string } | null; smtp?: { ok: boolean; message?: string } | null }>>
   sync(dto: { accountId: string; limit?: number; unseenLimit?: number }): Promise<IpcResult<{ ok: boolean; accountId: string; added: number; updated: number; total: number }>>
-  folders(accountId?: string): Promise<IpcResult<MailFolder[]>>
+  folders(dto?: { accountId?: string }): Promise<IpcResult<MailFolder[]>>
   list(filter?: { accountId?: string; folderId?: string; kind?: string; search?: string; unread?: boolean; starred?: boolean }): Promise<IpcResult<MailRow[]>>
   read(id: string): Promise<IpcResult<MailRow>>
   send(dto: Record<string, unknown>): Promise<IpcResult<{ ok: boolean; id: string; delivered: boolean }>>
