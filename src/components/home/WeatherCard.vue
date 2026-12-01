@@ -16,6 +16,12 @@ const loading = ref(false)
 
 const unit = ref<'C' | 'F'>('C')
 
+/** 自动刷新间隔（分钟），与天气页共用 settings.weather.refreshMin。
+ *  挂件是常驻窗口、不会重新挂载，也没有父页面广播刷新，只靠 onMounted 取一次的话
+ *  「更新于」会一直停在上次取数时间，所以卡片自己走表 + 窗口重新可见时补一次。 */
+const refreshMin = ref(5)
+let autoTimer = 0
+
 function temp(c: number | undefined): string {
   if (c == null || !Number.isFinite(c)) return '—'
   return String(unit.value === 'F' ? Math.round(c * 9 / 5 + 32) : Math.round(c))
@@ -24,6 +30,8 @@ function temp(c: number | undefined): string {
 /** 取数时间距今多久：标题旁只显示「N 分钟前」，比「本地缓存」更能说明数据新不新 */
 const nowTick = ref(Date.now())
 let tickTimer = 0
+/** 上次发起取数的时间：失败时 fetchedAt 不前进，用它避免焦点抖动把请求打爆 */
+let lastTry = 0
 const fetchedAgo = computed(() => {
   // 依赖 nowTick 才会随时间走动，否则卡片停在那里一直显示打开时的分钟数
   const tick = nowTick.value
@@ -61,21 +69,27 @@ const iconHref = computed(() => {
   return '#i-partly'
 })
 
-async function load(id?: string) {
+async function load(id?: string, silent = false, force = false) {
   if (!hasBridge()) return
-  loading.value = true
+  lastTry = Date.now()
+  if (!silent) loading.value = true
   try {
     if (!cities.value.length) cities.value = await call(() => bridge().weather.cities(), [] as WeatherCity[])
     const target = id || currentId.value || (cities.value.find((c) => c.home) || cities.value[0] || { id: '' }).id
     if (!target) return
     currentId.value = target
-    const [w, s] = await Promise.all([
-      call(() => bridge().weather.fetch({ cityId: target }), null as unknown as WeatherData),
-      call(() => bridge().settings.get('weather'), null)
-    ])
+    // 设置先读：取数失败时也要把刷新间隔对齐到用户配置，否则会一直用默认 5 分钟
+    try {
+      const s = await call(() => bridge().settings.get('weather'), null)
+      const cfg = s as { unit?: 'C' | 'F'; refreshMin?: number } | null
+      if (cfg?.unit === 'F' || cfg?.unit === 'C') unit.value = cfg.unit
+      const rm = Math.max(1, Number(cfg?.refreshMin || 5))
+      if (rm !== refreshMin.value) refreshMin.value = rm
+    } catch (e) {
+      log.warn('home.weather', '读取天气设置失败', e)
+    }
+    const w = await call(() => bridge().weather.fetch({ cityId: target, force }), null as unknown as WeatherData)
     if (w) data.value = w
-    const u = (s as { unit?: 'C' | 'F' } | null)?.unit
-    if (u === 'F' || u === 'C') unit.value = u
   } catch (e) {
     log.exception('home.weather', e)
   } finally {
@@ -90,14 +104,37 @@ function pick(c: WeatherCity) {
 }
 
 function open() { void router.push('/weather') }
+/** 定时静默刷新：不显示 n-spin，避免挂件每几分钟闪一次 */
+function scheduleAuto() {
+  if (autoTimer) window.clearInterval(autoTimer)
+  autoTimer = window.setInterval(() => { void load(undefined, true, true) }, Math.max(1, refreshMin.value) * 60000)
+}
+/** 窗口重新可见/获得焦点时补一次：后台窗口的定时器会被 WebView2 节流，醒来先看数据是否过期 */
+function refreshIfStale() {
+  if (!hasBridge()) return
+  const t = Math.max(data.value?.fetchedAt ?? 0, lastTry)
+  if (Date.now() - t >= Math.max(1, refreshMin.value) * 60000) void load(undefined, true, true)
+}
+function onVisibility() { if (!document.hidden) refreshIfStale() }
+
 onMounted(() => {
   void load()
   // 30 秒一跳：卡片常驻首页/挂件不重载，分钟数也不会停在打开时的值
   tickTimer = window.setInterval(() => { nowTick.value = Date.now() }, 30000)
+  scheduleAuto()
+  window.addEventListener('focus', refreshIfStale)
+  document.addEventListener('visibilitychange', onVisibility)
 })
-onBeforeUnmount(() => { if (tickTimer) window.clearInterval(tickTimer) })
+onBeforeUnmount(() => {
+  if (tickTimer) window.clearInterval(tickTimer)
+  if (autoTimer) window.clearInterval(autoTimer)
+  window.removeEventListener('focus', refreshIfStale)
+  document.removeEventListener('visibilitychange', onVisibility)
+})
 const refreshTick = useHomeCardRefresh('weather')
-watch(refreshTick, () => { void load() })
+// 手动刷新（卡片菜单/首页刷新按钮）要真的走网络，不能拿 5 分钟内的缓存糊弄
+watch(refreshTick, () => { void load(undefined, true, true) })
+watch(refreshMin, scheduleAuto)
 </script>
 
 <template>
