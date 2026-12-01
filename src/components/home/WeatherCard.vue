@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useHomeCardRefresh } from '@/composables/useHomeRefresh'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import HomeCardMenu from '@/components/home/HomeCardMenu.vue'
 import { NCard, NSpin, NEmpty, NButton } from 'naive-ui'
@@ -20,6 +20,27 @@ function temp(c: number | undefined): string {
   if (c == null || !Number.isFinite(c)) return '—'
   return String(unit.value === 'F' ? Math.round(c * 9 / 5 + 32) : Math.round(c))
 }
+
+/** 取数时间距今多久：标题旁只显示「N 分钟前」，比「本地缓存」更能说明数据新不新 */
+const nowTick = ref(Date.now())
+let tickTimer = 0
+const fetchedAgo = computed(() => {
+  // 依赖 nowTick 才会随时间走动，否则卡片停在那里一直显示打开时的分钟数
+  const tick = nowTick.value
+  const t = data.value?.fetchedAt
+  if (!t || !Number.isFinite(t)) return '刚刚'
+  const min = Math.max(0, Math.floor((tick - t) / 60000))
+  if (min < 1) return '刚刚'
+  if (min < 60) return min + ' 分钟前'
+  const h = Math.floor(min / 60)
+  return h < 24 ? h + ' 小时前' : Math.floor(h / 24) + ' 天前'
+})
+const fetchedTitle = computed(() => {
+  const t = data.value?.fetchedAt
+  if (!t) return ''
+  const abs = new Date(t).toLocaleString('zh-CN', { hour12: false })
+  return data.value?.fromCache ? `显示 ${abs} 的缓存（本次取数失败）` : `更新于 ${abs}`
+})
 
 const chips = computed(() => cities.value.slice(0, 3))
 const precip = computed(() => {
@@ -69,7 +90,12 @@ function pick(c: WeatherCity) {
 }
 
 function open() { void router.push('/weather') }
-onMounted(() => { void load() })
+onMounted(() => {
+  void load()
+  // 30 秒一跳：卡片常驻首页/挂件不重载，分钟数也不会停在打开时的值
+  tickTimer = window.setInterval(() => { nowTick.value = Date.now() }, 30000)
+})
+onBeforeUnmount(() => { if (tickTimer) window.clearInterval(tickTimer) })
 const refreshTick = useHomeCardRefresh('weather')
 watch(refreshTick, () => { void load() })
 </script>
@@ -80,7 +106,7 @@ watch(refreshTick, () => { void load() })
       <div class="hc-head">
         <!-- 只有标题文字进天气页，卡片其它区域不跳转 -->
         <n-button text size="small" @click="open">天气<template v-if="data?.name"> · {{ data.name }}</template></n-button>
-        <span class="hc-status"><i class="hc-dot" :class="data?.fromCache ? 'is-warn' : 'is-ok'" />{{ data?.fromCache ? '本地缓存' : '已更新' }}</span>
+        <span v-if="data" class="hc-status" :title="fetchedTitle"><i class="hc-dot" :class="data.fromCache ? 'is-warn' : 'is-ok'" />{{ fetchedAgo }}</span>
       </div>
     </template>
     <template #header-extra>
