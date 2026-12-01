@@ -18,6 +18,9 @@ interface State {
   noticeUnread: number
 }
 
+/** 通知事件订阅的取消函数：应用生命周期内常驻，重复 init（HMR）时先解绑再挂，避免叠加监听 */
+let offNoticeEvent: (() => void) | null = null
+
 export const useAppStore = defineStore('app', {
   state: (): State => ({
     ready: false,
@@ -67,10 +70,20 @@ export const useAppStore = defineStore('app', {
         // 不让角标数据缺失把整个启动流程中断。
         await this.refreshFeedUnread().catch((e) => log.exception('store.feedUnread', e))
         await this.refreshNoticeUnread().catch((e) => log.exception('store.noticeUnread', e))
+        // 这些域写库后会改变「通知」的派生条目（日程提醒、逾期待办、重要邮件、天气播报），
+        // 只刷 todo 不够，角标会停在旧数字。
+        const noticeSources = new Set(['notification', 'schedule', 'todo', 'mail', 'weather', 'pomodoro'])
         bridge().onDataChanged((p) => {
           if (p.domain === 'todo') void this.refreshTodos()
           if (p.domain === 'settings') void this.refreshSettings()
-          if (p.domain === 'notification') void this.refreshNoticeUnread()
+          if (noticeSources.has(p.domain)) void this.refreshNoticeUnread()
+        })
+        // 后台推送（天气整点播报、番茄钟相位跃迁、日程到点提醒）由 Rust 线程直接写库并 emit
+        // notification-event，不经过 api_call，所以上面收不到 data-changed；
+        // 侧栏角标必须挂这条事件，否则新通知来了数字不动，直到重启才刷新。
+        offNoticeEvent?.()
+        offNoticeEvent = bridge().notification.onEvent(() => {
+          void this.refreshNoticeUnread().catch((e) => log.exception('store.noticeUnread', e))
         })
         this.ready = true
       } catch (e) {
