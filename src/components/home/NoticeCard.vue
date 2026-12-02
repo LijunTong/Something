@@ -18,8 +18,12 @@ const ICONS: Record<string, string> = {
   schedule: '#i-clock', todo: '#i-check', mail: '#i-mail', weather: '#i-sun'
 }
 
-const list = computed(() => items.value.slice(0, 3))
-const unread = computed(() => items.value.filter((i) => !i.read).length)
+/** 接口返回非数组时（旧库/旧后端形状）不能让 computed 抛错：否则每次渲染都会抛一次 */
+function asRows(v: unknown): NotificationItem[] {
+  return Array.isArray(v) ? (v as NotificationItem[]) : []
+}
+const list = computed(() => asRows(items.value).slice(0, 3))
+const unread = computed(() => asRows(items.value).filter((i) => !i.read).length)
 
 function onMenu(key: string) {
   if (key === 'readAll') void markAll()
@@ -35,7 +39,7 @@ async function load() {
   if (!hasBridge()) return
   loading.value = true
   try {
-    items.value = await call(() => bridge().notification.today(), [] as NotificationItem[])
+    items.value = asRows(await call(() => bridge().notification.today(), [] as NotificationItem[]))
   } catch (e) {
     log.exception('home.notice', e)
   } finally {

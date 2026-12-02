@@ -76,7 +76,8 @@ export const useAppStore = defineStore('app', {
         bridge().onDataChanged((p) => {
           if (p.domain === 'todo') void this.refreshTodos()
           if (p.domain === 'settings') void this.refreshSettings()
-          if (noticeSources.has(p.domain)) void this.refreshNoticeUnread()
+          // 兜住：这条订阅会被每次写库广播触发，未捕获会变成 unhandledrejection（日志里"promise [object Object]"）
+          if (noticeSources.has(p.domain)) void this.refreshNoticeUnread().catch((e) => log.exception('store.noticeUnread', e))
         })
         // 后台推送（天气整点播报、番茄钟相位跃迁、日程到点提醒）由 Rust 线程直接写库并 emit
         // notification-event，不经过 api_call，所以上面收不到 data-changed；

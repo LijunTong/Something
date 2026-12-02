@@ -32,6 +32,8 @@ const nowTick = ref(Date.now())
 let tickTimer = 0
 /** 上次发起取数的时间：失败时 fetchedAt 不前进，用它避免焦点抖动把请求打爆 */
 let lastTry = 0
+/** 同一时刻只取一次：定时器、窗口唤醒、库广播可能同时触发，叠起来会连续打网络 */
+let inflight = false
 const fetchedAgo = computed(() => {
   // 依赖 nowTick 才会随时间走动，否则卡片停在那里一直显示打开时的分钟数
   const tick = nowTick.value
@@ -70,7 +72,8 @@ const iconHref = computed(() => {
 })
 
 async function load(id?: string, silent = false, force = false) {
-  if (!hasBridge()) return
+  if (!hasBridge() || inflight) return
+  inflight = true
   lastTry = Date.now()
   if (!silent) loading.value = true
   try {
@@ -93,6 +96,7 @@ async function load(id?: string, silent = false, force = false) {
   } catch (e) {
     log.exception('home.weather', e)
   } finally {
+    inflight = false
     loading.value = false
   }
 }
@@ -133,7 +137,9 @@ onBeforeUnmount(() => {
 })
 const refreshTick = useHomeCardRefresh('weather')
 // 手动刷新（卡片菜单/首页刷新按钮）要真的走网络，不能拿 5 分钟内的缓存糊弄
-watch(refreshTick, () => { void load(undefined, true, true) })
+// 库广播引起的刷新只读缓存：force 取数会写 weather_cache，写库又会广播 data-changed，
+// 首页 refreshCard 再把令牌 +1，就变成「取数 → 写库 → 广播 → 再取数」的死循环。
+watch(refreshTick, () => { void load(undefined, true, false) })
 watch(refreshMin, scheduleAuto)
 </script>
 
