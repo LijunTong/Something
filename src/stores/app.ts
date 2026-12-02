@@ -1,7 +1,17 @@
 import { defineStore } from 'pinia'
 import { call, bridge, hasBridge, plain, IpcError } from '@/lib/ipc'
 import { log } from '@/lib/logger'
-import type { AllSettings, FeedApi, FeedItem, NotifyCounts, TodoListRow, TodoRow, TodoStats } from '@/types/api'
+import type {
+  AllSettings,
+  FeedApi,
+  FeedItem,
+  MailRow,
+  NotifyCounts,
+  ScheduleRow,
+  TodoListRow,
+  TodoRow,
+  TodoStats
+} from '@/types/api'
 
 interface State {
   ready: boolean
@@ -16,6 +26,10 @@ interface State {
   feedUnread: number
   /** 通知未读数：侧栏「通知」角标，与通知页、首页卡片同一口径 */
   noticeUnread: number
+  /** 今天的日程条数：侧栏「日程」角标，与托盘同一口径（只数本地今天） */
+  scheduleToday: number
+  /** 未读邮件数：侧栏「邮件」角标，与托盘同一口径（只数未读） */
+  mailUnread: number
 }
 
 /** 通知事件订阅的取消函数：应用生命周期内常驻，重复 init（HMR）时先解绑再挂，避免叠加监听 */
@@ -32,7 +46,9 @@ export const useAppStore = defineStore('app', {
     settings: null,
     runtime: null,
     feedUnread: 0,
-    noticeUnread: 0
+    noticeUnread: 0,
+    scheduleToday: 0,
+    mailUnread: 0
   }),
 
   getters: {
@@ -70,12 +86,16 @@ export const useAppStore = defineStore('app', {
         // 不让角标数据缺失把整个启动流程中断。
         await this.refreshFeedUnread().catch((e) => log.exception('store.feedUnread', e))
         await this.refreshNoticeUnread().catch((e) => log.exception('store.noticeUnread', e))
+        await this.refreshScheduleToday().catch((e) => log.exception('store.scheduleToday', e))
+        await this.refreshMailUnread().catch((e) => log.exception('store.mailUnread', e))
         // 这些域写库后会改变「通知」的派生条目（日程提醒、逾期待办、重要邮件、天气播报），
         // 只刷 todo 不够，角标会停在旧数字。
         const noticeSources = new Set(['notification', 'schedule', 'todo', 'mail', 'weather', 'pomodoro'])
         bridge().onDataChanged((p) => {
           if (p.domain === 'todo') void this.refreshTodos()
           if (p.domain === 'settings') void this.refreshSettings()
+          if (p.domain === 'schedule') void this.refreshScheduleToday().catch((e) => log.exception('store.scheduleToday', e))
+          if (p.domain === 'mail') void this.refreshMailUnread().catch((e) => log.exception('store.mailUnread', e))
           // 兜住：这条订阅会被每次写库广播触发，未捕获会变成 unhandledrejection（日志里"promise [object Object]"）
           if (noticeSources.has(p.domain)) void this.refreshNoticeUnread().catch((e) => log.exception('store.noticeUnread', e))
         })
@@ -117,6 +137,21 @@ export const useAppStore = defineStore('app', {
 
     setFeedUnread(n: number) {
       this.feedUnread = n
+    },
+
+    /** 侧栏「日程」角标：与托盘 counts() 同口径，只数本地今天（零点到次日零点） */
+    async refreshScheduleToday() {
+      const now = new Date()
+      const from = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()
+      const to = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime()
+      const rows = await call(() => bridge().schedule.range({ from, to }), [] as ScheduleRow[])
+      this.scheduleToday = rows.length
+    },
+
+    /** 侧栏「邮件」角标：与托盘同口径，只数未读（不含已禁用账户） */
+    async refreshMailUnread() {
+      const rows = await call(() => bridge().mail.list({ unread: true }), [] as MailRow[])
+      this.mailUnread = rows.length
     },
 
     /** 侧栏「通知」角标：与通知页 counts.unread 同源 */

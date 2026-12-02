@@ -20,12 +20,12 @@ const store = useAppStore()
 const navAll = [
   { path: '/', label: '仪表盘', icon: 'i-grid' },
   { path: '/weather', label: '天气', icon: 'i-sun' },
-  { path: '/schedule', label: '日程', icon: 'i-cal' },
+  { path: '/schedule', label: '日程', icon: 'i-cal', badge: 'schedule' },
   { path: '/todo', label: '待办', icon: 'i-check', badge: 'todo' },
   { path: '/projects', label: '项目', icon: 'i-folder' },
   { path: '/pomodoro', label: '番茄钟', icon: 'i-timer' },
   { path: '/feed', label: '信息流', icon: 'i-rss', badge: 'feed' },
-  { path: '/mail', label: '邮件', icon: 'i-mail' },
+  { path: '/mail', label: '邮件', icon: 'i-mail', badge: 'mail' },
   { path: '/reports', label: '报告', icon: 'i-print' }
 ]
 
@@ -193,6 +193,8 @@ function badgeOf(item: { badge?: string }): number {
   if (item.badge === 'todo') return store.pendingCount
   if (item.badge === 'feed') return store.feedUnread
   if (item.badge === 'notice') return store.noticeUnread
+  if (item.badge === 'schedule') return store.scheduleToday
+  if (item.badge === 'mail') return store.mailUnread
   return 0
 }
 </script>
