@@ -1,16 +1,14 @@
 <script setup lang="ts">
 // 顶栏「每日一言」：左键换一句，右键复制，悬停看文章名与作者。
 // 文案固定用「」包起来，和产品里引用原文的排版一致（见信息流阅读器）。
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+// 数据放在 useSaying 的模块级状态里：Shell 每个页面都会重建一次，挂载时不能重新取数。
+import { computed, onMounted } from 'vue'
 import { NButton, NTooltip, useMessage } from 'naive-ui'
-import { bridge, call } from '@/lib/ipc'
+import { useSaying } from '@/composables/useSaying'
 import { log } from '@/lib/logger'
-import type { SayingItem } from '@/types/api'
 
 const message = useMessage()
-const item = ref<SayingItem | null>(null)
-const loading = ref(false)
-let alive = true
+const { item, loading, load } = useSaying()
 
 /** 悬停提示：出处（文章名）+ 作者，缺哪个就省哪个 */
 const tipText = computed(() => {
@@ -18,20 +16,6 @@ const tipText = computed(() => {
   if (!s) return ''
   return [s.source, s.author].filter(Boolean).join(' · ')
 })
-
-async function load() {
-  if (loading.value) return
-  loading.value = true
-  try {
-    const next = await call(() => bridge().saying.random(), null as SayingItem | null)
-    if (alive && next?.content) item.value = next
-  } catch (e) {
-    // 网络失败就保留上一句：顶栏不需要为一句装饰文案弹错误
-    log.warn('shell.saying', '每日一言获取失败', e)
-  } finally {
-    loading.value = false
-  }
-}
 
 async function copy() {
   const s = item.value
@@ -47,10 +31,8 @@ async function copy() {
 }
 
 onMounted(() => {
+  // 已经有句子就复用，只有第一次（或上次失败）才请求
   void load()
-})
-onBeforeUnmount(() => {
-  alive = false
 })
 </script>
 
@@ -64,7 +46,7 @@ onBeforeUnmount(() => {
         :loading="loading"
         :title="''"
         aria-label="每日一言：左键换一句，右键复制"
-        @click="load"
+        @click="load(true)"
         @contextmenu.prevent="copy"
         @mousedown.stop
       >
