@@ -63,7 +63,8 @@ function applyProgress(p: UpdateProgressEvent | null) {
     state.total = Number(p.total) || 0
     return
   }
-  if (p.state === 'ready') {
+  // 老后端在下载完成时报的是 done（契约里没有这个名字），一并当就绪处理
+  if (p.state === 'ready' || p.state === 'done') {
     state.phase = 'ready'
     state.percent = 100
     state.total = Number(p.total) || state.total

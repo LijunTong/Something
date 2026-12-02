@@ -336,7 +336,7 @@ pub fn download(app: tauri::AppHandle, version: &str, url: &str) -> Result<Value
         match result {
             Ok(total) => {
                 let mut job = job_idle();
-                job.state = "done".into();
+                job.state = "ready".into();
                 job.version = Some(version);
                 job.percent = 100;
                 job.received = total;
@@ -433,7 +433,7 @@ fn do_download(app: &tauri::AppHandle, url: &str, target: &PathBuf) -> Result<u6
 pub fn install(app: &tauri::AppHandle) -> Result<Value, ApiError> {
     let file = {
         let job = JOB.lock().map(|j| j.clone()).unwrap_or_else(|_| job_idle());
-        if job.state != "done" {
+        if job.state != "ready" {
             return Err(ApiError::new("NOT_READY", "没有已下载完成的安装包"));
         }
         job.file.ok_or_else(|| ApiError::new("NOT_READY", "没有已下载完成的安装包"))?
@@ -442,10 +442,7 @@ pub fn install(app: &tauri::AppHandle) -> Result<Value, ApiError> {
     if !path.exists() {
         return Err(ApiError::new("FILE_MISSING", "安装包文件不存在，请重新下载"));
     }
-    std::process::Command::new(&path)
-        .args(["/S", "--updated", "--force-run"])
-        .spawn()
-        .map_err(|e| ApiError::new("SPAWN_FAILED", &format!("无法启动安装包：{}", e)))?;
+    launch_installer(&path)?;
     // 留一点时间让 IPC 把成功回执送到前端，再退出；安装器自己会继续跑
     let handle = app.clone();
     std::thread::spawn(move || {
@@ -453,6 +450,62 @@ pub fn install(app: &tauri::AppHandle) -> Result<Value, ApiError> {
         handle.exit(0);
     });
     Ok(json!({ "started": true, "file": file }))
+}
+
+/// 启动安装包。
+///
+/// 安装包是 perMachine 的 NSIS：清单里要求管理员权限，`CreateProcess` 会直接以
+/// 740（ERROR_ELEVATION_REQUIRED）失败，必须走 ShellExecute 的 "runas" 才会弹 UAC。
+/// 这里用 ShellExecute 而不是 Command::spawn，就是为了让用户有机会授权——
+/// 否则点「立即安装」只会静默失败，看起来像「不会更新」。
+#[cfg(windows)]
+fn launch_installer(path: &std::path::Path) -> Result<(), ApiError> {
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::UI::Shell::ShellExecuteW;
+    use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+
+    fn wide(s: &str) -> Vec<u16> {
+        std::ffi::OsStr::new(s).encode_wide().chain(std::iter::once(0)).collect()
+    }
+
+    let file = wide(&path.to_string_lossy());
+    let verb = wide("runas");
+    let params = wide("/S --updated --force-run");
+    // SAFETY: 缓冲区都以 NUL 结尾且在本调用期间存活；ShellExecuteW 只读取它们。
+    let code = unsafe {
+        ShellExecuteW(
+            std::ptr::null_mut(),
+            verb.as_ptr(),
+            file.as_ptr(),
+            params.as_ptr(),
+            std::ptr::null(),
+            SW_SHOWNORMAL,
+        )
+    } as isize;
+    // ShellExecuteW 的约定：返回值 <= 32 表示失败，> 32 表示成功
+    if code > 32 {
+        return Ok(());
+    }
+    // 5 = SE_ERR_ACCESSDENIED（UAC 里点了「否」），1223 = ERROR_CANCELLED
+    if code == 5 || code == 1223 {
+        return Err(ApiError::new(
+            "ELEVATION_CANCELLED",
+            "安装需要管理员权限，UAC 授权被取消；重试时请在弹窗里点「是」",
+        ));
+    }
+    Err(ApiError::new(
+        "SPAWN_FAILED",
+        &format!("无法启动安装包（ShellExecute 返回 {}）", code),
+    ))
+}
+
+#[cfg(not(windows))]
+fn launch_installer(path: &std::path::Path) -> Result<(), ApiError> {
+    std::process::Command::new(path)
+        .args(["/S", "--updated", "--force-run"])
+        .spawn()
+        .map_err(|e| ApiError::new("SPAWN_FAILED", &format!("无法启动安装包：{}", e)))?;
+    Ok(())
 }
 
 /// 忽略某个版本 / 暂缓提醒：写进 settings.update。

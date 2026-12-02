@@ -8,7 +8,7 @@ use serde_json::{json, Value};
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use crate::db::{self, ApiError};
+use crate::db::ApiError;
 use crate::net;
 
 const TIMEOUT_MS: u64 = 8000;

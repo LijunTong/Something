@@ -25,7 +25,8 @@ export interface UpdateCheckResult {
 
 /** 自动更新进度：主进程下载/安装安装包时推送，state 变化或下载百分比前进 */
 export interface UpdateProgressEvent {
-  state: 'idle' | 'downloading' | 'ready' | 'installing' | 'error'
+  /** done 是 2.0.9 及更早版本下载完成时用的旧名字，新版本统一发 ready */
+  state: 'idle' | 'downloading' | 'ready' | 'done' | 'installing' | 'error'
   version: string | null
   /** 0-100；未知总大小时为 0 */
   percent: number
