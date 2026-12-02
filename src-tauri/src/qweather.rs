@@ -138,6 +138,18 @@ fn code_message(code: &str) -> String {
 /// 统一 GET：JWT 走 Authorization: Bearer，API Key 走 query key。
 fn get_json(conn: &rusqlite::Connection, host: &str, path: &str, params: &[(&str, String)]) -> Result<Value, ApiError> {
     let cfg = config(conn);
+    let auth = credentials(conn);
+    get_json_with(&cfg, &auth, host, path, params)
+}
+
+/// 同样的 GET，配置与凭据由调用方传入：调用方可以先放掉库锁再联网，免得一次几秒的取数堵住所有 IPC。
+pub fn get_json_with(
+    cfg: &Config,
+    auth: &Auth,
+    host: &str,
+    path: &str,
+    params: &[(&str, String)],
+) -> Result<Value, ApiError> {
     let host = if host.is_empty() { cfg.host.as_str() } else { host };
     if host.is_empty() {
         return Err(ApiError::new(
@@ -151,10 +163,9 @@ fn get_json(conn: &rusqlite::Connection, host: &str, path: &str, params: &[(&str
             &format!("和风天气已停用公共域名 {}，请改用控制台分配给你的 API Host", host),
         ));
     }
-    let auth = credentials(conn);
     let mut pairs: Vec<(&str, String)> = params.to_vec();
     let mut headers: Vec<(&str, String)> = vec![("Accept", "application/json".into())];
-    match &auth {
+    match auth {
         Auth::Jwt(token) => headers.push(("Authorization", format!("Bearer {}", token))),
         Auth::Key(key) => pairs.push(("key", key.clone())),
         Auth::None => {
@@ -237,13 +248,19 @@ pub fn search_cities(conn: &rusqlite::Connection, keyword: &str) -> Result<Value
 
 pub fn lookup_city(conn: &rusqlite::Connection, name: &str) -> Result<Value, ApiError> {
     let cfg = config(conn);
+    let auth = credentials(conn);
+    lookup_city_with(&cfg, &auth, name)
+}
+
+/// 定位本体：同样不碰库，调用方可以先放锁再联网。
+pub fn lookup_city_with(cfg: &Config, auth: &Auth, name: &str) -> Result<Value, ApiError> {
     let params = vec![
         ("location", name.trim().to_string()),
         ("range", "cn".to_string()),
         ("number", "5".to_string()),
         ("lang", "zh".to_string()),
     ];
-    let json = get_json(conn, &cfg.geo_host, "/geo/v2/city/lookup", &params)?;
+    let json = get_json_with(cfg, auth, &cfg.geo_host, "/geo/v2/city/lookup", &params)?;
     let list = json.get("location").and_then(|v| v.as_array()).cloned().unwrap_or_default();
     let hit = list
         .first()
@@ -321,8 +338,8 @@ fn day_label(iso: &str, index: usize) -> String {
     }
 }
 
-pub fn fetch_weather_conn(conn: &rusqlite::Connection, city: &Value) -> Result<Value, ApiError> {
-    let cfg = config(conn);
+/// 取数本体：不再碰库（配置与凭据由调用方给），调用方可以放掉库锁再调用。
+pub fn fetch_weather_with(cfg: &Config, auth: &Auth, city: &Value) -> Result<Value, ApiError> {
     let location = city
         .get("qweatherId")
         .and_then(|v| v.as_str())
@@ -338,11 +355,11 @@ pub fn fetch_weather_conn(conn: &rusqlite::Connection, city: &Value) -> Result<V
     let lon = city.get("lon").and_then(|v| v.as_f64()).unwrap_or(0.0);
     let base = vec![("location", location.clone()), ("lang", "zh".to_string())];
 
-    let now_json = get_json(conn, &cfg.host, "/v7/weather/now", &base)?;
+    let now_json = get_json_with(cfg, auth, &cfg.host, "/v7/weather/now", &base)?;
     let safe = |path: &str, extra: Vec<(&str, String)>| -> Option<Value> {
         let mut params = base.clone();
         params.extend(extra);
-        get_json(conn, &cfg.host, path, &params).ok()
+        get_json_with(cfg, auth, &cfg.host, path, &params).ok()
     };
     let hourly_json = safe("/v7/weather/24h", vec![]);
     let daily_json = safe("/v7/weather/7d", vec![]);
@@ -354,14 +371,14 @@ pub fn fetch_weather_conn(conn: &rusqlite::Connection, city: &Value) -> Result<V
     let mut aqi = map_aqi(air_json.as_ref());
     if air_json.is_none() && lat != 0.0 && lon != 0.0 {
         let path = format!("/airquality/v1/current/{:.2}/{:.2}", lat, lon);
-        if let Ok(v) = get_json(conn, &cfg.host, &path, &[("lang", "zh".to_string())]) {
+        if let Ok(v) = get_json_with(cfg, auth, &cfg.host, &path, &[("lang", "zh".to_string())]) {
             aqi = map_aqi_v1(&v);
         }
     }
     let mut alerts = map_alerts(warn_json.as_ref(), None);
     if alerts.is_empty() && lat != 0.0 && lon != 0.0 {
         let path = format!("/weatheralert/v1/current/{:.2}/{:.2}", lat, lon);
-        if let Ok(v) = get_json(conn, &cfg.host, &path, &[("lang", "zh".to_string())]) {
+        if let Ok(v) = get_json_with(cfg, auth, &cfg.host, &path, &[("lang", "zh".to_string())]) {
             alerts = map_alerts(None, Some(&v));
         }
     }

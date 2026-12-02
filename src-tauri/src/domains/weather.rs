@@ -164,65 +164,140 @@ fn write_cache(conn: &Connection, city_id: &str, snapshot: &Value) -> Result<(),
     Ok(())
 }
 
+/// 读缓存：命中且未过期时直接给视图，省掉一次网络取数。
+fn fresh_cache_view(
+    conn: &Connection,
+    city: &Value,
+    city_id: &str,
+    cache_min: i64,
+) -> Result<Option<Value>, ApiError> {
+    if let Some((data, fetched_at)) = read_cache(conn, city_id)? {
+        if db::now_ms() - fetched_at < cache_min * 60_000 {
+            return Ok(Some(snapshot_view(city, &data, fetched_at, true, None)));
+        }
+    }
+    Ok(None)
+}
+
+/// 城市还没定位过时先走 GeoAPI：网络部分不碰库，返回定位结果供调用方写回。
+fn ensure_location(
+    cfg: &crate::qweather::Config,
+    auth: &crate::qweather::Auth,
+    city: &Value,
+) -> Result<(Value, Option<Value>), ApiError> {
+    let mut resolved = city.clone();
+    let qid = resolved.get("qweatherId").and_then(|v| v.as_str()).unwrap_or("").to_string();
+    if !qid.is_empty() {
+        return Ok((resolved, None));
+    }
+    let name = resolved.get("name").and_then(|v| v.as_str()).unwrap_or("").to_string();
+    let geo = crate::qweather::lookup_city_with(cfg, auth, &name)?;
+    resolved["qweatherId"] = geo.get("id").cloned().unwrap_or(Value::Null);
+    resolved["lat"] = geo.get("lat").cloned().unwrap_or(Value::Null);
+    resolved["lon"] = geo.get("lon").cloned().unwrap_or(Value::Null);
+    Ok((resolved, Some(geo)))
+}
+
+fn write_geo(conn: &Connection, city_id: &str, geo: &Value) -> Result<(), ApiError> {
+    db::exec(
+        conn,
+        "UPDATE weather_city SET qweather_id = ?, lat = ?, lon = ?, adm1 = ?, adm2 = ?, updated_at = ?, name = ? WHERE id = ?",
+        &[
+            db::arg(geo.get("id").and_then(|v| v.as_str()).map(|s| s.to_string())),
+            geo.get("lat").map(|v| db::arg(Some(v.to_string()))).unwrap_or(db::arg(None)),
+            geo.get("lon").map(|v| db::arg(Some(v.to_string()))).unwrap_or(db::arg(None)),
+            db::arg(geo.get("adm1").and_then(|v| v.as_str()).map(|s| s.to_string())),
+            db::arg(geo.get("adm2").and_then(|v| v.as_str()).map(|s| s.to_string())),
+            db::argi(Some(db::now_ms())),
+            db::arg(geo.get("name").and_then(|v| v.as_str()).map(|s| s.to_string())),
+            db::arg(Some(city_id.to_string())),
+        ],
+    )?;
+    Ok(())
+}
+
+fn store_ok(conn: &Connection, resolved: &Value, city_id: &str, mut data: Value) -> Result<Value, ApiError> {
+    let fetched_at = db::now_ms();
+    data["meta"] = json!({
+        "source": "qweather",
+        "updateTime": data.get("updateTime").cloned().unwrap_or_else(|| json!("")),
+        "fetchedAt": fetched_at
+    });
+    write_cache(conn, city_id, &data)?;
+    Ok(snapshot_view(resolved, &data, fetched_at, false, None))
+}
+
+fn store_err(conn: &Connection, city: &Value, city_id: &str, err: ApiError) -> Result<Value, ApiError> {
+    // 在线取数失败：有缓存就降级展示，并把原因带回去
+    if let Some((data, at)) = read_cache(conn, city_id)? {
+        return Ok(snapshot_view(city, &data, at, true, Some(err.message.clone())));
+    }
+    Err(err)
+}
+
+/// 锁内取数（保留给直接调 handle 的路径）。api.rs 把 weather.fetch 路由到 fetch_detached。
 fn fetch(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
     let city_id = p.get("cityId").and_then(|v| v.as_str()).unwrap_or("").to_string();
     let force = p.get("force").and_then(|v| v.as_bool()).unwrap_or(false);
     let city = city_row(conn, &city_id)?.ok_or_else(|| ApiError::new("CITY_NOT_FOUND", "城市不存在"))?;
 
     let cfg = crate::qweather::config(conn);
+    let auth = crate::qweather::credentials(conn);
     if !force {
-        if let Some((_, fetched_at)) = read_cache(conn, &city_id)? {
-            let ttl = cfg.cache_min * 60_000;
-            if db::now_ms() - fetched_at < ttl {
-                let (data, at) = read_cache(conn, &city_id)?.unwrap();
-                return Ok(snapshot_view(&city, &data, at, true, None));
-            }
+        if let Some(view) = fresh_cache_view(conn, &city, &city_id, cfg.cache_min)? {
+            return Ok(view);
         }
     }
 
-    // 城市还没定位过：先走 GeoAPI 拿 LocationID 与经纬度并回写
-    let mut resolved = city.clone();
-    let qid = resolved.get("qweatherId").and_then(|v| v.as_str()).unwrap_or("").to_string();
-    if qid.is_empty() {
-        let name = resolved.get("name").and_then(|v| v.as_str()).unwrap_or("").to_string();
-        let geo = crate::qweather::lookup_city(conn, &name)?;
-        db::exec(
-            conn,
-            "UPDATE weather_city SET qweather_id = ?, lat = ?, lon = ?, adm1 = ?, adm2 = ?, updated_at = ?, name = ? WHERE id = ?",
-            &[
-                db::arg(geo.get("id").and_then(|v| v.as_str()).map(|s| s.to_string())),
-                geo.get("lat").map(|v| db::arg(Some(v.to_string()))).unwrap_or(db::arg(None)),
-                geo.get("lon").map(|v| db::arg(Some(v.to_string()))).unwrap_or(db::arg(None)),
-                db::arg(geo.get("adm1").and_then(|v| v.as_str()).map(|s| s.to_string())),
-                db::arg(geo.get("adm2").and_then(|v| v.as_str()).map(|s| s.to_string())),
-                db::argi(Some(db::now_ms())),
-                db::arg(geo.get("name").and_then(|v| v.as_str()).map(|s| s.to_string())),
-                db::arg(Some(city_id.clone())),
-            ],
-        )?;
-        resolved["qweatherId"] = geo.get("id").cloned().unwrap_or(Value::Null);
-        resolved["lat"] = geo.get("lat").cloned().unwrap_or(Value::Null);
-        resolved["lon"] = geo.get("lon").cloned().unwrap_or(Value::Null);
+    let (resolved, geo) = ensure_location(&cfg, &auth, &city)?;
+    if let Some(geo) = geo.as_ref() {
+        write_geo(conn, &city_id, geo)?;
     }
+    match crate::qweather::fetch_weather_with(&cfg, &auth, &resolved) {
+        Ok(data) => store_ok(conn, &resolved, &city_id, data),
+        Err(err) => store_err(conn, &city, &city_id, err),
+    }
+}
 
-    match crate::qweather::fetch_weather_conn(conn, &resolved) {
-        Ok(mut data) => {
-            let fetched_at = db::now_ms();
-            data["meta"] = json!({
-                "source": "qweather",
-                "updateTime": data.get("updateTime").cloned().unwrap_or_else(|| json!("")),
-                "fetchedAt": fetched_at
-            });
-            write_cache(conn, &city_id, &data)?;
-            Ok(snapshot_view(&resolved, &data, fetched_at, false, None))
-        }
-        Err(err) => {
-            // 在线取数失败：有缓存就降级展示，并把原因带回去
-            if let Some((data, at)) = read_cache(conn, &city_id)? {
-                return Ok(snapshot_view(&city, &data, at, true, Some(err.message.clone())));
+/// 放掉库锁再联网的取数：和风一次要 3~5 秒，整段攥着全局 DB 锁时，
+/// 所有 IPC（点菜单、加载列表）都堵在锁上，界面就像卡死。
+pub fn fetch_detached(state: &crate::AppState, p: &Value) -> Result<Value, ApiError> {
+    let city_id = p.get("cityId").and_then(|v| v.as_str()).unwrap_or("").to_string();
+    let force = p.get("force").and_then(|v| v.as_bool()).unwrap_or(false);
+
+    // 阶段一：锁内只读城市、配置、缓存
+    let (city, cfg, auth) = {
+        let conn = state
+            .conn
+            .lock()
+            .map_err(|_| ApiError::new("DB_BUSY", "数据库连接被占用"))?;
+        let city = city_row(&conn, &city_id)?
+            .ok_or_else(|| ApiError::new("CITY_NOT_FOUND", "城市不存在"))?;
+        let cfg = crate::qweather::config(&conn);
+        let auth = crate::qweather::credentials(&conn);
+        if !force {
+            if let Some(view) = fresh_cache_view(&conn, &city, &city_id, cfg.cache_min)? {
+                return Ok(view);
             }
-            Err(err)
         }
+        (city, cfg, auth)
+    };
+
+    // 阶段二：不持锁联网
+    let (resolved, geo) = ensure_location(&cfg, &auth, &city)?;
+    let fetched = crate::qweather::fetch_weather_with(&cfg, &auth, &resolved);
+
+    // 阶段三：锁内写回
+    let conn = state
+        .conn
+        .lock()
+        .map_err(|_| ApiError::new("DB_BUSY", "数据库连接被占用"))?;
+    if let Some(geo) = geo.as_ref() {
+        write_geo(&conn, &city_id, geo)?;
+    }
+    match fetched {
+        Ok(data) => store_ok(&conn, &resolved, &city_id, data),
+        Err(err) => store_err(&conn, &city, &city_id, err),
     }
 }
 

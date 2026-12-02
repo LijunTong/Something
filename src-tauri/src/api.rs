@@ -94,6 +94,8 @@ fn dispatch(
         "mail" if crate::mail_net::is_network_method(method) => {
             crate::mail_net::handle_detached(state, method, p)
         }
+        // 天气取数要联网 3~5 秒（和风），持锁联网时点菜单、切页都会卡住
+        "weather" if method == "fetch" => crate::domains::weather::fetch_detached(state, p),
         other => {
             let conn = match state.conn.lock() {
                 Ok(c) => c,
