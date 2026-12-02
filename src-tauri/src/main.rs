@@ -14,6 +14,7 @@ mod update;
 mod util;
 mod qweather;
 mod tray;
+mod webview;
 
 use rusqlite::Connection;
 use serde_json::json;
@@ -243,6 +244,9 @@ fn main() {
                     tauri::window::Color(245, 247, 250, 255) // #f5f7fa 浅色 --bg
                 };
                 let _ = win.set_background_color(Some(bg));
+                // 原生右键菜单由 WebView2 宿主绘制，页面 preventDefault 关不掉；
+                // 关掉后右键统一走前端自绘菜单（顶栏一言的「换一句 / 复制」等）
+                webview::disable_default_context_menu(&win);
             }
 
             // 旧 Electron 版留下的开机启动项先迁到新值名（保住用户原本的意图）

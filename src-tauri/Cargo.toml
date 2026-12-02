@@ -19,6 +19,10 @@ custom-protocol = ["tauri/custom-protocol"]
 windows-sys = { version = "0.59", features = ["Win32_UI_HiDpi", "Win32_Foundation", "Win32_System_Registry", "Win32_System_SystemInformation", "Win32_UI_WindowsAndMessaging", "Win32_UI_Shell"] }
 # 系统代理：读 HKCU\...\Internet Settings 的 ProxyEnable / ProxyServer（见 net.rs 的 read_system_proxy）
 winreg = "0.56"
+# 关掉 WebView2 原生右键菜单（见 webview.rs）：Tauri 2.13 没暴露这个开关，只能自己拿 WebView2 接口
+webview2-com = "0.39"
+# 与 webview2-com 同版本的 COM 接口 trait（Interface::cast）
+windows-core = "0.62"
 tauri = { version = "2", features = ["tray-icon", "image-png"] }
 tauri-plugin-single-instance = "2"
 tauri-plugin-notification = "2.8.1"
