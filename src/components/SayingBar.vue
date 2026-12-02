@@ -63,11 +63,20 @@ const MENU = [
   { key: 'next', label: '换一句' }
 ]
 
+function openMenu(x: number, y: number) {
+  menuX.value = x
+  menuY.value = y
+  menuShow.value = true
+}
+
+/** 右键菜单：contextmenu 会被拖拽区吞掉，所以右键按下就开；contextmenu 再兜一次（鼠标/触控板差异） */
+function onRightDown(e: MouseEvent) {
+  openMenu(e.clientX, e.clientY)
+}
+
 function onContextMenu(e: MouseEvent) {
   e.preventDefault()
-  menuX.value = e.clientX
-  menuY.value = e.clientY
-  menuShow.value = true
+  if (!menuShow.value) openMenu(e.clientX, e.clientY)
 }
 
 function onMenuSelect(key: string) {
@@ -89,6 +98,7 @@ onMounted(() => {
     aria-label="每日一言：左键复制，右键换一句"
     @click="copy"
     @contextmenu="onContextMenu"
+    @mousedown.right.prevent="onRightDown"
   >
     <n-tooltip trigger="hover" placement="bottom" :delay="200" :disabled="menuShow">
       <template #trigger>
@@ -114,11 +124,18 @@ onMounted(() => {
 <style scoped>
 /* 只放布局：颜色、字号交给 n-text 的 depth 与主题变量。
    overflow/nowrap/ellipsis 是布局约束（长句不撑破 60px 顶栏），不属于外观令牌。 */
+/* 相对「整个窗体」居中：fixed 到视口（顶栏本身从侧栏 210px 起，absolute 只能居中在内容区）。
+   app-region 与 Tauri 拖拽区互斥，否则右键会被窗口拖拽逻辑吞掉。 */
 .top-saying-bar {
-  position: absolute;
+  position: fixed;
+  top: 0;
   left: 50%;
   transform: translateX(-50%);
-  max-width: 50vw;
+  height: 60px;
+  display: flex;
+  align-items: center;
+  max-width: 44vw;
+  -webkit-app-region: no-drag;
 }
 
 .top-saying {
