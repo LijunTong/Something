@@ -35,6 +35,18 @@ interface State {
 /** 通知事件订阅的取消函数：应用生命周期内常驻，重复 init（HMR）时先解绑再挂，避免叠加监听 */
 let offNoticeEvent: (() => void) | null = null
 
+/** 本地日期键（YYYY-M-D）：用来判断是否跨过零点 */
+function todayKey(): string {
+  const d = new Date()
+  return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`
+}
+
+/**
+ * 跨天守卫：侧栏「日程」角标只数今天，零点后要自己归零。
+ * 每分钟对一次日期键（纯本地计算，不发 IPC），变了才重新统计一次。
+ */
+let dayGuardTimer: ReturnType<typeof setInterval> | null = null
+
 export const useAppStore = defineStore('app', {
   state: (): State => ({
     ready: false,
@@ -88,6 +100,15 @@ export const useAppStore = defineStore('app', {
         await this.refreshNoticeUnread().catch((e) => log.exception('store.noticeUnread', e))
         await this.refreshScheduleToday().catch((e) => log.exception('store.scheduleToday', e))
         await this.refreshMailUnread().catch((e) => log.exception('store.mailUnread', e))
+        // 跨天守卫：HMR 重复 init 时先清掉旧定时器，避免叠加
+        if (dayGuardTimer) clearInterval(dayGuardTimer)
+        let dayKey = todayKey()
+        dayGuardTimer = setInterval(() => {
+          const next = todayKey()
+          if (next === dayKey) return
+          dayKey = next
+          void this.refreshScheduleToday().catch((e) => log.exception('store.scheduleToday', e))
+        }, 60_000)
         // 这些域写库后会改变「通知」的派生条目（日程提醒、逾期待办、重要邮件、天气播报），
         // 只刷 todo 不够，角标会停在旧数字。
         const noticeSources = new Set(['notification', 'schedule', 'todo', 'mail', 'weather', 'pomodoro'])
