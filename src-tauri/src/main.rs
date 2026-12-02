@@ -38,7 +38,10 @@ pub struct AppState {
     /// 「拖出主窗口」监视的停止标志：每次 armDrag 换新的一份
     pub widget_drag: Arc<Mutex<Option<Arc<std::sync::atomic::AtomicBool>>>>,
     /// 上一次托盘计数的签名字符串：不变就不重建菜单与角标
-    pub tray_state: Arc<Mutex<Option<String>>>,
+    /// 上一次托盘状态（菜单签名, tooltip 签名）：两者分开比，倒计时只改 tooltip
+    pub tray_state: Arc<Mutex<Option<(String, String)>>>,
+    /// 托盘菜单重建次数：只给自测用，证明专注倒计时期间不会每秒重建菜单
+    pub tray_menu_builds: Arc<std::sync::atomic::AtomicU64>,
 }
 
 /// 仓库内 `.data`：debug 构建（`cargo build` / `tauri dev`）的固定数据目录。
@@ -228,6 +231,7 @@ fn main() {
                 mcp: Arc::new(Mutex::new(McpRuntime { server: None })),
                 widget_drag: Arc::new(Mutex::new(None)),
                 tray_state: Arc::new(Mutex::new(None)),
+                tray_menu_builds: Arc::new(std::sync::atomic::AtomicU64::new(0)),
             });
 
             // 窗口底色 = 页面底色：WebView2 吐出第一帧之前，用户看到的就是这块颜色。

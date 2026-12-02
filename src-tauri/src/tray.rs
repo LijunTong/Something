@@ -82,11 +82,27 @@ pub struct Counts {
 }
 
 impl Counts {
-    pub fn signature(&self) -> String {
+    /// 菜单签名：番茄钟只比「阶段」，不比剩余秒数。
+    /// 菜单里一旦带倒计时，专注时每秒都会重建菜单，系统会把已经弹出的右键菜单直接关掉
+    /// （用户想点「暂停」时菜单一直消失）。倒计时放 tooltip 里逐秒刷新不会关菜单。
+    pub fn menu_signature(&self) -> String {
         format!(
-            "{}|{}|{}|{}|{}|{:?}",
-            self.todo, self.schedule, self.notice, self.feed, self.mail, self.pomo
+            "{}|{}|{}|{}|{}|{}",
+            self.todo,
+            self.schedule,
+            self.notice,
+            self.feed,
+            self.mail,
+            self.pomo.map(|(name, _)| name).unwrap_or("")
         )
+    }
+
+    /// 提示气泡的签名：含剩余秒数，每秒都可能变。
+    pub fn tip_signature(&self) -> String {
+        match self.pomo {
+            Some((name, remain)) => format!("{}|{}|{}|{}|{}|{}|{}", self.todo, self.schedule, self.notice, self.feed, self.mail, name, remain),
+            None => format!("{}|{}|{}|{}|{}|", self.todo, self.schedule, self.notice, self.feed, self.mail),
+        }
     }
 }
 
@@ -185,6 +201,14 @@ fn tooltip(c: &Counts) -> String {
     }
 }
 
+/// 菜单里的番茄钟文案：只写阶段，不写倒计时（见 Counts::menu_signature）。
+fn pomo_menu_text(c: &Counts) -> String {
+    match c.pomo {
+        Some((name, _)) => format!("番茄钟  {}", name),
+        None => "番茄钟".to_string(),
+    }
+}
+
 fn nav_label(text: &str, count: i64) -> String {
     if count > 0 {
         format!("{}  ({})", text, count)
@@ -206,10 +230,7 @@ fn build_menu(app: &AppHandle, c: &Counts) -> tauri::Result<Menu<tauri::Wry>> {
         None::<&str>,
     )?;
     let weather = MenuItem::with_id(app, "nav:/weather", "天气", true, None::<&str>)?;
-    let pomo_text = match c.pomo {
-        Some((name, remain)) => format!("番茄钟  {} {}", name, clock(remain)),
-        None => "番茄钟".to_string(),
-    };
+    let pomo_text = pomo_menu_text(c);
     let pomo = MenuItem::with_id(app, "nav:/pomodoro", pomo_text, true, None::<&str>)?;
     let feed = MenuItem::with_id(app, "nav:/feed", nav_label("信息流", c.feed), true, None::<&str>)?;
     let mail = MenuItem::with_id(app, "nav:/mail", nav_label("邮件", c.mail), true, None::<&str>)?;
@@ -318,37 +339,47 @@ pub fn refresh(app: &AppHandle) {
     let Some(tray) = app.tray_by_id(TRAY_ID) else { return };
     let state = app.state::<AppState>();
     let c = snapshot(app);
-    let sig = c.signature();
-    let changed = {
+    let menu_sig = c.menu_signature();
+    let tip_sig = c.tip_signature();
+    let (menu_changed, tip_changed) = {
         let mut last = match state.tray_state.lock() {
             Ok(l) => l,
             Err(_) => return,
         };
-        if last.as_deref() == Some(sig.as_str()) {
-            false
-        } else {
-            *last = Some(sig);
-            true
+        let (menu_changed, tip_changed) = match last.as_ref() {
+            Some((m, t)) => (m != &menu_sig, t != &tip_sig),
+            None => (true, true),
+        };
+        if menu_changed || tip_changed {
+            *last = Some((menu_sig, tip_sig));
         }
+        (menu_changed, tip_changed)
     };
-    if !changed {
+    if !menu_changed && !tip_changed {
         return;
     }
-    if let Ok(menu) = build_menu(app, &c) {
-        let _ = tray.set_menu(Some(menu));
-    }
-    let _ = tray.set_tooltip(Some(tooltip(&c)));
-    // 托盘图标固定用 icons/tray-32.png（从 icon.ico 的 32px 帧导出）：
-    // Windows 托盘只有 16~32px，直接用 512px 的窗口图标缩放会糊，也不叠数字角标
-    // （数字在这么小的地方会盖住图标主体、认不出是哪个应用），未读数走 tooltip 与菜单项。
-    if let Some(icon) = tray_icon(app) {
-        match tray.set_icon(Some(icon)) {
-            Ok(()) => set_last_error(None),
-            Err(e) => {
-                eprintln!("[tray] 更新托盘图标失败：{}", e);
-                set_last_error(Some(format!("{}", e)));
+    if menu_changed {
+        if let Ok(menu) = build_menu(app, &c) {
+            let _ = tray.set_menu(Some(menu));
+            state
+                .tray_menu_builds
+                .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        }
+        // 托盘图标固定用 icons/tray-32.png（从 icon.ico 的 32px 帧导出）：
+        // Windows 托盘只有 16~32px，直接用 512px 的窗口图标缩放会糊；未读数走 tooltip 与菜单项。
+        // 图标与计数无关，只在菜单重建时顺手确认一次，避免倒计时期间反复重设。
+        if let Some(icon) = tray_icon(app) {
+            match tray.set_icon(Some(icon)) {
+                Ok(()) => set_last_error(None),
+                Err(e) => {
+                    eprintln!("[tray] 更新托盘图标失败：{}", e);
+                    set_last_error(Some(format!("{}", e)));
+                }
             }
         }
+    }
+    if tip_changed {
+        let _ = tray.set_tooltip(Some(tooltip(&c)));
     }
     // 任务栏按钮上的数字角标已按产品要求去掉：托盘 tooltip 与菜单项里仍能看到各项计数。
 }
@@ -362,6 +393,8 @@ pub fn info(app: &AppHandle) -> serde_json::Value {
         "healthy": err.is_none(),
         "error": err,
         "tip": tooltip(&c),
+        "menuBuilds": app.state::<AppState>().tray_menu_builds.load(std::sync::atomic::Ordering::Relaxed),
+        "pomodoroLabel": pomo_menu_text(&c),
         "counts": {
             "todo": c.todo,
             "schedule": c.schedule,

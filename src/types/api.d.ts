@@ -512,7 +512,7 @@ export interface Api {
     /** 托盘图标在任务栏丢失时重建（返回重建后的快照） */
     trayRecreate(): Promise<IpcResult<{ enabled: boolean; tip: string; healthy?: boolean; error?: string | null }>>
     /** healthy=false 表示托盘项建出来了但图标注册被系统拒绝（典型：进程完整性级别低于 explorer） */
-    trayInfo(): Promise<IpcResult<{ enabled: boolean; tip: string; healthy: boolean; error: string | null; autostart: boolean; items: string[]; counts: { todo: number; schedule: number; notice: number; feed: number; mail: number; pomodoro: { phase: string; remain: number } | null } }>>
+    trayInfo(): Promise<IpcResult<{ enabled: boolean; tip: string; menuBuilds?: number; pomodoroLabel?: string; healthy: boolean; error: string | null; autostart: boolean; items: string[]; counts: { todo: number; schedule: number; notice: number; feed: number; mail: number; pomodoro: { phase: string; remain: number } | null } }>>
   }
   onDataChanged(cb: (payload: { domain: string; action: string; at: number }) => void): () => void
   onUpdateProgress(cb: (payload: UpdateProgressEvent) => void): () => void
