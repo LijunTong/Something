@@ -132,22 +132,23 @@ fn day_bounds(conn: &Connection) -> (i64, i64) {
 pub fn counts(conn: &Connection) -> Counts {
     let (day_start, day_end) = day_bounds(conn);
     let mut c = Counts::default();
-    // 逾期与今日到期都算「今天要处理」：due_at 可能为空（无截止时间的待办不催）
+    // 与侧栏「待办」角标同口径：未开始 + 进行中（不限日期），否则两处数字对不上。
     c.todo = scalar(
         conn,
-        "SELECT COUNT(*) FROM todo WHERE status <> '已完成' AND due_at IS NOT NULL AND due_at < ?",
-        &[json!(day_end)],
+        "SELECT COUNT(*) FROM todo WHERE status IN ('未开始','进行中')",
+        &[],
     );
     c.schedule = scalar(
         conn,
         "SELECT COUNT(*) FROM schedule WHERE start_at >= ? AND start_at < ?",
         &[json!(day_start), json!(day_end)],
     );
-    c.notice = scalar(
-        conn,
-        "SELECT COUNT(*) FROM notification WHERE read = 0",
-        &[],
-    );
+    // 与侧栏「通知」角标同口径：notification.counts().unread 统计的是
+    // unified 视图（真实通知 + 日程临近/待办逾期/重要邮件等派生条目），
+    // 只数 notification 表会少掉派生项。
+    c.notice = crate::domains::notification::counts(conn)
+        .map(|v| v.get("unread").and_then(|n| n.as_i64()).unwrap_or(0))
+        .unwrap_or(0);
     c.feed = scalar(conn, "SELECT COUNT(*) FROM feed_item WHERE read = 0", &[]);
     c.mail = scalar(conn, "SELECT COUNT(*) FROM mail WHERE read = 0", &[]);
     if let Ok(Some(row)) = crate::db::query_one(

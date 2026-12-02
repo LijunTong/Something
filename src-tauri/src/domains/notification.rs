@@ -372,7 +372,7 @@ fn list(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
     }))
 }
 
-fn counts(conn: &Connection) -> Result<Value, ApiError> {
+pub(crate) fn counts(conn: &Connection) -> Result<Value, ApiError> {
     let all = unified(conn)?;
     let mut by_module = serde_json::Map::new();
     let mut unread = 0i64;
