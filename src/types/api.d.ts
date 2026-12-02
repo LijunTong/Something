@@ -474,6 +474,10 @@ export interface Api {
   }
   /** 拖动中的卡片被拖出主窗口：回推一次，渲染层负责收尾与创建 */
   onWidgetDragOut(cb: (payload: { card: WidgetItem['card'] }) => void): () => void
+  /** 顶栏每日一言：一次请求一句，失败时前端保留上一句 */
+  saying: {
+    random(): Promise<IpcResult<SayingItem>>
+  }
   system: {
     info(): Promise<
       IpcResult<{
@@ -595,6 +599,15 @@ export interface WeatherAqi {
 }
 export interface WeatherAlert { id: string; title: string; type?: string; level?: string; text?: string; time?: string }
 export type WeatherSource = 'qweather' | 'cache'
+/** 每日一言（uapis saying/random 的收缩结果） */
+export interface SayingItem {
+  content: string
+  /** 出处 / 文章名 */
+  source: string
+  author: string
+  category: string
+}
+
 export interface WeatherData {
   cityId: string; name: string; fromCache: boolean; fetchedAt: number
   now: WeatherNow; hourly: WeatherHourly[]; daily: WeatherDaily[]

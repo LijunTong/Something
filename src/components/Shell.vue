@@ -10,6 +10,7 @@ import Icons from './Icons.vue'
 import BrandMark from './BrandMark.vue'
 import NotifyHost from './NotifyHost.vue'
 import SearchDialog from './SearchDialog.vue'
+import SayingBar from './SayingBar.vue'
 import { matchesCombo } from '@/lib/shortcut'
 
 const route = useRoute()
@@ -210,6 +211,8 @@ function badgeOf(item: { badge?: string }): number {
       <!-- data-tauri-drag-region：Tauri/WebView2 下靠该属性拖动无边框窗口；
            Electron 下仍走 app.css 里的 -webkit-app-region，两套互不干扰 -->
       <header v-if="!immersive" class="topbar" data-tauri-drag-region @mousedown="onTopbarDown">
+        <!-- 每日一言：顶栏左侧，左键换一句 / 右键复制 / 悬停看出处与作者 -->
+        <SayingBar />
         <div class="top-actions">
           <n-button class="win-btn" size="tiny" quaternary aria-label="搜索" title="搜索（Ctrl K）" @click="showSearch = true">
             <template #icon><svg viewBox="0 0 24 24"><use href="#i-search" /></svg></template>

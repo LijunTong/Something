@@ -96,6 +96,8 @@ fn dispatch(
         }
         // 天气取数要联网 3~5 秒（和风），持锁联网时点菜单、切页都会卡住
         "weather" if method == "fetch" => crate::domains::weather::fetch_detached(state, p),
+        // 每日一言是顶栏的装饰性取数，不碰数据库，别让它排在库锁后面
+        "saying" => crate::domains::saying::handle(method),
         other => {
             let conn = match state.conn.lock() {
                 Ok(c) => c,
