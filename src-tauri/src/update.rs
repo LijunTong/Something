@@ -470,7 +470,13 @@ fn launch_installer(path: &std::path::Path) -> Result<(), ApiError> {
 
     let file = wide(&path.to_string_lossy());
     let verb = wide("runas");
-    let params = wide("/S --updated --force-run");
+    // NSIS 参数（与 tauri-bundler 的 installer.nsi 对齐）：
+    //   /S      静默安装
+    //   /UPDATE 更新模式（自动关闭页、跳过快捷方式重建）
+    //   /R      静默/被动安装结束后重新启动应用——没有它，安装完就什么都不发生
+    // 旧代码传的是 "--updated --force-run"，NSIS 只认 /S，安装器既不进更新模式也不会重启应用，
+    // 表现就是「下载完点安装，程序退出后不再回来」。
+    let params = wide("/S /UPDATE /R");
     // SAFETY: 缓冲区都以 NUL 结尾且在本调用期间存活；ShellExecuteW 只读取它们。
     let code = unsafe {
         ShellExecuteW(
@@ -502,7 +508,7 @@ fn launch_installer(path: &std::path::Path) -> Result<(), ApiError> {
 #[cfg(not(windows))]
 fn launch_installer(path: &std::path::Path) -> Result<(), ApiError> {
     std::process::Command::new(path)
-        .args(["/S", "--updated", "--force-run"])
+        .args(["/S", "/UPDATE", "/R"])
         .spawn()
         .map_err(|e| ApiError::new("SPAWN_FAILED", &format!("无法启动安装包：{}", e)))?;
     Ok(())
