@@ -2435,6 +2435,47 @@ pub fn handle(conn: &Connection, method: &str, p: &Value) -> Result<Value, ApiEr
     }
 }
 
+/// 后台自动同步：按启用账户逐个各拉一次（读计划、落库各自短持锁，IMAP 握手在锁外）。
+///
+/// 返回（新增、更新、失败账户+原因），由调用方决定怎么记日志；单个账户失败不影响其他账户。
+pub fn auto_sync_all(state: &crate::AppState, limit: usize) -> (i64, i64, Vec<(String, String)>) {
+    let ids: Vec<String> = match lock_conn(state) {
+        Ok(conn) => db::query(&conn, "SELECT id FROM mail_account WHERE enabled = 1 ORDER BY alias ASC", &[])
+            .unwrap_or_default()
+            .into_iter()
+            .filter_map(|row| row.get("id").and_then(|v| v.as_str()).map(str::to_string))
+            .collect(),
+        Err(e) => return (0, 0, vec![("db".to_string(), e.message)]),
+    };
+    let mut added = 0i64;
+    let mut updated = 0i64;
+    let mut failed: Vec<(String, String)> = Vec::new();
+    for id in ids {
+        let plan = match lock_conn(state).and_then(|conn| sync_prepare(&conn, &id, limit)) {
+            Ok(plan) => plan,
+            Err(e) => {
+                failed.push((id, e.message));
+                continue;
+            }
+        };
+        let messages = match sync_fetch(&plan) {
+            Ok(messages) => messages,
+            Err(e) => {
+                failed.push((id, e.message));
+                continue;
+            }
+        };
+        match lock_conn(state).and_then(|conn| sync_store(&conn, &plan.acct, &messages)) {
+            Ok((a, u)) => {
+                added += a;
+                updated += u;
+            }
+            Err(e) => failed.push((id, e.message)),
+        }
+    }
+    (added, updated, failed)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

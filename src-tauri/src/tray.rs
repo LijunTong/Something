@@ -82,17 +82,6 @@ pub struct Counts {
 }
 
 impl Counts {
-    /// 角标数字：优先「要你处理的待办」，没有待办时退回未读通知。
-    pub fn badge(&self) -> u32 {
-        if self.todo > 0 {
-            self.todo as u32
-        } else if self.notice > 0 {
-            self.notice as u32
-        } else {
-            0
-        }
-    }
-
     pub fn signature(&self) -> String {
         format!(
             "{}|{}|{}|{}|{}|{:?}",
@@ -361,11 +350,7 @@ pub fn refresh(app: &AppHandle) {
             }
         }
     }
-    // 任务栏叠加角标仍然用数字（叠加在窗口图标右下角，不会盖住图标主体）。
-    if let Some(win) = app.get_webview_window("main") {
-        let overlay = crate::badge::overlay(c.badge());
-        let _ = win.set_overlay_icon(overlay);
-    }
+    // 任务栏按钮上的数字角标已按产品要求去掉：托盘 tooltip 与菜单项里仍能看到各项计数。
 }
 
 /// 给设置页 / 自测用的托盘快照：计数、角标数字、tooltip 与菜单项文案。
@@ -377,7 +362,6 @@ pub fn info(app: &AppHandle) -> serde_json::Value {
         "healthy": err.is_none(),
         "error": err,
         "tip": tooltip(&c),
-        "badge": c.badge(),
         "counts": {
             "todo": c.todo,
             "schedule": c.schedule,

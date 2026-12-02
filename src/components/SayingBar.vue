@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// 顶栏「每日一言」：左键换一句，右键复制，悬停看文章名与作者。
+// 顶栏「每日一言」：左键复制，右键换一句，悬停看文章名与作者。
 // 文案固定用「」包起来，和产品里引用原文的排版一致（见信息流阅读器）。
 // 数据放在 useSaying 的模块级状态里：Shell 每个页面都会重建一次，挂载时不能重新取数。
 import { computed, onMounted } from 'vue'
@@ -45,9 +45,9 @@ onMounted(() => {
         size="tiny"
         :loading="loading"
         :title="''"
-        aria-label="每日一言：左键换一句，右键复制"
-        @click="load(true)"
-        @contextmenu.prevent="copy"
+        aria-label="每日一言：左键复制，右键换一句"
+        @click="copy"
+        @contextmenu.prevent="load(true)"
         @mousedown.stop
       >
         「{{ item.content }}」

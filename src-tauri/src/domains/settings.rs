@@ -144,6 +144,14 @@ pub fn apply_network(all: &Value) {
     crate::net::set_proxy_config(mode, url);
 }
 
+/// 邮件自动同步间隔（分钟），0 表示关闭；读不到就按默认 15 分钟。
+pub fn mail_auto_sync_min(conn: &Connection) -> i64 {
+    read_all(conn)
+        .ok()
+        .and_then(|all| all.get("mail").and_then(|m| m.get("autoSyncMin")).and_then(|v| v.as_i64()))
+        .unwrap_or(15)
+}
+
 fn set(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
     let Some(dto) = p.as_object() else {
         return Err(ApiError::invalid("设置必须是对象"));

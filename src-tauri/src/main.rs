@@ -3,7 +3,6 @@
 // 几件事 · Tauri 2 主进程：单窗口 + 托盘 + 单一 IPC 入口。
 mod api;
 mod autostart;
-mod badge;
 mod crypto;
 mod db;
 mod domains;
@@ -384,7 +383,47 @@ fn main() {
                 });
             }
 
-            // 托盘/任务栏角标每秒对齐一次：番茄钟专注中要逐秒倒数，
+            // 邮件自动同步：按设置里的 mail.autoSyncMin 到点拉所有启用账户（0 = 关闭）。
+            // 每 30 秒对一次表，改频率下一轮即生效；读计划/落库各自短持锁，IMAP 握手在锁外，
+            // 与邮件页手动同步走同一条 sync_prepare → sync_fetch → sync_store 链路。
+            {
+                let handle_bg = handle.clone();
+                std::thread::spawn(move || {
+                    // 启动 30 秒后先拉一次（用户刚打开应用就能看到新邮件），此后按间隔走。
+                    let mut next = std::time::Instant::now() + std::time::Duration::from_secs(30);
+                    loop {
+                        std::thread::sleep(std::time::Duration::from_secs(30));
+                        let state = handle_bg.state::<AppState>();
+                        let minutes = match state.conn.lock() {
+                            Ok(conn) => crate::domains::settings::mail_auto_sync_min(&conn),
+                            Err(_) => continue,
+                        };
+                        if minutes <= 0 {
+                            // 关闭期间不攒欠账：重新打开时还是从「下一轮 30 秒后」算起
+                            next = std::time::Instant::now() + std::time::Duration::from_secs(30);
+                            continue;
+                        }
+                        if std::time::Instant::now() < next {
+                            continue;
+                        }
+                        next = std::time::Instant::now() + std::time::Duration::from_secs(minutes as u64 * 60);
+                        let (added, updated, failed) = crate::mail_net::auto_sync_all(state.inner(), 50);
+                        if failed.is_empty() {
+                            if added + updated > 0 {
+                                crate::domains::log::note(&state.data_dir, "info", "mail", &format!("自动同步：新增 {} 封、更新 {} 封", added, updated));
+                            }
+                        } else {
+                            let why = failed.iter().map(|(id, e)| format!("{} {}", id, e)).collect::<Vec<_>>().join("；");
+                            crate::domains::log::note(&state.data_dir, "warn", "mail", &format!("自动同步：新增 {} 封、更新 {} 封，{} 个账户失败：{}", added, updated, failed.len(), why));
+                        }
+                        if added + updated > 0 {
+                            let _ = handle_bg.emit("data-changed", json!({ "domain": "mail", "action": "sync", "at": crate::db::now_ms() }));
+                        }
+                    }
+                });
+            }
+
+            // 托盘每秒对齐一次：番茄钟专注中要逐秒倒数，
             // 计数没变时 refresh 会走早退（只比一个字符串），空转成本可忽略。
             {
                 let handle_bg = handle.clone();
