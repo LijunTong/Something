@@ -8,7 +8,7 @@ import {
 } from 'naive-ui'
 import { useRouter } from 'vue-router'
 import { useAppStore } from '@/stores/app'
-import Shell from '@/components/Shell.vue'
+import PageHead from '@/components/PageHead.vue'
 import type { TodoRow, TodoListRow, ScheduleRow, PlanMeta, Priority } from '@/types/api'
 import { QUADRANTS, QUADRANT_HINT, DEFAULT_QUADRANT, quadrantOf, quadrantFrom, isImportant, isUrgent, quadrantOptions } from '@/lib/priority'
 import { call, bridge, plain, hasBridge } from '@/lib/ipc'
@@ -645,7 +645,7 @@ watch(activeListId, () => { void refreshPlanMeta() })
 </script>
 
 <template>
-  <Shell>
+  <PageHead>
     <template #subtitle>今日 {{ todayCount }} 项待完成 · 已完成 {{ doneCount }} 项</template>
     <template #actions>
       <n-button size="medium" type="primary" @click="openCreate">新建任务</n-button>
@@ -956,5 +956,5 @@ watch(activeListId, () => { void refreshPlanMeta() })
         <n-button size="small" type="primary" :disabled="!newListName.trim()" @click="addList">新增清单</n-button>
       </div>
     </n-modal>
-  </Shell>
+  </PageHead>
 </template>

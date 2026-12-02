@@ -7,7 +7,7 @@ import {
   NModal, NDrawer, NDrawerContent, NAvatar, useMessage, useDialog
 } from 'naive-ui'
 import type { UploadCustomRequestOptions } from 'naive-ui'
-import Shell from '@/components/Shell.vue'
+import PageHead from '@/components/PageHead.vue'
 import FeedPanel from '@/components/settings/FeedPanel.vue'
 import HtmlBodyFrame from '@/components/HtmlBodyFrame.vue'
 import { call, bridge, plain } from '@/lib/ipc'
@@ -682,7 +682,7 @@ watch(() => [route.query.focus, route.query.item], () => {
 watch(unreadCount, (n) => store.setFeedUnread(n), { immediate: true })
 </script>
 <template>
-  <Shell>
+  <PageHead>
     <template #subtitle>{{ unreadCount }} 篇未读 · 共 {{ sources.length }} 个订阅源 · 最后抓取 {{ lastFetchText }}</template>
     <template #actions>
       <n-button size="medium" type="primary" @click="openManagePanel">管理订阅</n-button>
@@ -920,5 +920,5 @@ watch(unreadCount, (n) => store.setFeedUnread(n), { immediate: true })
         <FeedPanel embedded @changed="loadAll" />
       </n-drawer-content>
     </n-drawer>
-  </Shell>
+  </PageHead>
 </template>

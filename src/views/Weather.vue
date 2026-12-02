@@ -6,7 +6,7 @@ import {
   NDrawer, NDrawerContent, NEmpty, NScrollbar, NSelect, NModal,
   NDescriptions, NDescriptionsItem, NConfigProvider, useMessage
 } from 'naive-ui'
-import Shell from '@/components/Shell.vue'
+import PageHead from '@/components/PageHead.vue'
 import WeatherSourcePanel from '@/components/settings/WeatherSourcePanel.vue'
 import { call, bridge, plain, hasBridge } from '@/lib/ipc'
 import { log } from '@/lib/logger'
@@ -370,7 +370,7 @@ onBeforeUnmount(() => { if (refreshTimer) { clearInterval(refreshTimer); refresh
 </script>
 
 <template>
-  <Shell>
+  <PageHead>
     <template #subtitle>
       {{ currentCity?.name ?? '—' }} · 数据更新于 {{ fetchedAgo }} · 每 {{ refreshMin }} 分钟自动刷新
     </template>
@@ -652,5 +652,5 @@ onBeforeUnmount(() => { if (refreshTimer) { clearInterval(refreshTimer); refresh
         <n-descriptions-item label="推送开关">在设置 › 天气数据源中控制</n-descriptions-item>
       </n-descriptions>
     </n-modal>
-  </Shell>
+  </PageHead>
 </template>

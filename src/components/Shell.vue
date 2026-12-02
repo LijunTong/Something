@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { NButton, NScrollbar } from 'naive-ui'
 import { useAppStore } from '@/stores/app'
@@ -35,7 +35,6 @@ const sysNav = [
   { path: '/settings', label: '设置', icon: 'i-gear' }
 ]
 
-const title = computed(() => (route.meta.title as string) || '几件事')
 /** 外观设置里的「始终展开 / 可折叠」：关闭后侧栏收为图标条 */
 const sidebarExpand = computed(() => store.settings?.appearance?.sidebarExpand !== false)
 
@@ -147,6 +146,15 @@ onMounted(() => {
   // 托盘菜单跳转：主进程发路径，渲染层只做路由切换
   offNavigate = bridge().onNavigate((to) => { void router.push(to) })
 })
+/** 切页面时内容区回到顶部：外壳不再随页面重建，滚动位置得自己复位 */
+const contentScroll = ref<{ scrollTo: (o: { top: number; behavior?: string }) => void } | null>(null)
+watch(
+  () => route.path,
+  () => {
+    nextTick(() => contentScroll.value?.scrollTo({ top: 0 }))
+  }
+)
+
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onGlobalKey)
   if (offMaximized) { offMaximized(); offMaximized = null }
@@ -241,12 +249,9 @@ function badgeOf(item: { badge?: string }): number {
         </div>
       </header>
       <main class="content">
-        <n-scrollbar style="height:100%">
+        <n-scrollbar ref="contentScroll" style="height:100%">
           <div class="content-inner">
-            <div class="page-head">
-              <div><h1>{{ title }}</h1><p class="page-sub"><slot name="subtitle">数据保存在本机 SQLite 数据库</slot></p></div>
-              <div v-if="$slots.actions" class="head-actions"><slot name="actions" /></div>
-            </div>
+            <!-- 页头（标题/副标题/右侧操作）由页面自己的 PageHead 渲染，这里只留容器 -->
             <slot />
           </div>
         </n-scrollbar>

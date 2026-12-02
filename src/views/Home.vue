@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { NTag, NButton, NEmpty, NDrawer, NDrawerContent, useMessage } from 'naive-ui'
 import { GridLayout, GridItem } from 'grid-layout-plus'
-import Shell from '@/components/Shell.vue'
+import PageHead from '@/components/PageHead.vue'
 import { bridge, call, hasBridge } from '@/lib/ipc'
 import { cardView } from '@/composables/useCardViews'
 import { useWidgets } from '@/composables/useWidgets'
@@ -322,7 +322,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <Shell>
+  <PageHead>
     <template #subtitle>{{ dateText }} · 数据更新于 {{ updatedAt || timeText }}（本地缓存）</template>
     <template #actions>
       <n-tag v-if="locked" size="small" type="info">布局已锁定</n-tag>
@@ -388,5 +388,5 @@ onBeforeUnmount(() => {
         <CardSettingsPanel />
       </n-drawer-content>
     </n-drawer>
-  </Shell>
+  </PageHead>
 </template>

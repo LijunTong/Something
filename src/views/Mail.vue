@@ -5,7 +5,7 @@ import {
   NModal, NForm, NFormItem, NInputNumber, NDrawer, NDrawerContent, NCard, NAlert,
   useMessage, useDialog
 } from 'naive-ui'
-import Shell from '@/components/Shell.vue'
+import PageHead from '@/components/PageHead.vue'
 import HtmlBodyFrame from '@/components/HtmlBodyFrame.vue'
 import MailAccountsPanel from '@/components/settings/MailAccountsPanel.vue'
 import { call, bridge, plain } from '@/lib/ipc'
@@ -537,7 +537,7 @@ async function reloadAll() {
 </script>
 
 <template>
-  <Shell>
+  <PageHead>
     <template #subtitle>{{ subtitle }}</template>
     <template #actions>
       <n-select
@@ -817,5 +817,5 @@ async function reloadAll() {
         </div>
       </template>
     </n-modal>
-  </Shell>
+  </PageHead>
 </template>

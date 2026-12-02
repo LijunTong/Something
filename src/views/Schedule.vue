@@ -2,7 +2,7 @@
 import { ref, computed, onMounted, watch } from 'vue'
 import { useMessage, useDialog, NButton, NInput, NSelect, NModal, NForm, NFormItem, NDrawer, NDrawerContent, NSpace, NTag, NCheckbox, NEmpty, NDatePicker, NAlert } from 'naive-ui'
 import { useAppStore } from '@/stores/app'
-import Shell from '@/components/Shell.vue'
+import PageHead from '@/components/PageHead.vue'
 import { call, bridge, plain } from '@/lib/ipc'
 import { log } from '@/lib/logger'
 import { useFocusQuery } from '@/composables/useFocusQuery'
@@ -477,7 +477,7 @@ watch([focusKey, focusAtQuery], () => { void applyFocus(focusKey.value, focusAtQ
 </script>
 
 <template>
-  <Shell>
+  <PageHead>
     <template #subtitle>本月 {{ monthEvents.length }} 个日程 · 点日期看当日安排</template>
     <template #actions>
       <n-button size="medium" @click="goToday">今天</n-button>
@@ -661,5 +661,5 @@ watch([focusKey, focusAtQuery], () => { void applyFocus(focusKey.value, focusAtQ
         <n-button size="small" type="primary" :disabled="!newCalName.trim()" @click="addCal">新增分组</n-button>
       </div>
     </n-modal>
-  </Shell>
+  </PageHead>
 </template>

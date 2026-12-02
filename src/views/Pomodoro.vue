@@ -3,7 +3,7 @@ import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useMessage, NButton, NProgress, NSelect, NTag, NEmpty, NSpace, NModal, NInputNumber, NRadioGroup, NRadio, NForm, NFormItem } from 'naive-ui'
 import { useAppStore } from '@/stores/app'
-import Shell from '@/components/Shell.vue'
+import PageHead from '@/components/PageHead.vue'
 import { call, bridge } from '@/lib/ipc'
 import { log } from '@/lib/logger'
 import { isTypingTarget, matchesCombo } from '@/lib/shortcut'
@@ -199,7 +199,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <Shell>
+  <PageHead>
     <template #subtitle>今日已完成 {{ stats.count }} 个番茄 · 专注 {{ Math.floor(stats.minutes / 60) }} 小时 {{ stats.minutes % 60 }} 分</template>
     <template #actions>
       <n-button size="medium" @click="focusMode = true">全屏专注模式</n-button>
@@ -342,6 +342,6 @@ onUnmounted(() => {
         <n-button @click="exitFocus()">退出全屏</n-button>
       </div>
     </div>
-  </Shell>
+  </PageHead>
 </template>
 

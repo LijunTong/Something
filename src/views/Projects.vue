@@ -9,7 +9,7 @@ import {
   NButton, NModal, NForm, NFormItem, NInput, NSelect, NDatePicker, NInputNumber, NTabs, NTabPane,
   NColorPicker, useMessage, useDialog
 } from 'naive-ui'
-import Shell from '@/components/Shell.vue'
+import PageHead from '@/components/PageHead.vue'
 import TaskBoard from '@/components/project/TaskBoard.vue'
 import ProjectGrid from '@/components/project/ProjectGrid.vue'
 import ProjectPanel from '@/components/project/ProjectPanel.vue'
@@ -587,7 +587,7 @@ const subtitle = computed(() => {
 </script>
 
 <template>
-  <Shell>
+  <PageHead>
     <template #subtitle>{{ subtitle }}</template>
     <template #actions>
       <n-button size="medium" @click="openTaskCreate">新建任务</n-button>
@@ -720,5 +720,5 @@ const subtitle = computed(() => {
         </div>
       </template>
     </n-modal>
-  </Shell>
+  </PageHead>
 </template>

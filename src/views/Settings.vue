@@ -3,7 +3,7 @@ import { computed, onMounted, ref, watch, h } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { NMenu } from 'naive-ui'
 import type { MenuOption } from 'naive-ui'
-import Shell from '@/components/Shell.vue'
+import PageHead from '@/components/PageHead.vue'
 import AppearancePanel from '@/components/settings/AppearancePanel.vue'
 import NotifyPanel from '@/components/settings/NotifyPanel.vue'
 import WindowPanel from '@/components/settings/WindowPanel.vue'
@@ -99,7 +99,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <Shell>
+  <PageHead>
     <template #subtitle>
       当前面板：{{ currentLabel }} · 配置只保存在本机
     </template>
@@ -134,5 +134,5 @@ onMounted(async () => {
         </div>
       </section>
     </div>
-  </Shell>
+  </PageHead>
 </template>

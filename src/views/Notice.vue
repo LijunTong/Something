@@ -8,7 +8,7 @@ import {
   NBadge, NButton, NCard, NEmpty, NPopconfirm, NRadioButton, NRadioGroup,
   NSelect, NSpin, NTag, NText, NAlert, useMessage
 } from 'naive-ui'
-import Shell from '@/components/Shell.vue'
+import PageHead from '@/components/PageHead.vue'
 import { bridge, call, hasBridge } from '@/lib/ipc'
 import { log } from '@/lib/logger'
 import { useFocusQuery } from '@/composables/useFocusQuery'
@@ -236,7 +236,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <Shell>
+  <PageHead>
     <template #subtitle>{{ subtitle }}</template>
     <template #actions>
       <n-button size="medium" :disabled="!counts.unread" :loading="busy === 'all'" @click="markAll">全部已读</n-button>
@@ -318,5 +318,5 @@ onBeforeUnmount(() => {
         </template>
       </n-spin>
     </n-card>
-  </Shell>
+  </PageHead>
 </template>

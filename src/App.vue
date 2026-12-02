@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { NConfigProvider, NLoadingBarProvider, NDialogProvider, NNotificationProvider, NMessageProvider, darkTheme, zhCN, dateZhCN, NAlert } from 'naive-ui'
 import { useAppStore } from '@/stores/app'
 import UpdateCenter from '@/components/UpdateCenter.vue'
+import Shell from '@/components/Shell.vue'
 import { blendColor, buildOverrides, mixColor } from '@/theme/naive'
 
 const store = useAppStore()
@@ -175,7 +176,10 @@ onBeforeUnmount(() => {
                 <div v-if="lastError.info" style="font-size:12px;margin-top:4px">{{ lastError.info }}</div>
               </n-alert>
               <div v-if="store.error" class="boot-error">{{ store.error }}</div>
-              <router-view />
+              <!-- 外壳（侧栏 + 顶栏 + 内容容器）只在这里挂一次：
+                   以前每个视图各自包一层 <Shell>，切菜单会整块重建，每日一言、侧栏、顶栏都跟着重来 -->
+              <Shell v-if="!isWidgetSurface"><router-view /></Shell>
+              <router-view v-else />
               <!-- 全局更新弹窗：设置页按钮与启动通知复用这一个实例，挂件窗口不挂 -->
               <UpdateCenter v-if="!isWidgetSurface" />
             </template>

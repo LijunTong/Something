@@ -6,7 +6,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import {
   NButton, NCard, NEmpty, NH2, NH3, NInput, NModal, NRadioButton, NRadioGroup, NTag, NText, useMessage
 } from 'naive-ui'
-import Shell from '@/components/Shell.vue'
+import PageHead from '@/components/PageHead.vue'
 import { call, hasBridge } from '@/lib/ipc'
 import { log } from '@/lib/logger'
 import type { ReportRow } from '@/types/api'
@@ -190,7 +190,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <Shell>
+  <PageHead>
     <template #subtitle>按时间周期把完成情况、专注与逾期项汇总成一份可交付的记录</template>
     <template #actions>
       <n-button size="medium" :loading="busy === 'generate'" @click="generate">
@@ -300,5 +300,5 @@ onMounted(async () => {
         </div>
       </template>
     </n-modal>
-  </Shell>
+  </PageHead>
 </template>
