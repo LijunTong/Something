@@ -8,6 +8,7 @@ import {
 } from 'naive-ui'
 import PageHead from '@/components/PageHead.vue'
 import { call, hasBridge } from '@/lib/ipc'
+import { useRefreshOnActivate } from '@/composables/usePageCache'
 import { log } from '@/lib/logger'
 import type { ReportRow } from '@/types/api'
 import '@/styles/reports.css'
@@ -181,6 +182,8 @@ watch(kind, async () => {
   const latest = history.value[0]
   if (latest) await openReport(latest.id)
 })
+// 缓存回来时只重拉历史列表，当前选中的报告保持不动
+useRefreshOnActivate(() => loadHistory())
 
 onMounted(async () => {
   await loadHistory()

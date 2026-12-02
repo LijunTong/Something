@@ -147,11 +147,39 @@ onMounted(() => {
   offNavigate = bridge().onNavigate((to) => { void router.push(to) })
 })
 /** 切页面时内容区回到顶部：外壳不再随页面重建，滚动位置得自己复位 */
-const contentScroll = ref<{ scrollTo: (o: { top: number; behavior?: string }) => void } | null>(null)
+const contentScroll = ref<{
+  scrollTo: (o: { top: number; behavior?: string }) => void
+  containerRef?: HTMLElement | null
+} | null>(null)
+
+/** n-scrollbar 的滚动容器：优先用实例暴露的 ref，取不到就按 DOM 找（版本差异兜底） */
+function scrollContainer(): HTMLElement | null {
+  return contentScroll.value?.containerRef ?? document.querySelector<HTMLElement>('main.content .n-scrollbar-container')
+}
+
+/**
+ * 每个页面记住自己的滚动位置：缓存页（列表）回来时回到原位，
+ * 新页面（没有记录）从顶部开始。放在 Shell 里做，是因为滚动容器在这里。
+ */
+const scrollTops = new Map<string, number>()
+let lastPath = route.path
 watch(
   () => route.path,
-  () => {
-    nextTick(() => contentScroll.value?.scrollTo({ top: 0 }))
+  (to) => {
+    // 这里还在旧页面的渲染里（pre-flush），先记下当前页滚到哪
+    const el = scrollContainer()
+    if (el) scrollTops.set(lastPath, el.scrollTop)
+    lastPath = to
+    nextTick(() => {
+      const top = scrollTops.get(to) ?? 0
+      const apply = () => {
+        const next = scrollContainer()
+        if (next && Math.abs(next.scrollTop - top) > 1) next.scrollTop = top
+      }
+      apply()
+      // 页面内容刚插回来时高度可能还没定，下一帧再对齐一次
+      requestAnimationFrame(apply)
+    })
   }
 )
 
