@@ -2,7 +2,7 @@
 // 通知中心：本机全部通知的统一管理页（事件通知行 + 规则派生提醒）。
 // 与首页「今日通知」卡片同一口径：写操作后主进程广播 data:changed(notification)，
 // 卡片、侧栏角标与本页一起刷新，不需要各自再定规则。
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import {
   NBadge, NButton, NCard, NEmpty, NPopconfirm, NRadioButton, NRadioGroup,
@@ -221,10 +221,19 @@ async function applyFocus(id: string): Promise<void> {
 onMounted(async () => {
   await load(false)
   await applyFocus(focusKey.value)
+})
+
+// 与 Mail / Todo 一样：页面被 KeepAlive 缓存，订阅跟着激活状态挂卸，
+// 否则切走后仍在后台反复拉通知列表。
+onActivated(() => {
   if (!hasBridge()) return
+  offNotify?.()
   offNotify = bridge().onDataChanged((p) => {
     if (p.domain === 'notification') void load(false)
   })
+})
+onDeactivated(() => {
+  if (offNotify) { offNotify(); offNotify = null }
 })
 
 // 同一页面里再从仪表盘点另一条时重新定位

@@ -399,6 +399,8 @@ fn main() {
                 std::thread::spawn(move || {
                     // 启动 30 秒后先拉一次（用户刚打开应用就能看到新邮件），此后按间隔走。
                     let mut next = std::time::Instant::now() + std::time::Duration::from_secs(30);
+                    // 记住上次读到的间隔：值一变就把 next 按新间隔重排，改频率不必等旧周期走完。
+                    let mut last_minutes: Option<i64> = None;
                     loop {
                         std::thread::sleep(std::time::Duration::from_secs(30));
                         let state = handle_bg.state::<AppState>();
@@ -408,13 +410,27 @@ fn main() {
                         };
                         if minutes <= 0 {
                             // 关闭期间不攒欠账：重新打开时还是从「下一轮 30 秒后」算起
+                            last_minutes = Some(0);
                             next = std::time::Instant::now() + std::time::Duration::from_secs(30);
                             continue;
                         }
-                        if std::time::Instant::now() < next {
+                        let now = std::time::Instant::now();
+                        // 第一次读到间隔时沿用启动时排的 30 秒；之后值变化立即重排。
+                        // 从「关闭」重新打开时仍按 30 秒后跑，不攒欠账。
+                        let changed = last_minutes.map(|m| m != minutes).unwrap_or(false);
+                        if changed {
+                            let wait = if last_minutes == Some(0) {
+                                std::time::Duration::from_secs(30)
+                            } else {
+                                std::time::Duration::from_secs(minutes as u64 * 60)
+                            };
+                            next = now + wait;
+                        }
+                        last_minutes = Some(minutes);
+                        if now < next {
                             continue;
                         }
-                        next = std::time::Instant::now() + std::time::Duration::from_secs(minutes as u64 * 60);
+                        next = now + std::time::Duration::from_secs(minutes as u64 * 60);
                         let (added, updated, failed) = crate::mail_net::auto_sync_all(state.inner(), 50);
                         if failed.is_empty() {
                             if added + updated > 0 {

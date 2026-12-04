@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue'
 import {
   NButton, NCheckbox, NInput, NSelect, NTag, NText, NAvatar, NEmpty, NSpin, NScrollbar,
   NModal, NForm, NFormItem, NInputNumber, NDrawer, NDrawerContent, NCard, NAlert,
@@ -8,7 +8,7 @@ import {
 import PageHead from '@/components/PageHead.vue'
 import HtmlBodyFrame from '@/components/HtmlBodyFrame.vue'
 import MailAccountsPanel from '@/components/settings/MailAccountsPanel.vue'
-import { call, bridge, plain } from '@/lib/ipc'
+import { call, bridge, plain, hasBridge } from '@/lib/ipc'
 import type { IpcEnvelope } from '@/lib/ipc'
 import { log } from '@/lib/logger'
 import { webmailUrl } from '@/lib/webmail'
@@ -510,7 +510,8 @@ async function changeAutoSync(v: number) {
   }
 }
 
-/** 主进程自动同步完成后会广播 mail 变更；这里刷新账户/文件夹/列表让界面立刻反映 */
+/** 主进程自动同步完成后会广播 mail 变更；这里刷新账户/文件夹/列表让界面立刻反映。
+    页面被 KeepAlive 缓存，订阅必须随 onActivated / onDeactivated 挂卸，否则隐藏时仍在刷新。 */
 let stopDataChanged: (() => void) | null = null
 onMounted(async () => {
   await loadAccounts()
@@ -520,14 +521,23 @@ onMounted(async () => {
   await settings.load()
   const cfg = settings.settings.value
   autoSyncMin.value = Number(cfg.mail?.autoSyncMin ?? 15)
+})
+onActivated(() => {
+  if (!hasBridge()) return
+  stopDataChanged?.()
   stopDataChanged = bridge().onDataChanged((p) => {
     if (p.domain !== 'mail') return
     void reloadAll()
   })
 })
+onDeactivated(() => {
+  if (stopDataChanged) { stopDataChanged(); stopDataChanged = null }
+})
 // 同一页面里再从仪表盘点另一封时重新定位
 watch(focusKey, (v) => { void applyFocus(String(v || '')) })
-onBeforeUnmount(() => { if (stopDataChanged) stopDataChanged() })
+onBeforeUnmount(() => {
+  if (stopDataChanged) { stopDataChanged(); stopDataChanged = null }
+})
 /** 账户抽屉里改完启用状态后走同一条链路：先刷新账户，再按启用清单重算文件夹与列表 */
 async function reloadAll() {
   await loadAccounts()

@@ -3,13 +3,13 @@
 // 文案固定用「」包起来，和产品里引用原文的排版一致（见信息流阅读器）。
 // 数据放在 useSaying 的模块级状态里：Shell 每个页面都会重建一次，挂载时不能重新取数。
 // 原生右键菜单已在 src-tauri/src/webview.rs 里关掉（WebView2 宿主菜单，页面 preventDefault 关不掉）。
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { NDropdown, NText, NTooltip, useMessage } from 'naive-ui'
 import { useSaying } from '@/composables/useSaying'
 import { log } from '@/lib/logger'
 
 const message = useMessage()
-const { item, loading, load } = useSaying()
+const { item, load } = useSaying()
 
 /** 悬停提示：出处（文章名）+ 作者，缺哪个就省哪个 */
 const tipText = computed(() => {
@@ -85,9 +85,30 @@ function onMenuSelect(key: string) {
   else if (key === 'next') void load(true)
 }
 
+/** 失败重试：整条栏 v-if="item"，取不到时用户连右键菜单都点不到，只能自己再试一次 */
+let retryTimer: ReturnType<typeof setTimeout> | null = null
+function retryLater() {
+  if (retryTimer) return
+  retryTimer = setTimeout(() => {
+    retryTimer = null
+    if (item.value) return
+    void load(true).then(() => { if (!item.value) retryLater() })
+  }, 30_000)
+}
+/** 窗口重新获得焦点（网络多半已恢复）时补一次，不用干等重试定时器 */
+function onFocus() {
+  if (!item.value) void load(true)
+}
+
 onMounted(() => {
   // 已经有句子就复用，只有第一次（或上次失败）才请求
-  void load()
+  void load().then(() => { if (!item.value) retryLater() })
+  window.addEventListener('focus', onFocus)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('focus', onFocus)
+  if (retryTimer) { clearTimeout(retryTimer); retryTimer = null }
 })
 </script>
 
@@ -102,7 +123,7 @@ onMounted(() => {
   >
     <n-tooltip trigger="hover" placement="bottom" :delay="200" :disabled="menuShow">
       <template #trigger>
-        <div class="top-saying" :class="{ 'is-loading': loading }">
+        <div class="top-saying">
           <n-text depth="3">「{{ item.content }}」</n-text>
         </div>
       </template>
@@ -143,10 +164,5 @@ onMounted(() => {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-}
-
-/* 换句时给一点「正在取数」的视觉提示，不闪骨架 */
-.top-saying.is-loading {
-  opacity: 0.55;
 }
 </style>

@@ -3,7 +3,7 @@
 // 看板：项目任务按四列展示，拖拽换列即改状态；项目：卡片网格 + 详情面板。
 // 项目任务可以与待办、日程建立 0..1 关联，状态与时间双向同步由 Rust 侧 project 域负责，
 // 这里只负责发起调用并把结果合并回本地状态。
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   NButton, NModal, NForm, NFormItem, NInput, NSelect, NDatePicker, NInputNumber, NTabs, NTabPane,
@@ -543,20 +543,41 @@ function onDetailShow(v: boolean) {
 
 /* ---------- 生命周期 ---------- */
 let off: (() => void) | null = null
-onMounted(async () => {
-  await refreshAll()
-  const q = route.query.project
-  if (typeof q === 'string' && q) {
-    tab.value = 'projects'
+
+/**
+ * 深链参数：?project=<id> 打开详情、?new=1 打开新建表单、?tab=projects 切到项目视图。
+ * 页面被 KeepAlive 缓存后 onMounted 只跑一次，必须抽出来给路由 query 的 watch 复用。
+ */
+async function applyRouteQuery() {
+  const id = route.query.project
+  if (typeof id === 'string' && id) {
+    if (tab.value !== 'projects') tab.value = 'projects'
     detailShow.value = true
     // 深链指向的项目可能已被删除：读不到就关掉弹窗并清掉 query，别留一个空壳
-    const row = await loadDetail(q)
+    const row = await loadDetail(id)
     if (!row) onDetailShow(false)
   }
   // 命令面板「新建项目」走 ?new=1：进来就弹表单
   if (route.query.new === '1') openProjectCreate()
+  const t = route.query.tab
+  if ((t === 'board' || t === 'projects') && tab.value !== t) tab.value = t
+}
+
+onMounted(async () => {
+  await refreshAll()
+  await applyRouteQuery()
+})
+
+// 第二次进入走缓存，onMounted 不会再跑：跟着 query 变化重新处理深链。
+watch(() => [route.query.project, route.query.new], () => { void applyRouteQuery() })
+watch(() => route.query.tab, (t) => {
+  if ((t === 'board' || t === 'projects') && tab.value !== t) tab.value = t
+})
+
+/** 数据订阅随激活状态挂卸：缓存页隐藏时不该继续刷新看板与详情 */
+function bindDataChanged() {
   if (!hasBridge()) return
-  // 待办、日程侧的改动会由主进程广播回来，看板跟着刷新（同步规则只在 Rust 侧实现一份）
+  off?.()
   off = bridge().onDataChanged((p) => {
     if (p.domain === 'project') {
       void loadProjects()
@@ -564,12 +585,13 @@ onMounted(async () => {
       if (detail.value) void loadDetail(detail.value.id)
     }
   })
+}
+onActivated(bindDataChanged)
+onDeactivated(() => {
+  if (off) { off(); off = null }
 })
 onBeforeUnmount(() => {
-  if (off) {
-    off()
-    off = null
-  }
+  if (off) { off(); off = null }
 })
 
 watch([filterProject, allDone, onlyOverdue, filterTag], () => {

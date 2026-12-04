@@ -676,6 +676,8 @@ export interface MailApi {
   sync(dto: { accountId: string; limit?: number; unseenLimit?: number }): Promise<IpcResult<{ ok: boolean; accountId: string; added: number; updated: number; total: number }>>
   folders(dto?: { accountId?: string }): Promise<IpcResult<MailFolder[]>>
   list(filter?: { accountId?: string; folderId?: string; kind?: string; search?: string; unread?: boolean; starred?: boolean }): Promise<IpcResult<MailRow[]>>
+  /** 侧栏角标用：只返回未读条数（不含已禁用账户），不传正文 */
+  unreadCount(): Promise<IpcResult<number>>
   read(id: string): Promise<IpcResult<MailRow>>
   send(dto: Record<string, unknown>): Promise<IpcResult<{ ok: boolean; id: string; delivered: boolean }>>
   saveDraft(dto: Record<string, unknown>): Promise<IpcResult<boolean>>

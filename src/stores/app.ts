@@ -5,7 +5,6 @@ import type {
   AllSettings,
   FeedApi,
   FeedItem,
-  MailRow,
   NotifyCounts,
   ScheduleRow,
   TodoListRow,
@@ -169,10 +168,11 @@ export const useAppStore = defineStore('app', {
       this.scheduleToday = rows.length
     },
 
-    /** 侧栏「邮件」角标：与托盘同口径，只数未读（不含已禁用账户） */
+    /** 侧栏「邮件」角标：与托盘同口径，只数未读（不含已禁用账户）。
+        走专口的 unreadCount，避免 mail.list 把全部未读邮件的正文（body_html / body_text）拉一遍。 */
     async refreshMailUnread() {
-      const rows = await call(() => bridge().mail.list({ unread: true }), [] as MailRow[])
-      this.mailUnread = rows.length
+      const n = await call(() => bridge().mail.unreadCount(), 0)
+      this.mailUnread = Number(n) || 0
     },
 
     /** 侧栏「通知」角标：与通知页 counts.unread 同源 */

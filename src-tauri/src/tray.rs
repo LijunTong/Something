@@ -110,6 +110,31 @@ fn scalar(conn: &Connection, sql: &str, args: &[serde_json::Value]) -> i64 {
     crate::db::scalar_i64(conn, sql, args).unwrap_or(0)
 }
 
+/// 通知未读数走 unified 视图（200 行真实通知 + 多条派生 SQL），而托盘每秒刷新一次。
+/// 这里缓存 30 秒：侧栏角标仍走 IPC 实时计算，托盘最多滞后半分钟。
+static NOTICE_CACHE: std::sync::Mutex<Option<(std::time::Instant, i64)>> =
+    std::sync::Mutex::new(None);
+
+fn notice_count(conn: &Connection) -> i64 {
+    if let Ok(guard) = NOTICE_CACHE.lock() {
+        if let Some((at, n)) = *guard {
+            if at.elapsed() < std::time::Duration::from_secs(30) {
+                return n;
+            }
+        }
+    }
+    // 与侧栏「通知」角标同口径：notification.counts().unread 统计的是
+    // unified 视图（真实通知 + 日程临近/待办逾期/重要邮件等派生条目），
+    // 只数 notification 表会少掉派生项。
+    let n = crate::domains::notification::counts(conn)
+        .map(|v| v.get("unread").and_then(|n| n.as_i64()).unwrap_or(0))
+        .unwrap_or(0);
+    if let Ok(mut guard) = NOTICE_CACHE.lock() {
+        *guard = Some((std::time::Instant::now(), n));
+    }
+    n
+}
+
 /// 本地零点与次日零点（毫秒）：交给 SQLite 算，避免自己处理时区与夏令时。
 fn day_bounds(conn: &Connection) -> (i64, i64) {
     let start = scalar(
@@ -138,19 +163,23 @@ pub fn counts(conn: &Connection) -> Counts {
         "SELECT COUNT(*) FROM todo WHERE status IN ('未开始','进行中')",
         &[],
     );
-    c.schedule = scalar(
+    // 与侧栏「日程」角标同口径：复用 schedule::range 的重复展开、隐藏日历与已取消过滤，
+    // 不能直接 COUNT schedule 表，否则重复日程/隐藏日历会让两处数字对不上。
+    c.schedule = crate::domains::schedule::range(
         conn,
-        "SELECT COUNT(*) FROM schedule WHERE start_at >= ? AND start_at < ?",
-        &[json!(day_start), json!(day_end)],
-    );
-    // 与侧栏「通知」角标同口径：notification.counts().unread 统计的是
-    // unified 视图（真实通知 + 日程临近/待办逾期/重要邮件等派生条目），
-    // 只数 notification 表会少掉派生项。
-    c.notice = crate::domains::notification::counts(conn)
-        .map(|v| v.get("unread").and_then(|n| n.as_i64()).unwrap_or(0))
-        .unwrap_or(0);
+        &json!({ "from": day_start, "to": day_end }),
+    )
+    .map(|v| v.as_array().map(|a| a.len() as i64).unwrap_or(0))
+    .unwrap_or(0);
+    c.notice = notice_count(conn);
     c.feed = scalar(conn, "SELECT COUNT(*) FROM feed_item WHERE read = 0", &[]);
-    c.mail = scalar(conn, "SELECT COUNT(*) FROM mail WHERE read = 0", &[]);
+    // 与侧栏「邮件」角标同口径：只数启用账户，已禁用账户的未读不能算进来。
+    c.mail = scalar(
+        conn,
+        "SELECT COUNT(*) FROM mail WHERE read = 0 \
+         AND account_id IN (SELECT id FROM mail_account WHERE enabled = 1)",
+        &[],
+    );
     if let Ok(Some(row)) = crate::db::query_one(
         conn,
         "SELECT phase, remain_sec, ends_at FROM pomodoro_state WHERE id = 1",

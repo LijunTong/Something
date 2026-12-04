@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, onBeforeUnmount, onMounted, watch } from 'vue'
+import { ref, computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, watch } from 'vue'
 import {
   useMessage, useDialog,
   NButton, NInput, NSelect, NCheckbox, NEmpty, NSpin, NAlert,
@@ -97,8 +97,8 @@ function onShortcut(e: KeyboardEvent) {
     return
   }
 }
-onMounted(() => window.addEventListener('keydown', onShortcut))
-onBeforeUnmount(() => window.removeEventListener('keydown', onShortcut))
+/* 全局快捷键与数据订阅：页面被 KeepAlive 缓存，onBeforeUnmount 不会再跑，
+   必须在 onActivated / onDeactivated 成对挂载与卸载，否则离开页面后按 N 仍会弹新建框。 */
 
 const now = () => Date.now()
 const startOfToday = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime() }
@@ -626,17 +626,29 @@ onMounted(async () => {
   // 先等数据到位再定位：列表为空时找不到目标行，会误报「已不存在」
   try { await store.refreshTodos() } catch (e) { log.exception('todo.refresh', e) }
   await applyFocus(focusKey.value)
-  if (hasBridge()) {
-    try {
-      offPlan = bridge().onDataChanged((p) => {
-        if (p.domain === 'todo') void refreshPlanMeta()
-      })
-    } catch (e) {
-      log.exception('todo.planSubscribe', e)
-    }
-  }
 })
-onBeforeUnmount(() => { if (offPlan) { offPlan(); offPlan = null } })
+
+function bindPage() {
+  window.addEventListener('keydown', onShortcut)
+  if (!hasBridge()) return
+  try {
+    offPlan?.()
+    offPlan = bridge().onDataChanged((p) => {
+      if (p.domain === 'todo') void refreshPlanMeta()
+    })
+  } catch (e) {
+    log.exception('todo.planSubscribe', e)
+  }
+}
+
+function unbindPage() {
+  window.removeEventListener('keydown', onShortcut)
+  if (offPlan) { offPlan(); offPlan = null }
+}
+
+onActivated(bindPage)
+onDeactivated(unbindPage)
+onBeforeUnmount(unbindPage)
 
 // 同一页面里再从仪表盘点另一条：组件被复用，onMounted 不会再跑
 watch(focusKey, (v) => { void applyFocus(String(v || '')) })

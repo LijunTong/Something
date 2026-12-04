@@ -230,7 +230,8 @@ fn expand(row: &Value, from: i64, to: i64, off_min: i64) -> Vec<Value> {
     out
 }
 
-fn range(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
+/// 托盘「今日日程」角标也走这里：重复展开、隐藏日历、已取消的过滤规则只保留一份。
+pub(crate) fn range(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
     let from = db::i64v(p, "from").filter(|v| *v != 0).unwrap_or(0);
     let to = db::i64v(p, "to").filter(|v| *v != 0).unwrap_or(MAX_TS);
     let rows = db::query(

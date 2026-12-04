@@ -119,8 +119,8 @@ function closeWindow() {
 let lastTopbarDown = 0
 function onTopbarDown(e: MouseEvent) {
   if (e.button !== 0) return
-  // 顶栏右侧按钮区不参与，避免连点两次搜索/关闭被误判成双击标题栏
-  if ((e.target as HTMLElement | null)?.closest('.top-actions')) return
+  // 顶栏右侧按钮区与每日一言不参与，避免连点、双击复制被误判成双击标题栏
+  if ((e.target as HTMLElement | null)?.closest('.top-actions, .top-saying-bar')) return
   const now = Date.now()
   if (now - lastTopbarDown < 380) {
     lastTopbarDown = 0

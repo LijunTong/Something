@@ -327,11 +327,23 @@ fn to_todo_info(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
     }
 }
 
+/// 侧栏角标用的未读计数：只返回数字，不把 body_html / body_text 这类正文通过 IPC 拉一遍。
+/// 口径与托盘 counts() 一致：只数启用账户。
+fn unread_count(conn: &Connection) -> Result<Value, ApiError> {
+    Ok(json!(db::scalar_i64(
+        conn,
+        "SELECT COUNT(*) FROM mail WHERE read = 0 \
+         AND account_id IN (SELECT id FROM mail_account WHERE enabled = 1)",
+        &[],
+    )?))
+}
+
 pub fn handle(conn: &Connection, method: &str, p: &Value) -> Result<Value, ApiError> {
     match method {
         "accounts" => accounts(conn),
         "folders" => folders(conn, p),
         "list" => list(conn, p),
+        "unreadCount" => unread_count(conn),
         "read" => read(conn, p),
         "markRead" => mark(conn, p, false),
         "markUnread" => mark(conn, p, true),
