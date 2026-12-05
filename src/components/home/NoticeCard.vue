@@ -92,7 +92,7 @@ watch(refreshTick, () => { void load() })
       </template>
 
     <n-spin :show="loading">
-      <n-empty v-if="!list.length" size="small" description="暂无新提醒" />
+      <n-empty :show-icon="false" v-if="!list.length" size="small" description="暂无新提醒" />
       <div
         v-for="n in list"
         :key="n.id"

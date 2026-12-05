@@ -1,8 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch, h } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { NMenu } from 'naive-ui'
-import type { MenuOption } from 'naive-ui'
 import PageHead from '@/components/PageHead.vue'
 import AppearancePanel from '@/components/settings/AppearancePanel.vue'
 import NotifyPanel from '@/components/settings/NotifyPanel.vue'
@@ -55,28 +53,7 @@ const { load } = useSettings()
 // 默认落在「外观」：设置页最常改的是主题与侧边栏
 const active = ref<string>('appearance')
 
-function icon(name: string) {
-  return () => h('svg', { class: 'set-menu-icon', viewBox: '0 0 24 24' }, [h('use', { href: '#' + name })])
-}
 
-const menuOptions = computed<MenuOption[]>(() => [
-  {
-    type: 'group',
-    label: '通用设置',
-    key: 'g-common',
-    children: [
-      { label: '外观', key: 'appearance', icon: icon('i-palette') },
-      { label: '通知', key: 'notify', icon: icon('i-bell') },
-      { label: '窗口与启动', key: 'window', icon: icon('i-gear') },
-      { label: '网络', key: 'network', icon: icon('i-globe') },
-      { label: '桌面挂件', key: 'widgets', icon: icon('i-pin') },
-      { label: '数据与存储', key: 'data', icon: icon('i-database') },
-      { label: '快捷键', key: 'shortcut', icon: icon('i-key') },
-      { label: 'Agent 接入', key: 'mcp', icon: icon('i-board') },
-      { label: '关于', key: 'about', icon: icon('i-info') }
-    ]
-  }
-])
 
 const currentLabel = computed(() => PANELS[active.value]?.label || '设置')
 
@@ -99,21 +76,17 @@ onMounted(async () => {
 </script>
 
 <template>
-  <PageHead>
+  <PageHead back large>
+    <template #crumb><RouterLink to="/">首页</RouterLink><span class="sl">/</span><span>{{ $route.meta.title }}</span></template>
     <template #subtitle>
       当前面板：{{ currentLabel }} · 配置只保存在本机
     </template>
 
-    <div class="set-layout">
-      <n-card class="set-nav" size="small" :content-style="'padding:6px'">
-        <n-menu
-          v-model:value="active"
-          :options="menuOptions"
-          :indent="14"
-          :root-indent="10"
-        />
-      </n-card>
+    <n-tabs v-model:value="active" type="line" animated class="set-tabs">
+      <n-tab-pane v-for="(p, key) in PANELS" :key="key" :name="key"><template #tab>{{ p.label }}</template></n-tab-pane>
+    </n-tabs>
 
+    <div class="set-layout">
       <section class="set-content">
         <AppearancePanel v-if="active === 'appearance'" />
         <NotifyPanel v-else-if="active === 'notify'" />
@@ -136,3 +109,6 @@ onMounted(async () => {
     </div>
   </PageHead>
 </template>
+
+
+

@@ -175,7 +175,7 @@ watch(refreshTick, () => { void load() })
       </template>
 
     <n-spin :show="loading">
-      <n-empty v-if="!list.length" size="small" description="今天没有待办" />
+      <n-empty :show-icon="false" v-if="!list.length" size="small" description="今天没有待办" />
       <div v-for="t in list" :key="t.id" class="hc-todo-item">
         <n-checkbox :checked="false" @update:checked="toggle(t)" />
         <!-- 点文字进待办页（点复选框仍是勾选，不抢事件） -->

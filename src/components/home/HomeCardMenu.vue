@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useRouter } from 'vue-router'
 import { NDropdown, NButton, NTag, NTooltip, useMessage } from 'naive-ui'
 import { useHomeCards, CARD_META, type CardKey } from '@/composables/useHomeCards'
 import { triggerHomeRefresh } from '@/composables/useHomeRefresh'
@@ -12,6 +13,22 @@ const emit = defineEmits<{ (e: 'action', key: string): void }>()
 const { setVisible } = useHomeCards()
 const widgets = useWidgets()
 const message = useMessage()
+const router = useRouter()
+
+const MODULE_ROUTE: Record<CardKey, string> = {
+  weather: '/weather',
+  schedule: '/schedule',
+  todo: '/todo',
+  project: '/projects',
+  pomodoro: '/pomodoro',
+  feed: '/feed',
+  mail: '/mail',
+  notice: '/notice'
+}
+
+function openModule() {
+  void router.push(MODULE_ROUTE[props.module])
+}
 
 // 挂件窗口里这张卡已经在桌面上了，钉/藏都没有意义；
 // 窗口级操作（置顶/锁定/改尺寸/收回）也收进这个菜单，挂件窗口不再单独挂钩右键菜单
@@ -97,6 +114,7 @@ function handle(key: string) {
   <!-- 首页与挂件窗口共用同一个入口：挂件里不显示「桌面」标记（它本来就在桌面上），
        菜单项换成窗口级操作 + 收回 -->
   <span class="hc-menu-wrap" @click.stop>
+    <n-button v-if="!isWidget" text size="tiny" class="hc-more" @click.stop="openModule">更多 →</n-button>
     <!-- 已钉到桌面：常驻标记，点一下收回 -->
     <n-tooltip v-if="pinned && !isWidget" trigger="hover">
       <template #trigger>
@@ -118,3 +136,4 @@ function handle(key: string) {
     </n-dropdown>
   </span>
 </template>
+

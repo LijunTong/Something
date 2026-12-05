@@ -116,13 +116,14 @@ watch(refreshTick, () => { void load() })
 
     <n-spin :show="loading">
       <n-empty
+        :show-icon="false"
         v-if="!accounts.length"
         size="small"
         description="还没有配置邮箱账户，去设置里添加"
       >
         <n-button size="tiny" @click="router.push('/settings?panel=mail')">添加邮箱账户</n-button>
       </n-empty>
-      <n-empty v-else-if="!list.length" size="small" description="没有未读邮件" />
+      <n-empty :show-icon="false" v-else-if="!list.length" size="small" description="没有未读邮件" />
       <div
         v-for="m in list"
         :key="m.id"

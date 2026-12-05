@@ -370,7 +370,8 @@ onBeforeUnmount(() => { if (refreshTimer) { clearInterval(refreshTimer); refresh
 </script>
 
 <template>
-  <PageHead>
+  <PageHead back large>
+    <template #crumb><RouterLink to="/">首页</RouterLink><span class="sl">/</span><span>{{ $route.meta.title }}</span></template>
     <template #subtitle>
       {{ currentCity?.name ?? '—' }} · 数据更新于 {{ fetchedAgo }} · 每 {{ refreshMin }} 分钟自动刷新
     </template>
@@ -406,7 +407,7 @@ onBeforeUnmount(() => { if (refreshTimer) { clearInterval(refreshTimer); refresh
       </n-alert>
 
       <!-- Hero：外壳用 n-card，与其余卡片同一边框/圆角/阴影；内部渐变随天气现象变化 -->
-      <n-card class="wx-hero-card" size="small" :content-style="'padding:0'">
+      <n-card v-if="wxNow || loading" class="wx-hero-card" size="small" :content-style="'padding:0'">
         <div class="wx-hero" aria-label="当前天气" :style="{ background: heroGradient, color: 'var(--on-hero)' }">
         <!-- 骨架按真实 Hero 的版式排（图标 62px + 温度/现象/体感 + 4 项指标 + footer），
              加载完成时高度与元素位置不跳动 -->
@@ -654,3 +655,4 @@ onBeforeUnmount(() => { if (refreshTimer) { clearInterval(refreshTimer); refresh
     </n-modal>
   </PageHead>
 </template>
+

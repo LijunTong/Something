@@ -108,7 +108,7 @@ watch(refreshTick, () => {
     </template>
 
     <n-spin :show="loading">
-      <n-empty v-if="!list.length" size="small" description="还没有项目，点右上角新建" />
+      <n-empty :show-icon="false" v-if="!list.length" size="small" description="还没有项目，点右上角新建" />
       <div
         v-for="p in list"
         :key="p.id"
@@ -152,3 +152,4 @@ watch(refreshTick, () => {
     </n-modal>
   </n-card>
 </template>
+

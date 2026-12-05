@@ -10,15 +10,15 @@ export type SkyTone = { from: string; to: string }
 
 /** 晴→蓝、多云→蓝灰、阴→中性灰、雨→冷灰、雷→石板紫、雪→冷灰蓝、雾→冷灰、霾→中性暖灰、沙尘→土黄 */
 export const SKY_TONES = {
-  clear: { from: '#1568bd', to: '#0a4a90' },
-  partly: { from: '#457695', to: '#29506c' },
-  cloudy: { from: '#566270', to: '#3a444f' },
-  rain: { from: '#476073', to: '#2b3d4d' },
-  storm: { from: '#464d6d', to: '#2a2f47' },
-  snow: { from: '#587089', to: '#38536d' },
-  fog: { from: '#59626a', to: '#3c434a' },
-  haze: { from: '#5b5a55', to: '#3b3a36' },
-  dust: { from: '#6a5c45', to: '#493f2f' }
+  clear: { from: '#b0512b', to: '#7d3418' },
+  partly: { from: '#9a6a4a', to: '#6d432c' },
+  cloudy: { from: '#7a6a5a', to: '#54463a' },
+  rain: { from: '#6f5a4c', to: '#46382f' },
+  storm: { from: '#5e4a52', to: '#3d2f35' },
+  snow: { from: '#8a7a6a', to: '#5f5145' },
+  fog: { from: '#7d7266', to: '#574d43' },
+  haze: { from: '#7a6a55', to: '#544636' },
+  dust: { from: '#8a6f45', to: '#5d492c' }
 } satisfies Record<string, SkyTone>
 
 export type SkyKey = keyof typeof SKY_TONES
@@ -51,3 +51,4 @@ export function heroGradient(cond: string): string {
   const tone = skyTone(cond)
   return 'linear-gradient(135deg, ' + tone.from + ' 0%, ' + tone.to + ' 100%)'
 }
+

@@ -150,3 +150,4 @@ function resetLayout() {
     <p class="set-note">首页按住卡片标题拖动到别的位置，拖动卡片右下角调整大小；卡片获得焦点后也能用方向键移动、Shift 加方向键调整大小。</p>
   </n-card>
 </template>
+

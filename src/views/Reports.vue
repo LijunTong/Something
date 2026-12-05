@@ -193,7 +193,8 @@ onMounted(async () => {
 </script>
 
 <template>
-  <PageHead>
+  <PageHead back large>
+    <template #crumb><RouterLink to="/">首页</RouterLink><span class="sl">/</span><span>{{ $route.meta.title }}</span></template>
     <template #subtitle>按时间周期把完成情况、专注与逾期项汇总成一份可交付的记录</template>
     <template #actions>
       <n-button size="medium" :loading="busy === 'generate'" @click="generate">
@@ -305,3 +306,4 @@ onMounted(async () => {
     </n-modal>
   </PageHead>
 </template>
+

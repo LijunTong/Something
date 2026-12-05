@@ -199,7 +199,8 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <PageHead>
+  <PageHead back large>
+    <template #crumb><RouterLink to="/">首页</RouterLink><span class="sl">/</span><span>{{ $route.meta.title }}</span></template>
     <template #subtitle>今日已完成 {{ stats.count }} 个番茄 · 专注 {{ Math.floor(stats.minutes / 60) }} 小时 {{ stats.minutes % 60 }} 分</template>
     <template #actions>
       <n-button size="medium" @click="focusMode = true">全屏专注模式</n-button>
@@ -344,4 +345,5 @@ onUnmounted(() => {
     </div>
   </PageHead>
 </template>
+
 

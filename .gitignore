@@ -49,3 +49,5 @@ release/
 
 # Rust / Tauri build output
 src-tauri/target/
+
+.probe/

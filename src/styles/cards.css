@@ -107,3 +107,4 @@
 .hc-project-line { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-width: 0; }
 .hc-project-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: var(--fs-12); }
 .hc-project-pct { flex: none; font-size: var(--fs-11); color: var(--muted); font-variant-numeric: tabular-nums; }
+.hc-menu-wrap { display: inline-flex; align-items: center; gap: 8px; }

@@ -2,9 +2,9 @@
    分段用量条与色块的颜色来自后端数据（StorageSegment.color / 强调色选项），属于数据驱动，不在此硬编码。 */
 
 /* 两栏：导航定宽，内容区收在 760px 内。设置项不是表格，行拉得太长时「标签—控件」的联系会断。 */
-.set-layout { display: grid; grid-template-columns: 196px minmax(0, 1fr); gap: 20px; align-items: start; }
-.set-nav { position: sticky; top: 0; }
-.set-content { display: flex; flex-direction: column; gap: 16px; min-width: 0; max-width: 800px; }
+.set-tabs { margin-bottom: 22px; }
+.set-layout { display: block; }
+.set-content { display: flex; flex-direction: column; gap: 16px; min-width: 0; max-width: 880px; }
 
 /* 长面板（数据与存储）拆成同级卡片：分区靠卡片边界与标题层级表达 */
 .set-sections { display: flex; flex-direction: column; gap: 16px; }
@@ -81,10 +81,7 @@ p.set-muted { margin: 12px 0 0; max-width: 52em; line-height: 1.65; }
 .set-about-title { margin: 0; font-size: var(--fs-title); line-height: 1.25; }
 .set-result { margin-top: 12px; }
 
-@media (max-width: 1180px) { .set-layout { grid-template-columns: 172px minmax(0, 1fr); } }
 @media (max-width: 900px) {
-  .set-layout { grid-template-columns: 1fr; }
-  .set-nav { position: static; }
   .set-export-grid { grid-template-columns: 1fr; }
 }
 
@@ -92,3 +89,4 @@ p.set-muted { margin: 12px 0 0; max-width: 52em; line-height: 1.65; }
 .mcp-block { display: grid; gap: 10px; margin-top: 8px; }
 .mcp-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .mcp-alert { margin-top: 12px; }
+

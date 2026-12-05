@@ -115,15 +115,5 @@ async function patch(p: Partial<AppearanceSetting>) {
     >
       <n-radio-button v-for="f in FONTS" :key="f" :value="f" :label="f" />
     </n-radio-group>
-
-    <SectionTitle title="侧边栏" />
-    <div class="set-field">
-      <span class="set-field-key">始终展开 / 可折叠</span>
-      <n-switch
-        :value="settings.appearance.sidebarExpand"
-        @update:value="(v: boolean) => patch({ sidebarExpand: v })"
-      />
-    </div>
-    <p class="set-muted">关闭后侧边栏收为图标条，只保留模块图标与本地状态点。</p>
   </n-card>
 </template>

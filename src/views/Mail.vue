@@ -547,7 +547,8 @@ async function reloadAll() {
 </script>
 
 <template>
-  <PageHead>
+  <PageHead back large>
+    <template #crumb><RouterLink to="/">首页</RouterLink><span class="sl">/</span><span>{{ $route.meta.title }}</span></template>
     <template #subtitle>{{ subtitle }}</template>
     <template #actions>
       <n-select
@@ -829,3 +830,4 @@ async function reloadAll() {
     </n-modal>
   </PageHead>
 </template>
+

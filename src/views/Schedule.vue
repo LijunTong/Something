@@ -480,7 +480,8 @@ useRefreshOnActivate(() => load())
 </script>
 
 <template>
-  <PageHead>
+  <PageHead back large>
+    <template #crumb><RouterLink to="/">首页</RouterLink><span class="sl">/</span><span>{{ $route.meta.title }}</span></template>
     <template #subtitle>本月 {{ monthEvents.length }} 个日程 · 点日期看当日安排</template>
     <template #actions>
       <n-button size="medium" @click="goToday">今天</n-button>

@@ -170,7 +170,7 @@ watch(refreshMin, scheduleAuto)
         >{{ c.name }}</n-button>
       </div>
 
-      <n-empty v-if="!data" size="small" description="暂无天气数据" />
+      <n-empty :show-icon="false" v-if="!data" size="small" description="暂无天气数据" />
       <template v-else>
         <div class="hc-wx-main">
           <svg class="hc-wx-icon" viewBox="0 0 24 24"><use :href="iconHref" /></svg>

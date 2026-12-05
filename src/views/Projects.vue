@@ -609,7 +609,8 @@ const subtitle = computed(() => {
 </script>
 
 <template>
-  <PageHead>
+  <PageHead back large>
+    <template #crumb><RouterLink to="/">首页</RouterLink><span class="sl">/</span><span>{{ $route.meta.title }}</span></template>
     <template #subtitle>{{ subtitle }}</template>
     <template #actions>
       <n-button size="medium" @click="openTaskCreate">新建任务</n-button>
@@ -744,3 +745,4 @@ const subtitle = computed(() => {
     </n-modal>
   </PageHead>
 </template>
+

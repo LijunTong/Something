@@ -682,7 +682,8 @@ watch(() => [route.query.focus, route.query.item], () => {
 watch(unreadCount, (n) => store.setFeedUnread(n), { immediate: true })
 </script>
 <template>
-  <PageHead>
+  <PageHead back large>
+    <template #crumb><RouterLink to="/">首页</RouterLink><span class="sl">/</span><span>{{ $route.meta.title }}</span></template>
     <template #subtitle>{{ unreadCount }} 篇未读 · 共 {{ sources.length }} 个订阅源 · 最后抓取 {{ lastFetchText }}</template>
     <template #actions>
       <n-button size="medium" type="primary" @click="openManagePanel">管理订阅</n-button>

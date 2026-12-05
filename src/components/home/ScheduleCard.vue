@@ -100,7 +100,7 @@ watch(refreshTick, () => { void load() })
       </template>
 
     <n-spin :show="loading">
-      <n-empty v-if="!list.length" size="small" description="今天没有安排" />
+      <n-empty :show-icon="false" v-if="!list.length" size="small" description="今天没有安排" />
       <!-- 时间轴用 Naive UI 的 n-timeline，节点颜色/连线由主题提供，不手写圆点 -->
       <n-timeline v-else size="medium">
         <n-timeline-item
