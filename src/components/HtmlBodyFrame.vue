@@ -33,7 +33,7 @@ function readTheme(): Theme {
     text: read('--text', '#1f2937'),
     muted: read('--muted', '#5f6b7a'),
     border: read('--border', '#e5e7eb'),
-    primary: read('--app-primary', '#0f766e'),
+    primary: read('--app-primary', '#c4441d'),
     surface: read('--surface', '#ffffff'),
     size: read('--fs-12', '13px'),
     font: '"Segoe UI", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif'

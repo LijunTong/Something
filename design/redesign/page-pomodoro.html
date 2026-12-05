@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<title>番茄钟 · 几件事</title>
+<meta name="dsh-design" content="desktop 1440x900">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="pages.css">
+<style>
+  .page { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .page-head { padding-top: 20px; padding-bottom: 14px; }
+  .body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 336px; gap: 40px; padding-top: 18px; }
+  .focus { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding-top: 8px; }
+  .phase { display: inline-flex; align-items: center; gap: 8px; height: 26px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--r-full); font-size: var(--fs-11); font-weight: 600; color: var(--muted); background: var(--surface); }
+  .phase .dot { background: var(--teal); }
+  .ring { position: relative; width: 300px; height: 300px; margin-top: 18px; border-radius: 50%; background: conic-gradient(var(--primary) 0 43%, var(--line) 43% 100%); display: flex; align-items: center; justify-content: center; }
+  .ring::before { content: ""; position: absolute; inset: 10px; border-radius: 50%; background: var(--bg); }
+  .ring-face { position: relative; text-align: center; }
+  .ring-face .time { font-family: var(--font-mono); font-size: 64px; line-height: 1; font-weight: 500; letter-spacing: -.05em; }
+  .ring-face .state { margin-top: 8px; font-size: var(--fs-11); letter-spacing: .14em; color: var(--muted); }
+  .task-line { margin-top: 18px; display: flex; align-items: center; gap: 8px; font-size: var(--fs-12); color: var(--muted); }
+  .task-line b { color: var(--text); font-weight: 600; }
+  .task-line .lnk { margin-left: 4px; }
+  .actions { display: flex; align-items: center; gap: 10px; margin-top: 16px; }
+  .actions .btn { height: 40px; min-width: 124px; font-size: var(--fs-13); }
+  .actions .btn-ghost { min-width: 0; }
+  .round-note { margin-top: 14px; display: flex; align-items: center; gap: 10px; font-size: var(--fs-11); color: var(--muted); }
+  .round-note .pips { display: flex; gap: 5px; }
+  .round-note .pips i { width: 7px; height: 7px; border-radius: 50%; background: var(--line-strong); }
+  .round-note .pips i.on { background: var(--primary); }
+  .round-note .pips i.now { background: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
+
+  .side { border-left: 1px solid var(--line); padding-left: 26px; }
+  .side-in { position: sticky; top: 66px; }
+  .side-h { display: flex; align-items: center; justify-content: space-between; font-size: var(--fs-10); font-weight: 650; letter-spacing: .08em; color: var(--muted); }
+  .stat-row { display: flex; align-items: baseline; gap: 8px; padding: 12px 0 10px; border-bottom: 1px solid var(--line-soft); }
+  .stat-row b { font-family: var(--font-mono); font-size: var(--fs-30); line-height: 1; font-weight: 600; letter-spacing: -.03em; }
+  .stat-row span { font-size: var(--fs-11); color: var(--muted); }
+  .stat-row .sep { flex: 1; }
+  .stat-row .goal { font-size: var(--fs-11); color: var(--muted); }
+  .timeline { margin-top: 6px; }
+  .tl { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--line-soft); font-size: var(--fs-11); }
+  .tl time { width: 38px; font-family: var(--font-mono); color: var(--muted); }
+  .tl .bar { width: 6px; height: 22px; border-radius: var(--r-4); background: var(--primary-soft); flex: 0 0 auto; }
+  .tl .bar.done { background: var(--teal); }
+  .tl .bar.break { background: var(--line-strong); }
+  .tl .name { flex: 1; min-width: 0; font-size: var(--fs-12); color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tl .len { font-family: var(--font-mono); color: var(--muted); }
+  .settings-mini { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
+  .set-line { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 5px 0; font-size: var(--fs-11); color: var(--muted); }
+  .set-line b { font-weight: 600; color: var(--text-2); }
+  .side-note { margin-top: 16px; padding: 10px 12px; border-radius: var(--r-8); background: var(--primary-soft); font-size: var(--fs-11); line-height: 1.65; color: var(--primary-deep); }
+  .side-note b { font-weight: 650; }
+</style>
+</head>
+<body>
+<script src="sprite.js"></script>
+<script src="sprite-pages.js"></script>
+<div class="app">
+  <header class="topbar">
+    <div class="wrap top-in">
+      <a class="brand" href="b2-sunrise.html"><img src="brand-teal.svg" alt=""><span>几件事</span><span class="sep"></span><small>本地数据</small></a>
+      <div class="top-right">
+        <button class="ghost-search"><svg class="i"><use href="#i-search"/></svg>搜索<kbd>Ctrl K</kbd></button>
+        <button class="icon-btn" aria-label="通知"><svg class="i"><use href="#i-bell"/></svg><span class="badge">7</span></button>
+        <a class="icon-btn" href="b2-dark.html" aria-label="切换深色"><svg class="i"><use href="#i-moon"/></svg></a>
+        <a class="icon-btn" href="page-settings.html" aria-label="设置"><svg class="i"><use href="#i-gear"/></svg></a>
+        <div class="win-div"></div>
+        <div class="win-controls">
+          <button class="win-btn" aria-label="最小化"><svg class="i"><use href="#i-win-min"/></svg></button>
+          <button class="win-btn" aria-label="最大化"><svg class="i"><use href="#i-win-max"/></svg></button>
+          <button class="win-btn close" aria-label="关闭"><svg class="i"><use href="#i-win-close"/></svg></button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap page">
+    <header class="page-head">
+      <a class="back" href="b2-sunrise.html" title="返回首页" aria-label="返回首页"><svg class="i"><use href="#i-back"/></svg></a>
+      <div class="ph-main">
+        <div class="crumb"><a href="b2-sunrise.html">首页</a><span class="sl">/</span><span>番茄钟</span></div>
+        <h1>番茄钟</h1>
+        <p class="ph-meta"><span>第 <b>3</b> 轮 · 今日 <b>3</b> 个番茄</span><span class="dot"></span><span>专注 25 分钟 / 短休 5 分钟</span></p>
+      </div>
+      <div class="ph-actions">
+        <button class="btn btn-ghost btn-sm"><svg class="i"><use href="#i-target"/></svg>全屏专注</button>
+        <button class="btn btn-ghost btn-sm"><svg class="i"><use href="#i-gear"/></svg>设置</button>
+      </div>
+    </header>
+
+    <div class="body">
+      <section class="focus">
+        <span class="phase"><span class="dot"></span>专注中 · 43%</span>
+        <div class="ring" role="img" aria-label="本轮专注进度 43%">
+          <div class="ring-face">
+            <div class="time">18:42</div>
+            <div class="state">FOCUS · ROUND 3</div>
+          </div>
+        </div>
+        <div class="task-line">当前任务 <b>整理项目周报</b><a class="lnk" href="#">切换任务 <svg class="i"><use href="#i-chev-down"/></svg></a></div>
+        <div class="actions">
+          <button class="btn"><svg class="i"><use href="#i-pause"/></svg>暂停</button>
+          <button class="btn btn-ghost">放弃本轮</button>
+        </div>
+        <div class="round-note">
+          <span>今日节奏</span>
+          <span class="pips"><i class="on"></i><i class="on"></i><i class="now"></i><i></i></span>
+          <span>第 4 轮结束后进入长休</span>
+        </div>
+      </section>
+
+      <aside class="side">
+        <div class="side-in">
+          <div class="side-h"><span>今日统计</span><span class="lnk">本周</span></div>
+          <div class="stat-row"><b>3</b><span>个番茄</span><span class="sep"></span><span class="goal">目标 4 个</span></div>
+          <div class="stat-row"><b>75</b><span>分钟专注</span><span class="sep"></span><span class="goal">上次 09:41</span></div>
+
+          <div class="timeline">
+            <div class="side-h" style="margin-top:14px"><span>今日记录</span><span class="lnk">全部</span></div>
+            <div class="tl"><time>09:41</time><span class="bar done"></span><span class="name">回复客户邮件</span><span class="len">25m</span></div>
+            <div class="tl"><time>10:12</time><span class="bar break"></span><span class="name">短休</span><span class="len">5m</span></div>
+            <div class="tl"><time>10:20</time><span class="bar done"></span><span class="name">项目评审准备</span><span class="len">25m</span></div>
+            <div class="tl"><time>10:51</time><span class="bar break"></span><span class="name">短休</span><span class="len">5m</span></div>
+            <div class="tl"><time>11:02</time><span class="bar done"></span><span class="name">整理项目周报</span><span class="len">25m</span></div>
+            <div class="tl"><time>11:31</time><span class="bar"></span><span class="name">整理项目周报</span><span class="len">进行中</span></div>
+          </div>
+
+          <div class="settings-mini">
+            <div class="side-h"><span>当前设置</span><span class="lnk">调整</span></div>
+            <div class="set-line"><span>专注时长</span><b>25 分钟</b></div>
+            <div class="set-line"><span>短休 / 长休</span><b>5 / 15 分钟</b></div>
+            <div class="set-line"><span>长休间隔</span><b>每 4 轮</b></div>
+            <div class="set-line"><span>完成提示音</span><b>开</b></div>
+          </div>
+
+          <div class="side-note"><b>不会丢状态</b>：关闭页面或切到其他模块，计时继续；重新打开时从上次的剩余时间接着走。</div>
+        </div>
+      </aside>
+    </div>
+  </main>
+</div>
+</body>
+</html>

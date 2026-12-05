@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>方案 B2 · 晨间简报（暖阳）</title>
+<meta name="dsh-design" content="desktop 1440x900">
+<link rel="stylesheet" href="mock-base.css">
+<style>
+  .theme-b {
+    --bg: #fdf8f0; --text: #1b1610; --muted: #6f6458;
+    --line: #e9ddcb; --line-soft: #f1e7d9; --line-strong: #dccbb4;
+    --chip: #f4eadc; --track: #eee2d2; --hover: #f4eadc; --field: #f7eee2;
+    --primary: #c4441d; --primary-deep: #a13714; --on-primary: #fffaf4;
+    --accent: #e8593a; --accent-ink: #b93c1c; --teal: #0e7a6a;
+    --sun: #d97706; --warn: #a86100; --alert: #b42318;
+    --check-line: #c3b19b; --surface: #fffaf3;
+    --wx-bg: #fbe6d2; --wx-icon: #d97706;
+    background: var(--bg); color: var(--text);
+  }
+  .theme-b .topbar { height: 50px; background: transparent; }
+  .wrap { width: 1240px; margin: 0 auto; }
+  .top-in { display: flex; align-items: center; gap: 10px; height: 50px; }
+  .theme-b .brand { font-size: 13.5px; font-weight: 650; }
+  .theme-b .brand img { width: 24px; height: 24px; }
+  .theme-b .brand .sep { width: 1px; height: 12px; background: var(--line); margin: 0 4px; }
+  .theme-b .brand small { font-size: 11px; letter-spacing: .02em; opacity: .62; }
+  .theme-b .top-right { margin-left: auto; }
+  .theme-b .icon-btn { width: 32px; height: 32px; border-radius: 7px; }
+  .theme-b .icon-btn .badge { border-color: var(--bg); }
+  .ghost-search { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 9px; border-radius: 7px; font-size: 12px; color: var(--muted); }
+  .ghost-search:hover { background: var(--hover); color: var(--text); }
+  .ghost-search kbd { font: inherit; font-size: 11px; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 1px 4px; }
+  .theme-b .win-controls { margin-left: 2px; }
+  .theme-b .win-div { width: 1px; height: 18px; background: var(--line); margin: 0 6px; }
+
+  .b-content { flex: 1; min-height: 0; padding-top: 10px; padding-bottom: 20px; display: flex; flex-direction: column; }
+  .masthead { height: 116px; display: flex; align-items: flex-end; gap: 26px; padding-bottom: 9px; }
+  .clock { font-size: 78px; line-height: .84; font-weight: 300; letter-spacing: -2.5px; color: var(--text); white-space: nowrap; }
+  .mh-main { padding: 0 0 7px 26px; border-left: 1px solid var(--line); max-width: 560px; }
+  .mh-date { display: flex; align-items: center; gap: 10px; font-size: 12px; font-weight: 600; letter-spacing: .04em; color: var(--muted); }
+  .mh-wx { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 8px; border-radius: 999px; background: var(--wx-bg); color: var(--text); font-size: 11.5px; font-weight: 500; letter-spacing: 0; }
+  .mh-wx svg.i { width: 14px; height: 14px; color: var(--wx-icon); }
+  .mh-wx b { font-size: 12.5px; font-weight: 700; color: var(--text); }
+  .mh-wx a { display: inline-flex; align-items: center; gap: 6px; min-height: 24px; }
+  .mh-wx a span { color: var(--muted); font-weight: 500; }
+  .mh-sum { margin-top: 5px; font-size: 13px; line-height: 1.6; color: var(--text); }
+  .mh-sum b { font-weight: 650; }
+  .mh-actions { margin-left: auto; display: flex; align-items: center; gap: 20px; padding-bottom: 4px; }
+  .mh-link { display: inline-flex; align-items: center; gap: 3px; padding: 3px 0; margin: -3px 0; font-size: 12px; color: var(--muted); }
+  .mh-link:hover { color: var(--text); }
+  .mh-link svg.i { width: 13px; height: 13px; }
+  .b-btn:hover { background: var(--primary-deep); }
+  .b-btn { display: inline-flex; align-items: center; gap: 5px; height: 34px; padding: 0 14px; border-radius: 8px; background: var(--primary); color: var(--on-primary); font-size: 12px; font-weight: 600; }
+  .b-btn svg.i { width: 14px; height: 14px; }
+
+  .brief { flex: 1; min-height: 0; display: grid; gap: 18px 28px; grid-template-columns: repeat(12, minmax(0,1fr)); grid-template-rows: 252px 196px 196px; }
+  .sec { position: relative; border-top: 1px solid var(--line-strong); padding-top: 12px; padding-bottom: 20px; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  .sec-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; height: 22px; flex: 0 0 auto; }
+  .sec-h h2 { display: flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 650; letter-spacing: .02em; }
+  .sec-h h2 svg.i { width: 14px; height: 14px; color: var(--muted); }
+  .sec-h h2 span { font-size: 11px; font-weight: 500; color: var(--muted); }
+  .theme-b .more { font-size: 11.5px; color: var(--muted); }
+  .theme-b .more:hover { color: var(--primary); }
+  .s-schedule { grid-column: 1 / 7; grid-row: 1; }
+  .s-todo { grid-column: 7 / 13; grid-row: 1; }
+  .s-project { grid-column: 5 / 9; grid-row: 2; }
+  .s-pomodoro { grid-column: 9 / 13; grid-row: 2; }
+  .s-feed { grid-column: 1 / 5; grid-row: 2; }
+  .s-mail { grid-column: 1 / 7; grid-row: 3; }
+  .s-notice { grid-column: 7 / 13; grid-row: 3; }
+
+  /* 日程 */
+  .b-tl { flex: 1; min-height: 0; margin-top: 4px; display: flex; flex-direction: column; }
+  .b-tl li { flex: 1; display: grid; grid-template-columns: 46px minmax(0,1fr) auto; align-items: center; gap: 14px; border-bottom: 1px solid var(--line-soft); }
+  .b-tl li:last-child { border-bottom: 0; }
+  .b-tl time { font-size: 12px; font-weight: 600; color: var(--text); }
+  .b-tl h3 { font-size: 13px; font-weight: 600; }
+  .b-tl p { margin-top: 1px; font-size: 11px; color: var(--muted); }
+  .st { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: var(--muted); white-space: nowrap; }
+  .st i { width: 5px; height: 5px; border-radius: 50%; background: var(--muted); }
+  .st.live { color: var(--teal); }
+  .st.live i { background: var(--teal); }
+  .st.next { color: var(--accent-ink); }
+  .st.next i { background: var(--accent); }
+  .b-foot { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: space-between; gap: 10px; height: 19px; align-items: center; font-size: 10.5px; color: var(--muted); }
+  .b-foot b { color: var(--text); font-weight: 600; }
+
+  /* 天气 */
+  .b-wx { flex: 1; min-height: 0; display: flex; flex-direction: column; padding-top: 3px; }
+  .b-wx-top { display: flex; align-items: flex-start; gap: 16px; }
+  .b-wx-temp { font-size: 54px; line-height: .86; font-weight: 300; letter-spacing: -2px; }
+  .b-wx-temp sup { font-size: 22px; vertical-align: top; position: relative; top: 3px; }
+  .b-wx-cond { margin-top: 2px; font-size: 14px; font-weight: 650; }
+  .b-wx-feel { margin-top: 2px; font-size: 10.5px; color: var(--muted); }
+  .b-wx-loc { margin-left: auto; display: inline-flex; align-items: center; gap: 3px; font-size: 10.5px; color: var(--muted); }
+  .b-wx-loc svg.i { width: 11px; height: 11px; }
+  .b-wx-facts { display: flex; margin-top: auto; padding: 11px 0; border-top: 1px solid var(--line-soft); border-bottom: 1px solid var(--line-soft); }
+  .b-wx-facts div { flex: 1; padding-left: 14px; border-left: 1px solid var(--line-soft); }
+  .b-wx-facts div:first-child { padding-left: 0; border-left: 0; }
+  .b-wx-facts span { display: block; font-size: 9.5px; color: var(--muted); }
+  .b-wx-facts b { display: block; margin-top: 1px; font-size: 12px; font-weight: 600; }
+  .b-wx-next { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 9px; font-size: 10.5px; color: var(--muted); }
+  .b-wx-next b { font-size: 11.5px; font-weight: 600; color: var(--text); }
+
+  /* 待办 */
+  .b-todo { flex: 1; min-height: 0; margin-top: 3px; }
+  .b-todo li { display: flex; align-items: center; gap: 8px; height: 38px; border-bottom: 1px solid var(--line-soft); }
+  .b-todo li:last-child { border-bottom: 0; }
+  .b-todo .t { flex: 1; min-width: 0; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .b-todo time { font-size: 10px; color: var(--muted); white-space: nowrap; }
+  .b-todo .hi { color: var(--warn); font-size: 10px; font-weight: 600; }
+  .b-todo li.done .t { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--check-line); }
+  .theme-b .check { width: 15px; height: 15px; border-radius: 4px; border-width: 1px; }
+  .theme-b .check.done { background: var(--teal); border-color: var(--teal); color: #fff; }
+
+  /* 项目 */
+  .b-proj { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: 17px; margin-top: 2px; }
+  .b-proj .row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+  .b-proj h3 { font-size: 12px; font-weight: 600; }
+  .b-proj .pct { font-size: 12px; font-weight: 600; color: var(--primary); }
+  .b-proj .bar { height: 4px; margin-top: 6px; }
+  .b-proj p { margin-top: 5px; font-size: 10px; color: var(--muted); }
+
+  /* 番茄 */
+  .b-pomo { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; margin-top: 1px; }
+  .b-ring { position: relative; width: 80px; height: 80px; }
+  .b-ring svg { transform: rotate(-90deg); display: block; }
+  .b-ring .track { stroke: var(--track); }
+  .b-ring .prog { stroke: var(--primary); stroke-linecap: round; }
+  .b-ring .txt { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .b-ring .txt b { font-size: 17px; font-weight: 500; letter-spacing: .3px; line-height: 1; }
+  .b-ring .txt span { margin-top: 3px; font-size: 9px; color: var(--muted); }
+  .b-pomo .task { margin-top: 7px; font-size: 10.5px; color: var(--muted); }
+  .b-pomo .task b { color: var(--text); font-weight: 600; }
+  .b-pomo .act { display: inline-flex; align-items: center; justify-content: center; gap: 5px; margin-top: 7px; height: 28px; padding: 0 18px; border: 0; border-radius: 7px; background: var(--primary); color: var(--on-primary); font-size: 11px; font-weight: 600; cursor: pointer; }
+  .b-pomo .act:hover { background: var(--primary-deep); }
+  .b-pomo .act svg.i { width: 12px; height: 12px; }
+  .b-pomo .pips { display: inline-flex; gap: 3px; margin-top: 7px; }
+  .b-pomo .pips i { width: 4px; height: 4px; border-radius: 50%; background: var(--primary); }
+  .b-pomo .pips i.off { background: var(--track); }
+
+  /* 信息流 */
+  .b-feed { flex: 1; min-height: 0; margin-top: 3px; }
+  .b-feed li { display: flex; gap: 8px; align-items: flex-start; padding: 7px 0; border-bottom: 1px solid var(--line-soft); }
+  .b-feed li:last-child { border-bottom: 0; }
+  .b-feed .unread { width: 4px; height: 4px; margin-top: 7px; border-radius: 50%; background: var(--accent); flex: 0 0 auto; }
+  .b-feed h3 { font-size: 12px; font-weight: 600; line-height: 1.45; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .b-feed p { margin-top: 1px; font-size: 10px; color: var(--muted); }
+
+  /* 邮件 */
+  .b-mail { flex: 1; min-height: 0; margin-top: 3px; }
+  .b-mail li { display: flex; align-items: center; gap: 8px; height: 43px; border-bottom: 1px solid var(--line-soft); }
+  .b-mail li:last-child { border-bottom: 0; }
+  .b-mail .avatar { width: 24px; height: 24px; font-size: 9.5px; background: #eae4d9; color: #6b6154; }
+  .b-mail .body { flex: 1; min-width: 0; }
+  .b-mail h3 { font-size: 11.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .b-mail p { font-size: 10px; color: var(--muted); }
+  .b-mail time { font-size: 9.5px; color: var(--muted); white-space: nowrap; }
+
+  /* 通知 */
+  .b-notice { flex: 0 0 auto; margin-top: 3px; }
+  .b-mail { flex: 0 0 auto; }
+  .b-notice li { display: flex; align-items: center; gap: 8px; height: 43px; border-bottom: 1px solid var(--line-soft); }
+  .b-notice li:last-child { border-bottom: 0; }
+  .b-notice .nd { width: 5px; height: 5px; border-radius: 50%; background: var(--alert); flex: 0 0 auto; }
+  .b-notice .nd.green { background: var(--teal); }
+  .b-notice .nd.blue { background: #45658e; }
+  .b-notice .body { flex: 1; min-width: 0; }
+  .b-notice h3 { font-size: 11.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .b-notice p { font-size: 11px; color: var(--muted); }
+  .b-notice time { font-size: 11px; color: var(--muted); white-space: nowrap; }
+</style>
+</head>
+<body>
+<script src="sprite.js"></script>
+<div class="app theme-b">
+  <header class="topbar">
+    <div class="wrap top-in">
+      <div class="brand"><img src="brand-teal.svg" alt=""><span>几件事</span><span class="sep"></span><small>本地数据</small></div>
+      <div class="top-right">
+        <button class="ghost-search"><svg class="i"><use href="#i-search"/></svg>搜索<kbd>Ctrl K</kbd></button>
+        <button class="icon-btn"><svg class="i"><use href="#i-bell"/></svg><span class="badge">7</span></button>
+        <button class="icon-btn"><svg class="i"><use href="#i-moon"/></svg></button>
+        <button class="icon-btn"><svg class="i"><use href="#i-gear"/></svg></button>
+        <div class="win-div"></div>
+        <div class="win-controls">
+          <button class="win-btn"><svg class="i"><use href="#i-win-min"/></svg></button>
+          <button class="win-btn"><svg class="i"><use href="#i-win-max"/></svg></button>
+          <button class="win-btn close"><svg class="i"><use href="#i-win-close"/></svg></button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="b-content wrap">
+    <section class="masthead">
+      <div class="clock num">09:41</div>
+      <div class="mh-main">
+        <h1 class="mh-date"><span>12 月 6 日 · 星期六</span><span class="mh-wx"><a href="page-weather.html" style="color:inherit;text-decoration:none"><svg class="i"><use href="#i-partly"/></svg><span>南海</span><b class="num">21°</b><span>多云</span></a></span></h1>
+        <p class="mh-sum">今天有 <b>3</b> 个日程、<b>6</b> 项待办。14:00 需求评审，16:00 前回复客户邮件。</p>
+      </div>
+      <div class="mh-actions">
+        <a class="mh-link" href="page-reports.html"><svg class="i"><use href="#i-file-md"/></svg>本周报告</a>
+        <button class="b-btn"><svg class="i"><use href="#i-plus"/></svg>快速添加</button>
+      </div>
+    </section>
+
+    <section class="brief">
+      <article class="sec s-schedule">
+        <header class="sec-h">
+          <h2><svg class="i"><use href="#i-cal"/></svg>今日日程 <span>3</span></h2>
+          <a class="more" href="page-schedule.html">更多<svg class="i"><use href="#i-chev"/></svg></a>
+        </header>
+        <ul class="b-tl">
+          <li><time>09:30</time><div><h3>项目周会</h3><p>会议室 A · 60 分钟</p></div><span class="st live"><i></i>进行中</span></li>
+          <li><time>14:00</time><div><h3>需求评审</h3><p>线上会议 · 45 分钟</p></div><span class="st next"><i></i>还有 4 小时</span></li>
+          <li><time>19:30</time><div><h3>健身训练</h3><p>附近健身房 · 60 分钟</p></div><span class="st"><i></i>待开始</span></li>
+        </ul>
+        <div class="b-foot"><span>下一个 <b>14:00 需求评审</b></span><span>今日 2 小时 45 分</span></div>
+      </article>
+
+
+      <article class="sec s-todo">
+        <header class="sec-h">
+          <h2><svg class="i"><use href="#i-check"/></svg>今日待办 <span>6</span></h2>
+          <a class="more" href="page-todo.html">更多<svg class="i"><use href="#i-chev"/></svg></a>
+        </header>
+        <ul class="b-todo">
+          <li><span class="check"></span><span class="t">回复客户邮件</span><span class="hi">高</span><time>16:00</time></li>
+          <li><span class="check"></span><span class="t">整理项目周报</span><time>18:30</time></li>
+          <li class="done"><span class="check done"><svg class="i"><use href="#i-check"/></svg></span><span class="t">取顺丰快递</span><time>08:20</time></li>
+          <li><span class="check"></span><span class="t">阅读稍后读文章</span><time>今晚</time></li>
+          <li><span class="check"></span><span class="t">备份手机照片到 NAS</span><time>21:00</time></li>
+        </ul>
+        <div class="b-foot"><span>已完成 <b>2</b> / 6</span><span>逾期 1</span></div>
+      </article>
+
+      <article class="sec s-project">
+        <header class="sec-h">
+          <h2><svg class="i"><use href="#i-board"/></svg>项目 <span>2</span></h2>
+          <a class="more" href="page-projects.html">更多<svg class="i"><use href="#i-chev"/></svg></a>
+        </header>
+        <div class="b-proj">
+          <div>
+            <div class="row"><h3>新版官网改版</h3><span class="pct num">68%</span></div>
+            <div class="bar"><i style="width:68%"></i></div>
+            <p>12 月 18 日交付 · 3 个任务待办</p>
+          </div>
+          <div>
+            <div class="row"><h3>个人知识库</h3><span class="pct num">42%</span></div>
+            <div class="bar"><i style="width:42%"></i></div>
+            <p>本周新增 5 篇 · 12 月 30 日</p>
+          </div>
+        </div>
+        <div class="b-foot"><span>本周完成 <b>7</b> 个任务</span><span>2 个进行中</span></div>
+      </article>
+
+      <article class="sec s-pomodoro">
+        <header class="sec-h">
+          <h2><svg class="i"><use href="#i-timer"/></svg>番茄钟</h2>
+          <a class="more" href="page-pomodoro.html">更多<svg class="i"><use href="#i-chev"/></svg></a>
+        </header>
+        <div class="b-pomo">
+          <div class="b-ring">
+            <svg width="80" height="80" viewBox="0 0 80 80">
+              <circle class="track" cx="40" cy="40" r="33" fill="none" stroke-width="5"/>
+              <circle class="prog" cx="40" cy="40" r="33" fill="none" stroke-width="5" stroke-dasharray="207" stroke-dashoffset="66"/>
+            </svg>
+            <div class="txt"><b class="num">18:42</b><span>专注中</span></div>
+          </div>
+          <div class="task">当前任务 <b>整理项目周报</b></div>
+          <button class="act"><svg class="i"><use href="#i-pause"/></svg>暂停</button>
+        </div>
+        <div class="b-foot"><span>第 3 轮</span><span>今日 3 个番茄</span></div>
+      </article>
+
+      <article class="sec s-feed">
+        <header class="sec-h">
+          <h2><svg class="i"><use href="#i-rss"/></svg>信息流 <span>12</span></h2>
+          <a class="more" href="page-feed.html">更多<svg class="i"><use href="#i-chev"/></svg></a>
+        </header>
+        <ul class="b-feed">
+          <li><i class="unread"></i><div><h3>本地优先软件的数据边界设计</h3><p>少数派 · 10 分钟前</p></div></li>
+          <li><i class="unread"></i><div><h3>RSS 阅读工作流：从收集到归档</h3><p>独立博客 · 1 小时前</p></div></li>
+          <li><i class="unread"></i><div><h3>桌面效率工具的十二条交互准则</h3><p>设计周刊 · 2 小时前</p></div></li>
+        </ul>
+        <div class="b-foot"><span>本周已读 <b>18</b> 篇</span><span>未读 12</span></div>
+      </article>
+
+      <article class="sec s-mail">
+        <header class="sec-h">
+          <h2><svg class="i"><use href="#i-mail"/></svg>邮件 <span>5</span></h2>
+          <a class="more" href="page-mail.html">更多<svg class="i"><use href="#i-chev"/></svg></a>
+        </header>
+        <ul class="b-mail">
+          <li><span class="avatar">张</span><div class="body"><h3>项目评审会议纪要</h3><p>张伟 · 工作邮箱</p></div><time>09:12</time></li>
+          <li><span class="avatar">李</span><div class="body"><h3>本周需求变更确认</h3><p>李娜 · 工作邮箱</p></div><time>昨天</time></li>
+          <li><span class="avatar">物</span><div class="body"><h3>您的快递已到达驿站</h3><p>物流通知 · 个人邮箱</p></div><time>08:40</time></li>
+        </ul>
+        <div class="b-foot"><span>工作邮箱 <b>2</b> 封重要未读</span><span>还有 2 封</span></div>
+      </article>
+
+      <article class="sec s-notice">
+        <header class="sec-h">
+          <h2><svg class="i"><use href="#i-bell"/></svg>通知 <span>3</span></h2>
+          <a class="more" href="page-notice.html">更多<svg class="i"><use href="#i-chev"/></svg></a>
+        </header>
+        <ul class="b-notice">
+          <li><i class="nd"></i><div class="body"><h3>项目周会已开始</h3><p>会议室 A · 日程提醒</p></div><time>09:30</time></li>
+          <li><i class="nd green"></i><div class="body"><h3>回复客户邮件</h3><p>今天 16:00 截止 · 待办提醒</p></div><time>09:20</time></li>
+          <li><i class="nd blue"></i><div class="body"><h3>工作邮箱有 2 封重要未读</h3><p>来自张伟、李娜</p></div><time>08:12</time></li>
+        </ul>
+        <div class="b-foot"><span>今天 <b>3</b> 条未读</span><span>共 7 条</span></div>
+      </article>
+    </section>
+  </main>
+</div>
+</body>
+</html>

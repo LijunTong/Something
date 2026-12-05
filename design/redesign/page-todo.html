@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<title>待办 · 几件事</title>
+<meta name="dsh-design" content="desktop 1440x900">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="pages.css">
+<style>
+  .page { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .page-head { padding-top: 20px; padding-bottom: 14px; }
+  .td-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 336px; gap: 40px; padding-top: 14px; }
+  .td-main { min-width: 0; display: flex; flex-direction: column; }
+  .quick { display: flex; align-items: center; gap: var(--sp-2); padding: 2px 0 10px; border-bottom: 1px solid var(--line); }
+  .quick .input { height: 40px; background: var(--surface); }
+  .quick .kbd { flex: 0 0 auto; }
+  .quick .hint { font-size: var(--fs-11); color: var(--muted); white-space: nowrap; }
+  .bar { display: flex; align-items: center; gap: var(--sp-2); padding: 8px 0; }
+  .tabs { flex: 1; gap: var(--sp-5); border-bottom: 0; }
+  .tabs a { height: 32px; }
+  .tabs a[aria-current="page"]::after { display: none; }
+  .tabs a[aria-current="page"] { color: var(--primary); }
+  .chips { display: flex; align-items: center; gap: 6px; }
+  .chip { height: 26px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--r-full); font-size: var(--fs-11); color: var(--muted); background: transparent; }
+  .chip:hover { border-color: var(--line-strong); color: var(--text); }
+  .chip[aria-pressed="true"] { border-color: var(--primary); color: var(--primary-deep); background: var(--primary-soft); font-weight: 650; }
+  .subbar { display: flex; align-items: center; gap: var(--sp-2); padding: 4px 0 8px; border-bottom: 1px solid var(--line); }
+  .subbar .meta-line { flex: 1; }
+  .group { padding-top: 12px; }
+  .group + .group { margin-top: 4px; }
+  .group-h { display: flex; align-items: center; gap: 8px; padding-bottom: 4px; }
+  .group-h h3 { font-size: var(--fs-11); font-weight: 650; letter-spacing: .05em; color: var(--muted); }
+  .group-h .n { font-family: var(--font-mono); font-size: var(--fs-11); color: var(--faint); }
+  .group-h .ln { flex: 1; height: 1px; background: var(--line-soft); }
+  .task { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 4px; border-bottom: 1px solid var(--line-soft); }
+  .task:hover { background: var(--hover); }
+  .check { width: 24px; height: 24px; flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; border: 1.5px solid var(--line-strong); border-radius: 6px; color: transparent; background: transparent; }
+  .check:hover { border-color: var(--primary); }
+  .check svg.i { width: 12px; height: 12px; }
+  .task.done .check { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+  .task .t-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .task .t-title { font-size: var(--fs-13); color: var(--text); }
+  .task.done .t-title { color: var(--muted); text-decoration: line-through; }
+  .task .t-meta { display: flex; align-items: center; gap: 6px; font-size: var(--fs-11); color: var(--muted); }
+  .task .t-meta svg.i { width: 12px; height: 12px; }
+  .task .t-side { display: flex; align-items: center; gap: 10px; flex: 0 0 auto; }
+  .task .t-side .time { font-family: var(--font-mono); font-size: var(--fs-11); color: var(--muted); }
+  .task .t-side .time.hot { color: var(--alert); }
+  .prio { display: inline-flex; align-items: center; gap: 3px; font-size: var(--fs-11); font-weight: 600; }
+  .prio svg.i { width: 11px; height: 11px; }
+  .prio.high { color: var(--alert); }
+  .prio.mid { color: var(--accent-ink); }
+  .prio.low { color: var(--muted); }
+  .task .more { width: 26px; height: 26px; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--r-6); color: var(--faint); opacity: 0; }
+  .task:hover .more { opacity: 1; }
+  .task .more:hover { background: var(--hover); color: var(--text); }
+
+  .side { border-left: 1px solid var(--line); padding-left: 26px; }
+  .side-in { position: sticky; top: 66px; }
+  .side-h { display: flex; align-items: center; justify-content: space-between; font-size: var(--fs-10); font-weight: 650; letter-spacing: .08em; color: var(--muted); }
+  .lists { margin-top: 6px; }
+  .list-row { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 8px; margin: 0 -8px; border-radius: var(--r-6); font-size: var(--fs-12); color: var(--text-2); }
+  .list-row:hover { background: var(--hover); }
+  .list-row.on { background: var(--primary-soft); color: var(--primary-deep); font-weight: 600; }
+  .list-row svg.i { width: 14px; height: 14px; color: var(--muted); }
+  .list-row.on svg.i { color: var(--primary-deep); }
+  .list-row .n { margin-left: auto; font-family: var(--font-mono); font-size: var(--fs-11); color: var(--muted); }
+  .summary { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--line); }
+  .sum-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 16px; margin-top: 10px; }
+  .sum-cell .v { font-family: var(--font-mono); font-size: var(--fs-21); line-height: 1.1; font-weight: 600; letter-spacing: -.02em; }
+  .sum-cell .k { margin-top: 2px; font-size: var(--fs-11); color: var(--muted); }
+  .sum-cell .v.hot { color: var(--alert); }
+  .side-note { margin-top: 16px; padding: 10px 12px; border-radius: var(--r-8); background: var(--primary-soft); font-size: var(--fs-11); line-height: 1.65; color: var(--primary-deep); }
+  .side-note b { font-weight: 650; }
+  .batchbar { display: flex; align-items: center; gap: 8px; padding: 6px 10px; margin-top: 8px; border: 1px solid var(--line); border-radius: var(--r-8); background: var(--surface); }
+  .batchbar .help { flex: 1; }
+</style>
+</head>
+<body>
+<script src="sprite.js"></script>
+<script src="sprite-pages.js"></script>
+<div class="app">
+  <header class="topbar">
+    <div class="wrap top-in">
+      <a class="brand" href="b2-sunrise.html"><img src="brand-teal.svg" alt=""><span>几件事</span><span class="sep"></span><small>本地数据</small></a>
+      <div class="top-right">
+        <button class="ghost-search"><svg class="i"><use href="#i-search"/></svg>搜索<kbd>Ctrl K</kbd></button>
+        <button class="icon-btn" aria-label="通知"><svg class="i"><use href="#i-bell"/></svg><span class="badge">7</span></button>
+        <a class="icon-btn" href="b2-dark.html" aria-label="切换深色"><svg class="i"><use href="#i-moon"/></svg></a>
+        <a class="icon-btn" href="page-settings.html" aria-label="设置"><svg class="i"><use href="#i-gear"/></svg></a>
+        <div class="win-div"></div>
+        <div class="win-controls">
+          <button class="win-btn" aria-label="最小化"><svg class="i"><use href="#i-win-min"/></svg></button>
+          <button class="win-btn" aria-label="最大化"><svg class="i"><use href="#i-win-max"/></svg></button>
+          <button class="win-btn close" aria-label="关闭"><svg class="i"><use href="#i-win-close"/></svg></button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap page">
+    <header class="page-head">
+      <a class="back" href="b2-sunrise.html" title="返回首页" aria-label="返回首页"><svg class="i"><use href="#i-back"/></svg></a>
+      <div class="ph-main">
+        <div class="crumb"><a href="b2-sunrise.html">首页</a><span class="sl">/</span><span>待办</span></div>
+        <h1>待办</h1>
+        <p class="ph-meta"><span><b>6</b> 项未完成</span><span class="dot"></span><span>今日已完成 2 项</span><span class="dot"></span><span>逾期 1 项</span></p>
+      </div>
+      <div class="ph-actions">
+        <button class="btn btn-ghost btn-sm"><svg class="i"><use href="#i-list"/></svg>清单管理</button>
+        <button class="btn btn-sm"><svg class="i"><use href="#i-plus"/></svg>新建任务</button>
+      </div>
+    </header>
+
+    <div class="td-body">
+      <section class="td-main">
+        <div class="quick">
+          <div class="input-icon" style="flex:1">
+            <svg class="i"><use href="#i-plus"/></svg>
+            <input class="input" placeholder="快速添加任务，回车即可创建">
+          </div>
+          <span class="hint">今天</span>
+          <span class="kbd">Enter</span>
+        </div>
+
+        <div class="bar">
+          <nav class="tabs" aria-label="任务视图">
+            <a href="#" aria-current="page">全部 <span class="count">6</span></a>
+            <a href="#">今天</a>
+            <a href="#">即将到期</a>
+            <a href="#">已完成</a>
+          </nav>
+          <span class="help">摘要</span>
+        </div>
+
+        <div class="subbar">
+          <div class="chips">
+            <button class="chip" aria-pressed="true">全部</button>
+            <button class="chip">工作</button>
+            <button class="chip">个人</button>
+            <button class="chip">紧急</button>
+          </div>
+          <div class="meta-line" style="justify-content:flex-end">按截止时间排序 <svg class="i" style="width:12px;height:12px"><use href="#i-chev-down"/></svg></div>
+          <button class="btn btn-ghost btn-sm">批量</button>
+        </div>
+
+        <div class="group">
+          <div class="group-h"><h3>今天</h3><span class="n">4</span><span class="ln"></span><span class="meta-line">截止 16:00 · 18:30 · 21:00</span></div>
+          <div class="task">
+            <button class="check" aria-label="完成任务"><svg class="i"><use href="#i-check"/></svg></button>
+            <div class="t-main">
+              <span class="t-title">回复客户邮件</span>
+              <span class="t-meta"><span class="tag">工作</span><span>·</span><svg class="i"><use href="#i-clock"/></svg><span>16:00 截止</span></span>
+            </div>
+            <div class="t-side"><span class="prio high"><svg class="i"><use href="#i-flag"/></svg>高</span><span class="time">16:00</span><button class="more" aria-label="更多"><svg class="i"><use href="#i-more-h"/></svg></button></div>
+          </div>
+          <div class="task">
+            <button class="check" aria-label="完成任务"><svg class="i"><use href="#i-check"/></svg></button>
+            <div class="t-main">
+              <span class="t-title">整理项目周报</span>
+              <span class="t-meta"><span class="tag">工作</span><span>·</span><svg class="i"><use href="#i-clock"/></svg><span>18:30 截止</span></span>
+            </div>
+            <div class="t-side"><span class="prio mid"><svg class="i"><use href="#i-flag"/></svg>中</span><span class="time">18:30</span><button class="more" aria-label="更多"><svg class="i"><use href="#i-more-h"/></svg></button></div>
+          </div>
+          <div class="task done">
+            <button class="check" aria-label="已完成"><svg class="i"><use href="#i-check"/></svg></button>
+            <div class="t-main">
+              <span class="t-title">取顺丰快递</span>
+              <span class="t-meta"><span class="tag">个人</span><span>·</span><span>完成于 08:20</span></span>
+            </div>
+            <div class="t-side"><span class="time">08:20</span><button class="more" aria-label="更多"><svg class="i"><use href="#i-more-h"/></svg></button></div>
+          </div>
+          <div class="task">
+            <button class="check" aria-label="完成任务"><svg class="i"><use href="#i-check"/></svg></button>
+            <div class="t-main">
+              <span class="t-title">阅读稍后读文章</span>
+              <span class="t-meta"><span class="tag">个人</span><span>·</span><svg class="i"><use href="#i-clock"/></svg><span>今晚</span></span>
+            </div>
+            <div class="t-side"><span class="prio low"><svg class="i"><use href="#i-flag"/></svg>低</span><span class="time">今晚</span><button class="more" aria-label="更多"><svg class="i"><use href="#i-more-h"/></svg></button></div>
+          </div>
+        </div>
+
+        <div class="group">
+          <div class="group-h"><h3>逾期</h3><span class="n">1</span><span class="ln"></span><span class="meta-line" style="color:var(--alert)">已逾期 1 项</span></div>
+          <div class="task">
+            <button class="check" aria-label="完成任务"><svg class="i"><use href="#i-check"/></svg></button>
+            <div class="t-main">
+              <span class="t-title">备份手机照片到 NAS</span>
+              <span class="t-meta"><span class="tag">个人</span><span>·</span><svg class="i"><use href="#i-clock"/></svg><span>昨天 21:00</span></span>
+            </div>
+            <div class="t-side"><span class="prio high"><svg class="i"><use href="#i-flag"/></svg>高</span><span class="time hot">逾期 1 天</span><button class="more" aria-label="更多"><svg class="i"><use href="#i-more-h"/></svg></button></div>
+          </div>
+        </div>
+
+        <div class="group">
+          <div class="group-h"><h3>稍后</h3><span class="n">1</span><span class="ln"></span></div>
+          <div class="task">
+            <button class="check" aria-label="完成任务"><svg class="i"><use href="#i-check"/></svg></button>
+            <div class="t-main">
+              <span class="t-title">给官网改版写发布说明</span>
+              <span class="t-meta"><span class="tag">工作</span><span>·</span><svg class="i"><use href="#i-calendar-day"/></svg><span>12 月 9 日</span></span>
+            </div>
+            <div class="t-side"><span class="prio low"><svg class="i"><use href="#i-flag"/></svg>低</span><span class="time">12-09</span><button class="more" aria-label="更多"><svg class="i"><use href="#i-more-h"/></svg></button></div>
+          </div>
+        </div>
+
+        <div class="batchbar">
+          <span class="help">勾选任务后可批量完成、改期或删除；「批量」只改变操作方式，不会移动任务。</span>
+          <button class="btn btn-sm btn-ghost">删除所选</button>
+        </div>
+      </section>
+
+      <aside class="side">
+        <div class="side-in">
+          <div class="side-h"><span>清单</span><span class="lnk">全部</span></div>
+          <div class="lists">
+            <a class="list-row on" href="#"><svg class="i"><use href="#i-inbox"/></svg>收件箱<span class="n">6</span></a>
+            <a class="list-row" href="#"><svg class="i"><use href="#i-folder-open"/></svg>工作<span class="n">4</span></a>
+            <a class="list-row" href="#"><svg class="i"><use href="#i-folder-open"/></svg>个人<span class="n">2</span></a>
+            <a class="list-row" href="#"><svg class="i"><use href="#i-calendar-day"/></svg>今天<span class="n">4</span></a>
+          </div>
+
+          <div class="summary">
+            <div class="side-h"><span>今日摘要</span><span class="lnk">本周</span></div>
+            <div class="sum-grid">
+              <div class="sum-cell"><div class="v">6</div><div class="k">未完成</div></div>
+              <div class="sum-cell"><div class="v">2</div><div class="k">已完成</div></div>
+              <div class="sum-cell"><div class="v hot">1</div><div class="k">已逾期</div></div>
+              <div class="sum-cell"><div class="v">3</div><div class="k">本周完成</div></div>
+            </div>
+          </div>
+
+          <div class="side-note"><b>提示</b>：任务详情沿用右侧抽屉，可添加子任务、备注、开始专注或转为日程；关闭抽屉不改变任何任务状态。</div>
+
+          <div class="summary">
+            <div class="side-h"><span>清单操作</span></div>
+            <div class="lists" style="margin-top:4px">
+              <a class="list-row" href="#"><svg class="i"><use href="#i-edit"/></svg>重命名清单</a>
+              <a class="list-row" href="#"><svg class="i"><use href="#i-archive"/></svg>归档已完成</a>
+              <a class="list-row" href="#"><svg class="i"><use href="#i-trash"/></svg>删除清单</a>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </main>
+</div>
+</body>
+</html>

@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<title>周报 · 几件事</title>
+<meta name="dsh-design" content="desktop 1440x900">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="pages.css">
+<style>
+  .page { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .page-head { padding-top: 20px; padding-bottom: 14px; }
+  .body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 44px; padding-top: 6px; }
+  .report { min-width: 0; display: flex; flex-direction: column; }
+  .report-h { display: flex; align-items: flex-end; gap: 16px; padding: 12px 0 14px; border-bottom: 1px solid var(--line); }
+  .report-h .kicker { font-size: var(--fs-11); font-weight: 650; letter-spacing: .08em; color: var(--primary-deep); }
+  .report-h h2 { margin-top: 5px; font-size: var(--fs-26); font-weight: 650; letter-spacing: -.02em; }
+  .report-h .range { margin-top: 3px; font-size: var(--fs-11); color: var(--muted); }
+  .report-h .ops { margin-left: auto; display: flex; align-items: center; gap: 6px; padding-bottom: 2px; }
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; border-bottom: 1px solid var(--line); }
+  .kpi { padding: 12px 14px 12px 0; border-right: 1px solid var(--line-soft); }
+  .kpi:first-child { padding-left: 0; }
+  .kpi:last-child { border-right: 0; padding-right: 0; }
+  .kpi .v { font-family: var(--font-mono); font-size: var(--fs-26); line-height: 1.1; font-weight: 600; letter-spacing: -.03em; }
+  .kpi .v small { font-size: var(--fs-12); font-weight: 500; color: var(--muted); letter-spacing: 0; }
+  .kpi .k { margin-top: 3px; font-size: var(--fs-11); color: var(--muted); }
+  .kpi .chg { margin-top: 3px; font-size: var(--fs-10); color: var(--teal); }
+  .doc { flex: 1; min-height: 0; overflow: auto; }
+  .sec { padding: 14px 0 12px; border-bottom: 1px solid var(--line-soft); }
+  .sec h3 { display: flex; align-items: center; gap: 7px; font-size: var(--fs-12); font-weight: 650; letter-spacing: .02em; }
+  .sec h3 svg.i { width: 14px; height: 14px; color: var(--muted); }
+  .sec h3 .n { font-family: var(--font-mono); font-size: var(--fs-11); font-weight: 500; color: var(--muted); }
+  .sec ul { margin-top: 7px; display: flex; flex-direction: column; gap: 5px; }
+  .sec li { display: flex; align-items: flex-start; gap: 8px; font-size: var(--fs-12); line-height: 1.7; color: var(--text-2); }
+  .sec li::before { content: ""; width: 4px; height: 4px; margin-top: 8px; border-radius: 50%; background: var(--line-strong); flex: 0 0 auto; }
+  .sec li b { color: var(--text); font-weight: 600; }
+  .sec li .tag { flex: 0 0 auto; margin-top: 2px; }
+  .sec .empty-line { margin-top: 6px; font-size: var(--fs-11); color: var(--muted); }
+
+  .side { border-left: 1px solid var(--line); padding-left: 26px; }
+  .side-in { position: sticky; top: 60px; }
+  .side-h { display: flex; align-items: center; justify-content: space-between; font-size: var(--fs-10); font-weight: 650; letter-spacing: .08em; color: var(--muted); }
+  .hist { margin-top: 4px; }
+  .h-row { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line-soft); font-size: var(--fs-11); }
+  .h-row .wk { flex: 1; color: var(--text-2); }
+  .h-row .dt { font-family: var(--font-mono); color: var(--muted); }
+  .h-row.on .wk { color: var(--primary-deep); font-weight: 650; }
+  .h-row.on { position: relative; }
+  .h-row.on::before { content: ""; position: absolute; left: -12px; top: 8px; bottom: 8px; width: 2px; background: var(--primary); }
+  .note { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
+  .note textarea { margin-top: 8px; height: 92px; width: 100%; padding: 9px 10px; border: 1px solid var(--line); border-radius: var(--r-8); background: var(--field); color: var(--text); font: inherit; font-size: var(--fs-11); line-height: 1.65; resize: none; }
+  .note .foot { display: flex; align-items: center; justify-content: space-between; margin-top: 6px; }
+  .note .foot .help { font-size: var(--fs-10); }
+  .export { margin-top: 14px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-8); background: var(--surface); }
+  .export .line { display: flex; align-items: center; gap: 7px; font-size: var(--fs-11); color: var(--muted); }
+  .export .line svg.i { width: 13px; height: 13px; color: var(--teal); }
+  .export .acts { display: flex; gap: 6px; margin-top: 8px; }
+</style>
+</head>
+<body>
+<script src="sprite.js"></script>
+<script src="sprite-pages.js"></script>
+<div class="app">
+  <header class="topbar">
+    <div class="wrap top-in">
+      <a class="brand" href="b2-sunrise.html"><img src="brand-teal.svg" alt=""><span>几件事</span><span class="sep"></span><small>本地数据</small></a>
+      <div class="top-right">
+        <button class="ghost-search"><svg class="i"><use href="#i-search"/></svg>搜索<kbd>Ctrl K</kbd></button>
+        <button class="icon-btn" aria-label="通知"><svg class="i"><use href="#i-bell"/></svg><span class="badge">7</span></button>
+        <a class="icon-btn" href="b2-dark.html" aria-label="切换深色"><svg class="i"><use href="#i-moon"/></svg></a>
+        <a class="icon-btn" href="page-settings.html" aria-label="设置"><svg class="i"><use href="#i-gear"/></svg></a>
+        <div class="win-div"></div>
+        <div class="win-controls">
+          <button class="win-btn" aria-label="最小化"><svg class="i"><use href="#i-win-min"/></svg></button>
+          <button class="win-btn" aria-label="最大化"><svg class="i"><use href="#i-win-max"/></svg></button>
+          <button class="win-btn close" aria-label="关闭"><svg class="i"><use href="#i-win-close"/></svg></button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap page">
+    <header class="page-head">
+      <a class="back" href="b2-sunrise.html" title="返回首页" aria-label="返回首页"><svg class="i"><use href="#i-back"/></svg></a>
+      <div class="ph-main">
+        <div class="crumb"><a href="b2-sunrise.html">首页</a><span class="sl">/</span><span>周报</span></div>
+        <h1>周报</h1>
+        <p class="ph-meta"><span>第 <b>49</b> 周 · 12 月 1 日至 7 日</span><span class="dot"></span><span>自动汇总 + 手动补充</span><span class="dot"></span><span>本地生成</span></p>
+      </div>
+      <div class="ph-actions">
+        <button class="btn btn-ghost btn-sm"><svg class="i"><use href="#i-refresh"/></svg>重新汇总</button>
+        <button class="btn btn-sm"><svg class="i"><use href="#i-download"/></svg>导出 Markdown</button>
+      </div>
+    </header>
+
+    <div class="body">
+      <section class="report">
+        <div class="report-h">
+          <div>
+            <div class="kicker">WEEKLY REVIEW</div>
+            <h2>把官网改版推进到可评审</h2>
+            <p class="range">12 月 1 日 — 12 月 7 日 · 生成于 09:41</p>
+          </div>
+          <div class="ops">
+            <button class="btn btn-quiet btn-sm"><svg class="i"><use href="#i-copy"/></svg>复制</button>
+            <button class="btn btn-ghost btn-sm"><svg class="i"><use href="#i-external"/></svg>打开文档</button>
+          </div>
+        </div>
+
+        <div class="kpis">
+          <div class="kpi"><div class="v">18<small> 项</small></div><div class="k">本周完成</div><div class="chg">+ 3 项</div></div>
+          <div class="kpi"><div class="v">7<small> 个</small></div><div class="k">番茄专注</div><div class="chg">+ 2 个</div></div>
+          <div class="kpi"><div class="v">4<small> / 6</small></div><div class="k">进行中项目</div><div class="chg">2 个有更新</div></div>
+          <div class="kpi"><div class="v">92<small>%</small></div><div class="k">任务按时率</div><div class="chg">较上周 +6%</div></div>
+        </div>
+
+        <div class="doc">
+          <div class="sec">
+            <h3><svg class="i"><use href="#i-check-circle"/></svg>本周完成 <span class="n">18</span></h3>
+            <ul>
+              <li><b>新版官网改版</b>：完成首页信息架构与 3 个核心页面高保真，评审材料已发出。</li>
+              <li><b>个人知识库</b>：新增 5 篇读书笔记，完成标签体系与检索测试。</li>
+              <li><b>工作流</b>：把周报生成从手动整理改为本地自动汇总，节省约 40 分钟。</li>
+            </ul>
+          </div>
+          <div class="sec">
+            <h3><svg class="i"><use href="#i-play"/></svg>进行中 <span class="n">4</span></h3>
+            <ul>
+              <li><b>官网改版</b>：剩余详情页与移动端适配，目标 12 月 18 日上线。<span class="tag primary">进行中</span></li>
+              <li><b>个人知识库</b>：整理 11 月的项目复盘，预计下周完成。<span class="tag teal">进行中</span></li>
+              <li><b>桌面效率工具调研</b>：已完成归档，结论待同步给团队。</li>
+            </ul>
+          </div>
+          <div class="sec">
+            <h3><svg class="i"><use href="#i-flag"/></svg>风险与卡点 <span class="n">2</span></h3>
+            <ul>
+              <li><b>等待评审反馈</b>：详情页方案依赖 12 月 8 日的评审意见，可能挤压两天排期。</li>
+              <li><b>客户邮件延迟</b>：有 1 封高优先级邮件待回复，已逾期 1 天，需要在今天 16:00 前处理。</li>
+            </ul>
+          </div>
+          <div class="sec" style="border-bottom:0">
+            <h3><svg class="i"><use href="#i-edit"/></svg>手动补充</h3>
+            <ul>
+              <li>下周打算：先把详情页的交互确定，再动视觉；知识库只做录入，不再加功能。</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <aside class="side">
+        <div class="side-in">
+          <div class="side-h"><span>历史报告</span><span class="lnk">全部</span></div>
+          <div class="hist">
+            <a class="h-row on" href="#"><span class="wk">第 49 周 · 官网推进</span><span class="dt">12-07</span></a>
+            <a class="h-row" href="#"><span class="wk">第 48 周 · 知识库启动</span><span class="dt">11-30</span></a>
+            <a class="h-row" href="#"><span class="wk">第 47 周 · 调研收尾</span><span class="dt">11-23</span></a>
+            <a class="h-row" href="#"><span class="wk">第 46 周 · 首页改版</span><span class="dt">11-16</span></a>
+          </div>
+
+          <div class="note">
+            <div class="side-h"><span>手动备注</span><span class="lnk">已保存</span></div>
+            <textarea placeholder="写点自动汇总看不到的东西：卡点、决策、下周打算…（重新汇总不会覆盖这里）">下周先定详情页交互，再动视觉；知识库本周只录入，不加功能。</textarea>
+            <div class="foot"><span class="help">重新汇总不会覆盖手动备注</span><button class="btn btn-sm btn-ghost">保存</button></div>
+          </div>
+
+          <div class="export">
+            <div class="line"><svg class="i"><use href="#i-check-circle"/></svg>已导出 Markdown · 09:42</div>
+            <div class="acts">
+              <button class="btn btn-sm btn-ghost">打开导出目录</button>
+              <button class="btn btn-sm btn-ghost">打开文档</button>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </main>
+</div>
+</body>
+</html>

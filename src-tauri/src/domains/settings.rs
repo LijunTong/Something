@@ -6,7 +6,7 @@ use serde_json::{json, Map, Value};
 
 fn defaults() -> Value {
     json!({
-        "appearance": { "theme": "浅色", "accent": "#0f766e", "font": "中", "sidebarExpand": true },
+        "appearance": { "theme": "浅色", "accent": "#c4441d", "font": "中", "sidebarExpand": true },
         "notify": {
             "inApp": true, "desktop": true, "systemOnlyAway": true,
             "weather": true, "schedule": true, "todo": true,

@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>方案 A · Bento 工作台</title>
+<meta name="dsh-design" content="desktop 1440x900">
+<link rel="stylesheet" href="mock-base.css">
+<style>
+  .theme-a {
+    --bg: #f3f5f8; --surface: #ffffff; --text: #17212b; --muted: #5c6874;
+    --line: #e3e8ee; --line-soft: #eef2f6; --line-strong: #d3dbe3;
+    --chip: #f1f4f7; --track: #edf1f5; --hover: #eef2f6; --field: #edf1f5;
+    --primary: #0f766e; --on-primary: #ffffff; --alert: #c2410c;
+    --check-line: #c3ccd6;
+    background: var(--bg); color: var(--text);
+  }
+  .theme-a .topbar { background: var(--bg); border-bottom: 1px solid var(--line); }
+  .theme-a .search .ph { flex: 1; text-align: left; font-size: 12.5px; color: var(--muted); }
+  .tag.live { background: #e6f2ef; color: #0b5f58; }
+  .content { flex: 1; min-height: 0; padding: 22px 28px 24px; display: flex; flex-direction: column; }
+  .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; }
+  .page-head h1 { font-size: 27px; line-height: 1.15; font-weight: 700; letter-spacing: -.02em; }
+  .page-head .sub { margin-top: 5px; font-size: 12.5px; color: var(--muted); }
+  .page-head .sub b { color: var(--text); font-weight: 600; }
+  .head-actions { display: flex; align-items: center; gap: 18px; padding-bottom: 3px; }
+  .head-link { display: inline-flex; align-items: center; gap: 5px; padding: 3px 0; margin: -3px 0; font-size: 12.5px; font-weight: 600; color: var(--text); }
+  .head-link svg.i { width: 14px; height: 14px; color: var(--muted); }
+  .head-link:hover { color: var(--primary); }
+  .sync { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--muted); }
+  .sync i { width: 6px; height: 6px; border-radius: 50%; background: var(--primary); }
+
+  .bento {
+    flex: 1; min-height: 0; margin-top: 14px;
+    display: grid; gap: 14px;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    grid-template-rows: 276px 226px 190px;
+  }
+  .card {
+    position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0;
+    padding: 15px 18px 14px; border: 1px solid var(--line); border-radius: 16px;
+    background: var(--surface); box-shadow: 0 1px 2px rgba(16,32,48,.035);
+    transition: box-shadow .18s ease, border-color .18s ease;
+  }
+  .card:hover { border-color: var(--line-strong); box-shadow: 0 10px 28px rgba(16,32,48,.07); }
+  .c-weather { grid-column: 1 / 5; grid-row: 1; }
+  .c-schedule { grid-column: 5 / 10; grid-row: 1; }
+  .c-pomodoro { grid-column: 10 / 13; grid-row: 1; }
+  .c-todo { grid-column: 1 / 4; grid-row: 2; }
+  .c-feed { grid-column: 4 / 9; grid-row: 2; }
+  .c-project { grid-column: 9 / 13; grid-row: 2; }
+  .c-mail { grid-column: 1 / 8; grid-row: 3; padding-bottom: 12px; }
+  .c-notice { grid-column: 8 / 13; grid-row: 3; padding-bottom: 12px; }
+
+  /* 天气：深青绿 hero */
+  .c-weather {
+    padding: 15px 19px 14px; border: 0; color: #fff; overflow: hidden;
+    background: linear-gradient(148deg, #0d6159 0%, #0b544e 55%, #0a443f 100%);
+  }
+  .c-weather .card-t, .c-weather .card-t svg.i { color: #fff; }
+  .c-weather .more { color: rgba(255,255,255,.7); }
+  .c-weather .more:hover { color: #fff; }
+  .wx-loc { display: inline-flex; align-items: center; gap: 3px; margin-left: 1px; font-size: 11px; font-weight: 500; color: rgba(255,255,255,.62); }
+  .wx-loc svg.i { width: 11px; height: 11px; }
+  .wx-art { position: absolute; right: -14px; bottom: -18px; width: 168px; height: 168px; color: #fff; opacity: .11; pointer-events: none; }
+  .wx-main { display: flex; align-items: flex-end; gap: 13px; margin-top: 11px; }
+  .wx-temp { font-size: 66px; font-weight: 300; line-height: .82; letter-spacing: -3px; }
+  .wx-temp sup { font-size: 26px; font-weight: 300; vertical-align: top; letter-spacing: 0; position: relative; top: 4px; }
+  .wx-cond { font-size: 15px; font-weight: 600; line-height: 1.2; }
+  .wx-feel { margin-top: 4px; font-size: 11px; color: rgba(255,255,255,.7); white-space: nowrap; }
+  .wx-facts { display: flex; gap: 0; margin-top: 13px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,.15); }
+  .wx-facts div { flex: 1; min-width: 0; padding-left: 12px; border-left: 1px solid rgba(255,255,255,.13); }
+  .wx-facts div:first-child { padding-left: 0; border-left: 0; }
+  .wx-facts span { display: block; font-size: 11px; color: rgba(255,255,255,.6); }
+  .wx-facts b { display: block; margin-top: 1px; font-size: 12.5px; font-weight: 600; }
+  .wx-hourly { display: flex; gap: 6px; margin-top: auto; padding-top: 10px; }
+  .wx-hourly div { flex: 1; display: flex; align-items: center; justify-content: center; gap: 5px; font-size: 11px; color: rgba(255,255,255,.72); }
+  .wx-hourly b { font-size: 11.5px; font-weight: 600; color: #fff; }
+  .wx-hourly svg.i { width: 14px; height: 14px; }
+
+  /* 日程时间线 */
+  .tl { flex: 1; min-height: 0; margin-top: 3px; display: flex; flex-direction: column; }
+  .tl li { flex: 1; display: grid; grid-template-columns: 42px 12px minmax(0,1fr); gap: 9px; align-items: center; padding: 0; }
+  .tl time { padding-top: 1px; font-size: 12px; font-weight: 600; color: var(--text); }
+  .tl .rail { display: flex; flex-direction: column; align-items: center; padding-top: 5px; }
+  .tl .rail i { width: 8px; height: 8px; border-radius: 50%; background: var(--primary); box-shadow: 0 0 0 3px rgba(15,118,110,.12); }
+  .tl .rail::after { content: ""; width: 1px; flex: 1; margin-top: 5px; background: var(--line); }
+  .tl li:last-child .rail::after { display: none; }
+  .tl li.next .rail i { background: var(--alert); box-shadow: 0 0 0 3px rgba(194,65,12,.12); }
+  .tl li.past .rail i { background: #c3ccd6; box-shadow: none; }
+  .tl h3 { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; line-height: 1.35; }
+  .tl-row { display: flex; align-items: center; gap: 8px; }
+  .tl-row .tag { margin-left: auto; }
+  .tl p { margin-top: 2px; font-size: 11px; color: var(--muted); }
+  .card-foot { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding-top: 8px; border-top: 1px solid var(--line-soft); font-size: 11px; color: var(--muted); }
+  .card-foot b { color: var(--text); font-weight: 600; }
+  .card-foot .warn { color: var(--alert); }
+
+  /* 番茄钟 */
+  .c-pomodoro .card-b { display: flex; flex-direction: column; align-items: center; justify-content: center; padding-top: 4px; }
+  .ring { position: relative; width: 116px; height: 116px; }
+  .ring svg { transform: rotate(-90deg); display: block; }
+  .ring .track { stroke: var(--track); }
+  .ring .prog { stroke: var(--primary); stroke-linecap: round; }
+  .ring-txt { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .ring-txt .num { font-size: 26px; font-weight: 400; letter-spacing: .5px; line-height: 1; }
+  .ring-txt span { margin-top: 4px; font-size: 10px; color: var(--muted); }
+  .pomo-task { margin-top: 8px; font-size: 11px; color: var(--muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pomo-task b { color: var(--text); font-weight: 600; }
+  .pomo-btn { margin-top: 9px; width: 100%; height: 32px; border-radius: 9px; background: var(--primary); color: var(--on-primary); font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
+  .pomo-btn svg.i { width: 13px; height: 13px; }
+  .pomo-foot { margin-top: 8px; font-size: 10.5px; color: var(--muted); }
+  .pips { display: inline-flex; gap: 3px; }
+  .pips i { width: 5px; height: 5px; border-radius: 50%; background: var(--primary); }
+  .pips i.off { background: var(--track); }
+
+  /* 待办 */
+  .todo { flex: 1; min-height: 0; }
+  .todo li { display: flex; align-items: center; gap: 8px; height: 35px; border-bottom: 1px solid var(--line-soft); }
+  .todo li:last-child { border-bottom: 0; }
+  .todo .t { flex: 1; min-width: 0; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .todo .m { margin-top: 1px; font-size: 10px; color: var(--muted); }
+  .todo li.done .t { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--line-strong); }
+  .todo .hi { color: var(--alert); font-size: 10px; font-weight: 600; background: #fdf0e9; padding: 1px 5px; border-radius: 4px; }
+
+  /* 信息流 */
+  .feed { flex: 1; min-height: 0; }
+  .feed li { display: flex; align-items: flex-start; gap: 9px; padding: 8px 0; border-bottom: 1px solid var(--line-soft); }
+  .feed li:last-child { border-bottom: 0; }
+  .feed .unread { width: 5px; height: 5px; margin-top: 7px; border-radius: 50%; background: var(--primary); flex: 0 0 auto; }
+  .feed .unread.read { background: transparent; }
+  .feed h3 { font-size: 12.5px; font-weight: 600; line-height: 1.4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .feed p { margin-top: 1px; font-size: 10.5px; color: var(--muted); }
+  .feed p i { font-style: normal; color: var(--muted); margin: 0 5px; }
+
+  /* 项目 */
+  .proj { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: 13px; }
+  .proj-item .row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+  .proj-item h3 { font-size: 12.5px; font-weight: 600; }
+  .proj-item .pct { font-size: 13px; font-weight: 600; color: var(--primary); }
+  .proj-item .meta { margin-top: 1px; font-size: 10.5px; color: var(--muted); }
+  .proj-item .bar { margin-top: 7px; }
+
+  /* 邮件 */
+  .mail { flex: 1; min-height: 0; }
+  .mail li { display: flex; align-items: center; gap: 9px; height: 40px; border-bottom: 1px solid var(--line-soft); }
+  .mail li:last-child { border-bottom: 0; }
+  .mail .body { flex: 1; min-width: 0; }
+  .mail h3 { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mail p { font-size: 10.5px; color: var(--muted); }
+  .mail .time { font-size: 10px; color: var(--muted); text-align: right; white-space: nowrap; }
+  .mail .unread { width: 5px; height: 5px; border-radius: 50%; background: var(--alert); flex: 0 0 auto; }
+
+  /* 通知 */
+  .notice { flex: 1; min-height: 0; }
+  .notice li { display: flex; align-items: center; gap: 9px; padding: 6px 0; border-bottom: 1px solid var(--line-soft); }
+  .notice li:last-child { border-bottom: 0; }
+  .notice .ico { width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; background: #fdf0e9; color: var(--alert); flex: 0 0 auto; }
+  .notice .ico.mail { background: #edf3fb; color: #2f5f9e; }
+  .notice .ico.todo { background: #eef4f0; color: var(--primary); }
+  .notice .ico svg.i { width: 13px; height: 13px; }
+  .notice .body { flex: 1; min-width: 0; }
+  .notice h3 { font-size: 11.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .notice p { font-size: 10px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .notice time { font-size: 10px; color: var(--muted); white-space: nowrap; }
+</style>
+</head>
+<body>
+<script src="sprite.js"></script>
+<div class="app theme-a">
+  <header class="topbar">
+    <div class="brand"><img src="brand-teal.svg" alt=""><span>几件事</span></div>
+    <div class="search">
+      <svg class="i"><use href="#i-search"/></svg>
+      <span class="ph">搜索待办、日程、邮件…</span>
+      <kbd>Ctrl K</kbd>
+    </div>
+    <div class="spacer"></div>
+    <div class="top-right">
+      <button class="primary-btn"><svg class="i"><use href="#i-plus"/></svg>快捷添加</button>
+      <button class="icon-btn"><svg class="i"><use href="#i-bell"/></svg><span class="badge">7</span></button>
+      <button class="icon-btn"><svg class="i"><use href="#i-moon"/></svg></button>
+      <button class="icon-btn"><svg class="i"><use href="#i-gear"/></svg></button>
+      <div class="top-div"></div>
+      <div class="win-controls">
+        <button class="win-btn"><svg class="i"><use href="#i-win-min"/></svg></button>
+        <button class="win-btn"><svg class="i"><use href="#i-win-max"/></svg></button>
+        <button class="win-btn close"><svg class="i"><use href="#i-win-close"/></svg></button>
+      </div>
+    </div>
+  </header>
+
+  <main class="content">
+    <div class="page-head">
+      <div>
+        <h1>上午好</h1>
+        <p class="sub">12 月 6 日 星期六 · <b>3</b> 个日程、<b>6</b> 项待办 · 2 条提醒</p>
+      </div>
+      <div class="head-actions">
+        <a class="head-link" href="#"><svg class="i"><use href="#i-file-md"/></svg>本周报告</a>
+        <span class="sync"><i></i>已同步 09:41</span>
+      </div>
+    </div>
+
+    <section class="bento">
+      <article class="card c-weather">
+        <svg class="wx-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width=".7" stroke-linecap="round" stroke-linejoin="round"><use href="#i-partly"/></svg>
+        <header class="card-h">
+          <div class="card-t"><svg class="i"><use href="#i-partly"/></svg>天气<span class="wx-loc"><svg class="i"><use href="#i-pin"/></svg>南海</span></div>
+          <a class="more" href="#">更多<svg class="i"><use href="#i-chev"/></svg></a>
+        </header>
+        <div class="wx-main">
+          <div class="wx-temp num">21<sup>°</sup></div>
+          <div>
+            <div class="wx-cond">多云</div>
+            <div class="wx-feel">体感 22° · 空气质量 优</div>
+          </div>
+        </div>
+        <div class="wx-facts">
+          <div><span>湿度</span><b>68%</b></div>
+          <div><span>风力</span><b>东北风 2 级</b></div>
+          <div><span>降水</span><b>10%</b></div>
+        </div>
+        <div class="wx-hourly">
+          <div><svg class="i"><use href="#i-partly"/></svg><span>11 时</span><b>23°</b></div>
+          <div><svg class="i"><use href="#i-sun"/></svg><span>12 时</span><b>24°</b></div>
+          <div><svg class="i"><use href="#i-cloud"/></svg><span>13 时</span><b>23°</b></div>
+        </div>
+      </article>
+
+      <article class="card c-schedule">
+        <header class="card-h">
+          <div class="card-t"><svg class="i"><use href="#i-cal"/></svg>今日日程<span class="count">3</span></div>
+          <a class="more" href="#">更多<svg class="i"><use href="#i-chev"/></svg></a>
+        </header>
+        <ul class="tl">
+          <li>
+            <time>09:30</time><span class="rail"><i></i></span>
+            <div><div class="tl-row"><h3>项目周会</h3><span class="tag live">进行中</span></div><p>会议室 A · 60 分钟</p></div>
+          </li>
+          <li class="next">
+            <time>14:00</time><span class="rail"><i></i></span>
+            <div><h3>需求评审</h3><p>线上会议 · 45 分钟 · 还有 4 小时</p></div>
+          </li>
+          <li class="past">
+            <time>19:30</time><span class="rail"><i></i></span>
+            <div><h3>健身训练</h3><p>附近健身房 · 60 分钟</p></div>
+          </li>
+        </ul>
+        <div class="card-foot"><span>下一个：<b>14:00 需求评审</b></span><span>今日 2 小时 45 分</span></div>
+      </article>
+
+      <article class="card c-pomodoro">
+        <header class="card-h">
+          <div class="card-t"><svg class="i"><use href="#i-timer"/></svg>番茄钟</div>
+          <a class="more" href="#">更多<svg class="i"><use href="#i-chev"/></svg></a>
+        </header>
+        <div class="card-b">
+          <div class="ring">
+            <svg width="116" height="116" viewBox="0 0 116 116">
+              <circle class="track" cx="58" cy="58" r="50" fill="none" stroke-width="7"/>
+              <circle class="prog" cx="58" cy="58" r="50" fill="none" stroke-width="7" stroke-dasharray="314" stroke-dashoffset="100"/>
+            </svg>
+            <div class="ring-txt"><span class="num">18:42</span><span>专注中</span></div>
+          </div>
+          <div class="pomo-task">当前任务 <b>整理项目周报</b></div>
+          <button class="pomo-btn"><svg class="i"><use href="#i-pause"/></svg>暂停</button>
+          <div class="pomo-foot">第 3 轮 · 今日 3 个番茄</div>
+        </div>
+      </article>
+
+      <article class="card c-todo">
+        <header class="card-h">
+          <div class="card-t"><svg class="i"><use href="#i-check"/></svg>今日待办<span class="count">6</span></div>
+          <a class="more" href="#">更多<svg class="i"><use href="#i-chev"/></svg></a>
+        </header>
+        <ul class="todo">
+          <li><span class="check"></span><div class="t">回复客户邮件<div class="m">今天 16:00 截止</div></div><span class="hi">高</span></li>
+          <li><span class="check"></span><div class="t">整理项目周报<div class="m">今天 18:30 截止</div></div></li>
+          <li class="done"><span class="check done"><svg class="i"><use href="#i-check"/></svg></span><div class="t">取顺丰快递<div class="m">已完成 08:20</div></div></li>
+          <li><span class="check"></span><div class="t">阅读稍后读文章<div class="m">约 8 分钟</div></div></li>
+        </ul>
+        <div class="card-foot"><span>已完成 <b>2</b> / 6</span><span class="warn">逾期 1</span></div>
+      </article>
+
+      <article class="card c-feed">
+        <header class="card-h">
+          <div class="card-t"><svg class="i"><use href="#i-rss"/></svg>信息流<span class="count">12</span></div>
+          <a class="more" href="#">更多<svg class="i"><use href="#i-chev"/></svg></a>
+        </header>
+        <ul class="feed">
+          <li><i class="unread"></i><div><h3>本地优先软件的数据边界设计</h3><p>少数派<i>·</i>10 分钟前</p></div></li>
+          <li><i class="unread"></i><div><h3>RSS 阅读工作流：从收集到归档</h3><p>独立博客<i>·</i>1 小时前</p></div></li>
+          <li><i class="unread"></i><div><h3>桌面效率工具的十二条交互准则</h3><p>设计周刊<i>·</i>2 小时前</p></div></li>
+        </ul>
+        <div class="card-foot"><span>本周已读 <b>18</b> 篇</span><span>未读 12</span></div>
+      </article>
+
+      <article class="card c-project">
+        <header class="card-h">
+          <div class="card-t"><svg class="i"><use href="#i-board"/></svg>项目<span class="count">2</span></div>
+          <a class="more" href="#">更多<svg class="i"><use href="#i-chev"/></svg></a>
+        </header>
+        <div class="proj">
+          <div class="proj-item">
+            <div class="row"><h3>新版官网改版</h3><span class="pct num">68%</span></div>
+            <div class="meta">12 月 18 日交付 · 3 个任务待办</div>
+            <div class="bar"><i style="width:68%"></i></div>
+          </div>
+          <div class="proj-item">
+            <div class="row"><h3>个人知识库</h3><span class="pct num">42%</span></div>
+            <div class="meta">本周新增 5 篇 · 12 月 30 日</div>
+            <div class="bar"><i style="width:42%"></i></div>
+          </div>
+        </div>
+        <div class="card-foot"><span>本周完成 <b>7</b> 个任务</span><span>2 个项目进行中</span></div>
+      </article>
+
+      <article class="card c-mail">
+        <header class="card-h">
+          <div class="card-t"><svg class="i"><use href="#i-mail"/></svg>邮件<span class="count">5</span></div>
+          <a class="more" href="#">更多<svg class="i"><use href="#i-chev"/></svg></a>
+        </header>
+        <ul class="mail">
+          <li><span class="avatar">张</span><div class="body"><h3>项目评审会议纪要 <span class="tag">重要</span></h3><p>张伟 · 工作邮箱</p></div><span class="unread"></span><span class="time">09:12</span></li>
+          <li><span class="avatar">李</span><div class="body"><h3>本周需求变更确认</h3><p>李娜 · 工作邮箱</p></div><span class="time">昨天</span></li>
+          <li><span class="avatar">物</span><div class="body"><h3>您的快递已到达驿站</h3><p>物流通知 · 个人邮箱</p></div><span class="time">08:40</span></li>
+        </ul>
+      </article>
+
+      <article class="card c-notice">
+        <header class="card-h">
+          <div class="card-t"><svg class="i"><use href="#i-bell"/></svg>通知<span class="count">3</span></div>
+          <a class="more" href="#">更多<svg class="i"><use href="#i-chev"/></svg></a>
+        </header>
+        <ul class="notice">
+          <li><span class="ico"><svg class="i"><use href="#i-cal"/></svg></span><div class="body"><h3>项目周会已开始</h3><p>会议室 A · 日程提醒</p></div><time>09:30</time></li>
+          <li><span class="ico todo"><svg class="i"><use href="#i-check"/></svg></span><div class="body"><h3>回复客户邮件</h3><p>今天 16:00 截止 · 待办提醒</p></div><time>09:20</time></li>
+          <li><span class="ico mail"><svg class="i"><use href="#i-mail"/></svg></span><div class="body"><h3>工作邮箱有 2 封重要未读</h3><p>邮件提醒 · 来自张伟、李娜</p></div><time>08:12</time></li>
+        </ul>
+      </article>
+    </section>
+  </main>
+</div>
+</body>
+</html>

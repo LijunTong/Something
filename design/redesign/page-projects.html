@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<title>项目 · 几件事</title>
+<meta name="dsh-design" content="desktop 1440x900">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="pages.css">
+<style>
+  .page { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .page-head { padding-top: 20px; padding-bottom: 14px; }
+  .toolbar { display: flex; align-items: center; gap: var(--sp-3); border-bottom: 1px solid var(--line); }
+  .toolbar .tabs { flex: 1; border-bottom: 0; }
+  .toolbar .tabs a { height: 42px; }
+  .toolbar .right { display: flex; align-items: center; gap: var(--sp-2); padding-bottom: 8px; }
+  .summary { display: flex; align-items: center; gap: 28px; padding: 12px 0 4px; }
+  .sum { display: flex; align-items: baseline; gap: 6px; }
+  .sum b { font-family: var(--font-mono); font-size: var(--fs-21); font-weight: 600; letter-spacing: -.02em; }
+  .sum span { font-size: var(--fs-11); color: var(--muted); }
+  .sum .dot { align-self: center; }
+  .grid { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; padding-top: 14px; align-content: start; }
+  .proj { display: flex; flex-direction: column; gap: 10px; padding: 16px 18px 14px; border: 1px solid var(--line); border-radius: var(--r-10); background: var(--surface); box-shadow: var(--shadow-1); }
+  .proj:hover { border-color: var(--line-strong); box-shadow: var(--shadow-2); }
+  .proj-h { display: flex; align-items: flex-start; gap: 10px; }
+  .proj-h .sw { width: 8px; height: 8px; margin-top: 6px; border-radius: 2px; flex: 0 0 auto; background: var(--c); }
+  .proj-h .pm { flex: 1; min-width: 0; }
+  .proj-h h2 { font-size: var(--fs-14); font-weight: 650; letter-spacing: -.01em; }
+  .proj-h .desc { margin-top: 3px; font-size: var(--fs-11); line-height: 1.55; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+  .proj-h .more { width: 26px; height: 26px; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--r-6); color: var(--faint); }
+  .proj-h .more:hover { background: var(--hover); color: var(--text); }
+  .proj-meta { display: flex; align-items: center; gap: 8px; font-size: var(--fs-11); color: var(--muted); }
+  .prog { display: flex; align-items: center; gap: 10px; }
+  .prog .track { flex: 1; height: 5px; border-radius: var(--r-full); background: var(--line); overflow: hidden; }
+  .prog .track i { display: block; height: 100%; border-radius: inherit; background: var(--c, var(--primary)); }
+  .prog .pct { width: 34px; text-align: right; font-family: var(--font-mono); font-size: var(--fs-12); font-weight: 600; color: var(--text-2); }
+  .proj-foot { display: flex; align-items: center; gap: 10px; padding-top: 10px; border-top: 1px solid var(--line-soft); }
+  .proj-foot .meta-line { flex: 1; }
+  .proj-foot .lnk { font-weight: 600; }
+  .empty { align-self: start; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 26px; border: 1px dashed var(--line-strong); border-radius: var(--r-10); color: var(--muted); font-size: var(--fs-12); text-align: center; }
+  .empty svg.i { width: 22px; height: 22px; color: var(--faint); }
+  .new-proj { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 150px; border: 1px dashed var(--line-strong); border-radius: var(--r-10); font-size: var(--fs-12); color: var(--muted); }
+  .new-proj:hover { border-color: var(--primary); color: var(--primary-deep); background: var(--primary-soft); }
+</style>
+</head>
+<body>
+<script src="sprite.js"></script>
+<script src="sprite-pages.js"></script>
+<div class="app">
+  <header class="topbar">
+    <div class="wrap top-in">
+      <a class="brand" href="b2-sunrise.html"><img src="brand-teal.svg" alt=""><span>几件事</span><span class="sep"></span><small>本地数据</small></a>
+      <div class="top-right">
+        <button class="ghost-search"><svg class="i"><use href="#i-search"/></svg>搜索<kbd>Ctrl K</kbd></button>
+        <button class="icon-btn" aria-label="通知"><svg class="i"><use href="#i-bell"/></svg><span class="badge">7</span></button>
+        <a class="icon-btn" href="b2-dark.html" aria-label="切换深色"><svg class="i"><use href="#i-moon"/></svg></a>
+        <a class="icon-btn" href="page-settings.html" aria-label="设置"><svg class="i"><use href="#i-gear"/></svg></a>
+        <div class="win-div"></div>
+        <div class="win-controls">
+          <button class="win-btn" aria-label="最小化"><svg class="i"><use href="#i-win-min"/></svg></button>
+          <button class="win-btn" aria-label="最大化"><svg class="i"><use href="#i-win-max"/></svg></button>
+          <button class="win-btn close" aria-label="关闭"><svg class="i"><use href="#i-win-close"/></svg></button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap page">
+    <header class="page-head">
+      <a class="back" href="b2-sunrise.html" title="返回首页" aria-label="返回首页"><svg class="i"><use href="#i-back"/></svg></a>
+      <div class="ph-main">
+        <div class="crumb"><a href="b2-sunrise.html">首页</a><span class="sl">/</span><span>项目</span></div>
+        <h1>项目</h1>
+        <p class="ph-meta"><span><b>2</b> 个进行中</span><span class="dot"></span><span>本周完成 7 个任务</span><span class="dot"></span><span>1 个已归档</span></p>
+      </div>
+      <div class="ph-actions">
+        <button class="btn btn-ghost btn-sm"><svg class="i"><use href="#i-square-check"/></svg>新建任务</button>
+        <button class="btn btn-sm"><svg class="i"><use href="#i-plus"/></svg>新建项目</button>
+      </div>
+    </header>
+
+    <div class="toolbar">
+      <nav class="tabs" aria-label="项目视图">
+        <a href="#" aria-current="page">进行中 <span class="count">2</span></a>
+        <a href="#">全部</a>
+        <a href="#">已归档 <span class="count">1</span></a>
+      </nav>
+      <div class="right">
+        <span class="meta-line">按目标日期排序</span>
+        <button class="btn btn-quiet btn-sm">筛选</button>
+      </div>
+    </div>
+
+    <div class="summary">
+      <div class="sum"><b>2</b><span>进行中项目</span></div>
+      <span class="dot"></span>
+      <div class="sum"><b>7</b><span>本周完成任务</span></div>
+      <span class="dot"></span>
+      <div class="sum"><b>12</b><span>剩余任务</span></div>
+      <span class="dot"></span>
+      <div class="sum"><b>62%</b><span>平均进度</span></div>
+    </div>
+
+    <div class="grid">
+      <article class="proj" style="--c: var(--primary)">
+        <div class="proj-h">
+          <span class="sw"></span>
+          <div class="pm">
+            <h2>新版官网改版</h2>
+            <p class="desc">品牌站信息架构与首页重做，12 月 18 日上线。</p>
+          </div>
+          <button class="more" aria-label="更多"><svg class="i"><use href="#i-more-h"/></svg></button>
+        </div>
+        <div class="proj-meta"><span class="tag primary">进行中</span><span class="dot"></span><span>高优先级</span><span class="dot"></span><span>目标 12 月 18 日</span></div>
+        <div class="prog"><span class="track"><i style="width:68%"></i></span><span class="pct">68%</span></div>
+        <div class="proj-meta"><svg class="i" style="width:12px;height:12px"><use href="#i-square-check"/></svg><span>3 个任务待办 · 5 个已完成</span></div>
+        <div class="proj-foot">
+          <div class="avatars"><span class="avatar sm rust">张</span><span class="avatar sm">李</span><span class="avatar sm">王</span></div>
+          <span class="meta-line">最近更新 2 小时前</span>
+          <a class="lnk" href="page-todo.html">打开项目 <svg class="i"><use href="#i-chev-down"/></svg></a>
+        </div>
+      </article>
+
+      <article class="proj" style="--c: var(--teal)">
+        <div class="proj-h">
+          <span class="sw"></span>
+          <div class="pm">
+            <h2>个人知识库</h2>
+            <p class="desc">把文章、读书笔记与项目复盘整理成可检索的本地库。</p>
+          </div>
+          <button class="more" aria-label="更多"><svg class="i"><use href="#i-more-h"/></svg></button>
+        </div>
+        <div class="proj-meta"><span class="tag teal">进行中</span><span class="dot"></span><span>中优先级</span><span class="dot"></span><span>目标 12 月 30 日</span></div>
+        <div class="prog"><span class="track"><i style="width:42%"></i></span><span class="pct">42%</span></div>
+        <div class="proj-meta"><svg class="i" style="width:12px;height:12px"><use href="#i-file-text"/></svg><span>本周新增 5 篇 · 共 38 篇</span></div>
+        <div class="proj-foot">
+          <div class="avatars"><span class="avatar sm rust">张</span></div>
+          <span class="meta-line">最近更新 昨天</span>
+          <a class="lnk" href="page-todo.html">打开项目 <svg class="i"><use href="#i-chev-down"/></svg></a>
+        </div>
+      </article>
+
+      <article class="proj" style="--c: var(--accent)">
+        <div class="proj-h">
+          <span class="sw"></span>
+          <div class="pm">
+            <h2>桌面效率工具调研</h2>
+            <p class="desc">对比 12 款本地优先工具，输出选型建议。</p>
+          </div>
+          <button class="more" aria-label="更多"><svg class="i"><use href="#i-more-h"/></svg></button>
+        </div>
+        <div class="proj-meta"><span class="tag">已归档</span><span class="dot"></span><span>低优先级</span><span class="dot"></span><span>完成于 11 月 20 日</span></div>
+        <div class="prog"><span class="track"><i style="width:100%"></i></span><span class="pct">100%</span></div>
+        <div class="proj-meta"><svg class="i" style="width:12px;height:12px"><use href="#i-check-circle"/></svg><span>6 个任务全部完成 · 已归档</span></div>
+        <div class="proj-foot">
+          <div class="avatars"><span class="avatar sm rust">张</span></div>
+          <span class="meta-line">归档保留只读</span>
+          <a class="lnk" href="#">查看归档 <svg class="i"><use href="#i-chev-down"/></svg></a>
+        </div>
+      </article>
+
+      <a class="new-proj" href="#"><svg class="i"><use href="#i-plus"/></svg>新建项目，从名称、日期与进度方式开始</a>
+
+      <div class="empty">
+        <svg class="i"><use href="#i-folder-open"/></svg>
+        <span>已归档项目默认隐藏，可在「已归档」里查看；归档不会删除任何任务与记录。</span>
+      </div>
+    </div>
+  </main>
+</div>
+</body>
+</html>

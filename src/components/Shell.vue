@@ -45,10 +45,13 @@ const sidebarExpand = computed(() => store.settings?.appearance?.sidebarExpand !
  */
 const immersive = computed(() => route.query.immersive === '1')
 
+/** 模块页（当前 /todo）走「无左菜单」外壳：顶栏左侧换成品牌，内容区占满窗口 */
+const bare = computed(() => route.meta.bare === true && !immersive.value)
+
 /** 侧栏折叠开关：与设置页「外观 › 侧边栏」同一个配置项，点哪边都同步 */
 async function toggleSidebar() {
   const base: AppearanceSetting = store.settings?.appearance ?? {
-    theme: '浅色', accent: '#0f766e', font: '中', sidebarExpand: true
+    theme: '浅色', accent: '#c4441d', font: '中', sidebarExpand: true
   }
   try {
     await store.saveSettings({ appearance: { ...base, sidebarExpand: !sidebarExpand.value } })
@@ -86,7 +89,7 @@ const themeIcon = computed(() => {
 const themeTitle = computed(() => '主题：' + store.themeMode + '（点击切换到' + nextTheme.value + '）')
 async function toggleTheme() {
   const base: AppearanceSetting = store.settings?.appearance ?? {
-    theme: '浅色', accent: '#0f766e', font: '中', sidebarExpand: true
+    theme: '浅色', accent: '#c4441d', font: '中', sidebarExpand: true
   }
   try {
     await store.saveSettings({ appearance: { ...base, theme: nextTheme.value } })
@@ -203,8 +206,8 @@ function badgeOf(item: { badge?: string }): number {
   <Icons />
   <!-- 应用内通知浮层：订阅主进程 notify:event -->
   <NotifyHost />
-  <div class="app-shell" :class="{ 'shell-compact': !sidebarExpand, 'shell-immersive': immersive }">
-    <aside v-if="!immersive" class="sidebar" aria-label="主导航">
+  <div class="app-shell" :class="{ 'shell-compact': !sidebarExpand, 'shell-immersive': immersive, 'shell-bare': bare }">
+    <aside v-if="!immersive && !bare" class="sidebar" aria-label="主导航">
       <div class="brand">
         <span class="brand-mark"><BrandMark /></span>
         <span class="brand-text">几件事</span>
@@ -250,7 +253,12 @@ function badgeOf(item: { badge?: string }): number {
            Electron 下仍走 app.css 里的 -webkit-app-region，两套互不干扰 -->
       <header v-if="!immersive" class="topbar" data-tauri-drag-region @mousedown="onTopbarDown">
         <!-- 每日一言：顶栏左侧，左键换一句 / 右键复制 / 悬停看出处与作者 -->
-        <SayingBar />
+        <a v-if="bare" class="top-brand" href="#/" title="返回仪表盘" @click.prevent="router.push('/')">
+          <span class="brand-mark"><BrandMark /></span>
+          <span class="brand-text">几件事</span>
+          <span class="top-brand-sub">本地数据</span>
+        </a>
+        <SayingBar v-else />
         <div class="top-actions">
           <n-button class="win-btn" size="tiny" quaternary aria-label="搜索" title="搜索（Ctrl K）" @click="showSearch = true">
             <template #icon><svg viewBox="0 0 24 24"><use href="#i-search" /></svg></template>

@@ -47,7 +47,7 @@ function systemPrefersDark(): boolean {
   return window.matchMedia('(prefers-color-scheme: dark)').matches
 }
 const isDark = computed(() => store.themeMode === '深色' || (store.themeMode === '跟随系统' && systemPrefersDark()))
-const accent = computed(() => store.settings?.appearance?.accent || '#0f766e')
+const accent = computed(() => store.settings?.appearance?.accent || '#c4441d')
 const overrides = computed(() => buildOverrides(store.themeMode, store.fontMode, isDark.value, accent.value))
 
 // 把主题主色同步到 CSS 变量，供少量自写布局容器使用（AGENTS.md 2.3）
@@ -56,7 +56,7 @@ const overrides = computed(() => buildOverrides(store.themeMode, store.fontMode,
 // 「中」为默认档：正文 14px。小/大按同一比例缩放，保证任何页面都不会出现局部字号不跟手
 const FONT_SCALE: Record<'小' | '中' | '大', number> = { 小: 0.93, 中: 1, 大: 1.07 }
 const BASE_TOKENS: Record<string, number> = {
-  '--fs-11': 12, '--fs-12': 13, '--fs-13': 14, '--fs-14': 15, '--fs-title': 21, '--fs-hero': 46
+  '--fs-11': 12, '--fs-12': 13, '--fs-13': 14, '--fs-14': 15, '--fs-title': 21, '--fs-page': 30, '--fs-hero': 46
 }
 
 /**
@@ -64,32 +64,32 @@ const BASE_TOKENS: Record<string, number> = {
  * 组件库外观由 Naive 的 themeOverrides 负责，这两者必须同步，页面才不会「只变一半」。
  */
 function palette(dark: boolean, accent: string): Record<string, string> {
-  const surface = dark ? '#1e293b' : '#ffffff'
-  const canvas = dark ? '#0f172a' : '#f5f7fa'
+  const surface = dark ? '#171410' : '#fffaf3'
+  const canvas = dark ? '#101216' : '#fdf8f0'
   // 深色下主色需要「提亮」才能在本体灰蓝底上够对比；提亮后主色底上的文字改用深墨色
   const primary = dark ? blendColor(accent, 0.42) : accent
   return {
     '--bg': canvas,
     '--surface': surface,
-    '--surface-2': dark ? '#243447' : '#fbfcfd',
-    '--border': dark ? '#334155' : '#e5e7eb',
-    '--border-soft': dark ? '#2b3a4e' : '#eef2f5',
-    '--border-strong': dark ? '#475569' : '#cbd5e1',
-    '--text': dark ? '#e2e8f0' : '#1f2937',
-    '--text-2': dark ? '#cbd5e1' : '#3f4b56',
-    '--muted': dark ? '#94a3b8' : '#5f6b7a',
-    '--muted-2': dark ? '#64748b' : '#94a3b8',
+    '--surface-2': dark ? '#1d1914' : '#faf1e4',
+    '--border': dark ? '#2a2722' : '#e9ddcb',
+    '--border-soft': dark ? '#211f1b' : '#f1e7d8',
+    '--border-strong': dark ? '#3a352d' : '#d8c8b2',
+    '--text': dark ? '#ece7dd' : '#1b1610',
+    '--text-2': dark ? '#cfc6b8' : '#4a4036',
+    '--muted': dark ? '#a0968a' : '#6f6458',
+    '--muted-2': dark ? '#736a5e' : '#a89a88',
     '--primary': primary,
-    '--primary-2': dark ? blendColor(accent, 0.6) : '#14b8a6',
-    '--primary-hover': dark ? blendColor(accent, 0.55) : '#0b5f58',
+    '--primary-2': dark ? blendColor(accent, 0.6) : '#e06a3f',
+    '--primary-hover': dark ? blendColor(accent, 0.55) : '#a3381a',
     // 天气 Hero 用独立的深色渐变：深色下保持深底 + 白字，避免提亮主色导致对比度崩掉
-    '--hero-from': dark ? mixColor('#0f172a', accent, 0.45) : accent,
-    '--hero-to': dark ? mixColor('#0f172a', accent, 0.72) : '#14b8a6',
+    '--hero-from': dark ? mixColor('#101216', accent, 0.45) : accent,
+    '--hero-to': dark ? mixColor('#101216', accent, 0.72) : '#e06a3f',
     '--on-hero': '#ffffff',
     '--primary-soft': mixColor(surface, primary, dark ? 0.34 : 0.2),
     '--primary-softer': mixColor(surface, primary, dark ? 0.16 : 0.08),
     // 深色下主色被提亮，主色底上的文字改用深墨色，保证对比度
-    '--on-primary': dark ? '#04211d' : '#ffffff',
+    '--on-primary': dark ? '#171008' : '#fffaf4',
     '--switch-knob': '#ffffff',
     '--accent': dark ? '#fb923c' : '#c2410c',
     '--accent-soft': dark ? '#3a2412' : '#fff7ed',
@@ -97,22 +97,22 @@ function palette(dark: boolean, accent: string): Record<string, string> {
     '--danger': dark ? '#f87171' : '#dc2626',
     '--ok': dark ? '#4ade80' : '#16a34a',
     '--ok-soft': dark ? '#123524' : '#dcfce7',
-    '--chip': dark ? '#334155' : '#f1f5f9',
+    '--chip': dark ? '#2a241c' : '#f1f5f9',
     // 待办四象限的格子底色：surface 混入语义色，深浅色与强调色切换时自动跟着变
     '--quad-1-bg': mixColor(surface, dark ? '#fb923c' : '#c2410c', dark ? 0.16 : 0.09),
     '--quad-2-bg': mixColor(surface, primary, dark ? 0.16 : 0.07),
     '--quad-3-bg': mixColor(surface, dark ? '#f87171' : '#dc2626', dark ? 0.12 : 0.055),
-    '--quad-4-bg': dark ? '#1b2536' : '#f8fafc',
+    '--quad-4-bg': dark ? '#221d17' : '#f6efe5',
     // 四象限卡片底色：只做极轻的一层同色提示，避免整屏四色卡片晃眼（区块底色承担分区识别）
     '--quad-1-card': mixColor(surface, dark ? '#fb923c' : '#c2410c', dark ? 0.08 : 0.025),
     '--quad-2-card': mixColor(surface, primary, dark ? 0.08 : 0.025),
     '--quad-3-card': mixColor(surface, dark ? '#f87171' : '#dc2626', dark ? 0.07 : 0.02),
-    '--quad-4-card': mixColor(surface, dark ? '#94a3b8' : '#64748b', dark ? 0.05 : 0.015),
+    '--quad-4-card': mixColor(surface, dark ? '#a89a88' : '#8a7a66', dark ? 0.05 : 0.015),
     '--shadow-card': dark ? '0 1px 2px rgba(0,0,0,.4)' : '0 1px 2px rgba(0,0,0,.03)',
-    '--shadow-hover': dark ? '0 2px 10px rgba(0,0,0,.45)' : '0 2px 8px rgba(15,118,110,.07)',
-    '--overlay': dark ? 'rgba(2,6,23,.6)' : 'rgba(15,23,42,.38)',
+    '--shadow-hover': dark ? '0 2px 10px rgba(0,0,0,.45)' : '0 2px 8px rgba(196,68,29,.08)',
+    '--overlay': dark ? 'rgba(8,6,4,.62)' : 'rgba(27,22,16,.38)',
     // 品牌标里的「白色面板」：浅色下是白卡，深色下换成深底，避免整枚标在深色里发光
-    '--brand-plate': dark ? '#0f172a' : '#ffffff',
+    '--brand-plate': dark ? '#1d1914' : '#ffffff',
     // 侧栏品牌标的容器：白/深底 + 品牌色柔和投影（见 styles/app.css .brand-mark 注释）
     '--brand-shadow-1': mixColor(surface, primary, dark ? 0.4 : 0.2),
     '--brand-shadow-2': mixColor(surface, primary, dark ? 0.34 : 0.16),

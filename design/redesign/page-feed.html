@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<title>信息流 · 几件事</title>
+<meta name="dsh-design" content="desktop 1440x900">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="pages.css">
+<style>
+  .page { height: calc(100vh - 50px); overflow: hidden; display: flex; flex-direction: column; }
+  .page-head { padding-top: 20px; padding-bottom: 14px; }
+  .bar { display: flex; align-items: center; gap: var(--sp-3); border-bottom: 1px solid var(--line); }
+  .bar .tabs { flex: 1; border-bottom: 0; gap: var(--sp-5); }
+  .bar .tabs a { height: 40px; }
+  .bar .right { display: flex; align-items: center; gap: 6px; padding-bottom: 6px; }
+  .cats { display: flex; align-items: center; gap: 6px; padding: 9px 0; }
+  .chip { height: 26px; padding: 0 11px; border: 1px solid var(--line); border-radius: var(--r-full); font-size: var(--fs-11); color: var(--muted); }
+  .chip:hover { border-color: var(--line-strong); color: var(--text); }
+  .chip[aria-pressed="true"] { border-color: var(--primary); color: var(--primary-deep); background: var(--primary-soft); font-weight: 650; }
+  .body { flex: 1; min-height: 0; display: grid; grid-template-columns: 372px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); overflow: hidden; border-top: 1px solid var(--line); }
+  .list { min-height: 0; overflow: auto; border-right: 1px solid var(--line); padding-right: 18px; }
+  .list-h { display: flex; align-items: center; justify-content: space-between; padding: 10px 0 6px; font-size: var(--fs-10); font-weight: 650; letter-spacing: .07em; color: var(--muted); }
+  .item { display: block; padding: 11px 8px 10px; margin: 0 -8px; border-bottom: 1px solid var(--line-soft); border-radius: var(--r-6); }
+  .item:hover { background: var(--hover); }
+  .item.on { background: var(--primary-soft); box-shadow: inset 2px 0 0 var(--primary); }
+  .item .src { display: flex; align-items: center; gap: 6px; font-size: var(--fs-11); color: var(--muted); }
+  .item .src .fav { width: 15px; height: 15px; border-radius: 3px; background: var(--surface-2); border: 1px solid var(--line); }
+  .item.on .src .fav { border-color: var(--line-strong); }
+  .item h3 { margin-top: 4px; font-size: var(--fs-13); line-height: 1.45; font-weight: 600; color: var(--text); }
+  .item.on h3 { color: var(--primary-deep); }
+  .item .time { margin-left: auto; font-family: var(--font-mono); font-size: var(--fs-10); color: var(--faint); }
+  .item.done h3 { color: var(--muted); font-weight: 500; }
+  .item .sum { margin-top: 3px; font-size: var(--fs-11); line-height: 1.55; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .list-foot { display: flex; align-items: center; justify-content: space-between; padding: 10px 0 14px; }
+  .list-foot .help { font-size: var(--fs-10); }
+
+  .reader { min-width: 0; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
+  .reader-bar { display: flex; align-items: center; gap: 4px; padding: 8px 0 8px 26px; border-bottom: 1px solid var(--line-soft); }
+  .reader-bar .tool { height: 28px; padding: 0 8px; display: inline-flex; align-items: center; gap: 4px; border-radius: var(--r-6); font-size: var(--fs-11); color: var(--muted); }
+  .reader-bar .tool:hover { background: var(--hover); color: var(--text); }
+  .reader-bar .tool[aria-pressed="true"] { color: var(--primary); background: var(--primary-soft); }
+  .reader-bar svg.i { width: 14px; height: 14px; }
+  .reader-bar .grow { flex: 1; }
+  .article { flex: 1; min-height: 0; overflow: auto; padding: 16px 0 24px 26px; }
+  .article > * { max-width: 580px; }
+  .article h1 { margin-top: 5px; font-size: 26px; line-height: 1.3; font-weight: 650; letter-spacing: -.02em; }
+  .article .eyebrow { display: flex; align-items: center; gap: 7px; font-size: var(--fs-11); color: var(--muted); }
+  .article .eyebrow b { color: var(--text-2); font-weight: 600; }
+  .article h1 { margin-top: 5px; font-size: 26px; line-height: 1.3; font-weight: 650; letter-spacing: -.02em; }
+  .article .byline { margin-top: 7px; display: flex; align-items: center; gap: 7px; font-size: var(--fs-11); color: var(--muted); }
+  .article .byline .avatar { width: 22px; height: 22px; font-size: var(--fs-10); }
+  .article .lead { margin-top: 14px; font-size: 14px; line-height: 1.8; color: var(--text-2); }
+  .article p { margin-top: 10px; font-size: 13px; line-height: 1.85; color: var(--text-2); }
+  .article h2 { margin-top: 16px; font-size: var(--fs-14); font-weight: 650; }
+  .article ul { margin-top: 7px; display: flex; flex-direction: column; gap: 4px; }
+  .article li { display: flex; gap: 7px; font-size: 13px; line-height: 1.75; color: var(--text-2); }
+  .article li::before { content: ""; width: 4px; height: 4px; margin-top: 8px; border-radius: 50%; background: var(--line-strong); flex: 0 0 auto; }
+  .article blockquote { margin-top: 12px; padding: 8px 12px; border-left: 2px solid var(--primary); border-radius: 0 var(--r-6) var(--r-6) 0; background: var(--surface); font-size: var(--fs-12); line-height: 1.75; color: var(--muted); }
+  .reader-foot { display: none; }
+  .reader-end { display: flex; align-items: center; gap: 8px; margin-top: 20px; padding-top: 10px; border-top: 1px solid var(--line); }
+  .reader-end .grow { flex: 1; }
+  .reader-foot .help { flex: 1; }
+  .link-note { display: flex; align-items: center; gap: 6px; font-size: var(--fs-10); color: var(--muted); }
+</style>
+</head>
+<body>
+<script src="sprite.js"></script>
+<script src="sprite-pages.js"></script>
+<div class="app">
+  <header class="topbar">
+    <div class="wrap top-in">
+      <a class="brand" href="b2-dark.html"><img src="brand-dark.svg" alt=""><span>几件事</span><span class="sep"></span><small>本地数据</small></a>
+      <div class="top-right">
+        <button class="ghost-search"><svg class="i"><use href="#i-search"/></svg>搜索<kbd>Ctrl K</kbd></button>
+        <button class="icon-btn" aria-label="通知"><svg class="i"><use href="#i-bell"/></svg><span class="badge">7</span></button>
+        <a class="icon-btn" href="page-feed.html" aria-label="切换浅色"><svg class="i"><use href="#i-sun"/></svg></a>
+        <a class="icon-btn" href="page-settings.html" aria-label="设置"><svg class="i"><use href="#i-gear"/></svg></a>
+        <div class="win-div"></div>
+        <div class="win-controls">
+          <button class="win-btn" aria-label="最小化"><svg class="i"><use href="#i-win-min"/></svg></button>
+          <button class="win-btn" aria-label="最大化"><svg class="i"><use href="#i-win-max"/></svg></button>
+          <button class="win-btn close" aria-label="关闭"><svg class="i"><use href="#i-win-close"/></svg></button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap page">
+    <header class="page-head">
+      <a class="back" href="b2-dark.html" title="返回首页" aria-label="返回首页"><svg class="i"><use href="#i-back"/></svg></a>
+      <div class="ph-main">
+        <div class="crumb"><a href="b2-dark.html">首页</a><span class="sl">/</span><span>信息流</span></div>
+        <h1>信息流</h1>
+        <p class="ph-meta"><span><b>12</b> 篇未读</span><span class="dot"></span><span>本周已读 18 篇</span><span class="dot"></span><span>12 个订阅源</span></p>
+      </div>
+      <div class="ph-actions">
+        <button class="btn btn-ghost btn-sm"><svg class="i"><use href="#i-upload"/></svg>导入 OPML</button>
+        <button class="btn btn-ghost btn-sm"><svg class="i"><use href="#i-download"/></svg>导出 OPML</button>
+        <button class="btn btn-sm"><svg class="i"><use href="#i-rss"/></svg>管理订阅</button>
+      </div>
+    </header>
+
+    <div class="bar">
+      <nav class="tabs" aria-label="信息流视图">
+        <a href="#" aria-current="page">未读 <span class="count">12</span></a>
+        <a href="#">全部</a>
+        <a href="#">收藏 <span class="count">3</span></a>
+        <a href="#">稍后读 <span class="count">2</span></a>
+      </nav>
+      <div class="right">
+        <button class="btn btn-quiet btn-sm"><svg class="i"><use href="#i-refresh"/></svg>刷新</button>
+        <button class="btn btn-quiet btn-sm"><svg class="i"><use href="#i-check-circle"/></svg>标记已读</button>
+        <button class="btn btn-quiet btn-sm"><svg class="i"><use href="#i-trash"/></svg>删除</button>
+      </div>
+    </div>
+
+    <div class="cats">
+      <button class="chip" aria-pressed="true">全部</button>
+      <button class="chip">产品设计</button>
+      <button class="chip">技术</button>
+      <button class="chip">独立博客</button>
+      <button class="chip">效率</button>
+      <span class="help" style="margin-left:auto">按发布时间排序</span>
+      <button class="btn btn-quiet btn-sm">分类管理</button>
+    </div>
+
+    <div class="body">
+      <div class="list">
+        <div class="list-h"><span>2026 年 12 月 6 日</span><span>4 篇</span></div>
+        <a class="item on" href="#">
+          <div class="src"><span class="fav"></span><span>少数派</span><span class="time">10 分钟前</span></div>
+          <h3>本地优先软件的数据边界设计</h3>
+          <p class="sum">当数据只存在本地时，同步、备份与迁移会成为新的产品边界；这比“加一个云同步”更难，也更有价值。</p>
+        </a>
+        <a class="item" href="#">
+          <div class="src"><span class="fav"></span><span>独立博客 · 阮一峰</span><span class="time">1 小时前</span></div>
+          <h3>RSS 阅读工作流：从收集到归档</h3>
+          <p class="sum">把订阅、筛选、精读和归档拆成四步，每一步只做一件事，阅读器才不会变成第二个收件箱。</p>
+        </a>
+        <a class="item" href="#">
+          <div class="src"><span class="fav"></span><span>设计周刊</span><span class="time">2 小时前</span></div>
+          <h3>桌面效率工具的十二条交互准则</h3>
+          <p class="sum">从快捷键、空状态到批量操作，桌面应用和网页的交互约束并不一样，尤其是在信息密度上。</p>
+        </a>
+        <a class="item done" href="#">
+          <div class="src"><span class="fav"></span><span>Hacker News</span><span class="time">昨天</span></div>
+          <h3>为什么我们把 SQLite 放进了桌面应用</h3>
+          <p class="sum">单文件、零运维、事务可靠；真正的难点不是选型，而是把数据访问收敛到主进程一层。</p>
+        </a>
+        <div class="list-h"><span>更早</span><span>8 篇</span></div>
+        <a class="item done" href="#">
+          <div class="src"><span class="fav"></span><span>产品沉思录</span><span class="time">12-04</span></div>
+          <h3>固定布局比自由拖拽更适合效率工具</h3>
+          <p class="sum">当用户每天打开同一个界面，稳定的空间记忆比“可定制”更重要；拖拽只该留给真正需要它的场景。</p>
+        </a>
+        <a class="item done" href="#">
+          <div class="src"><span class="fav"></span><span>web.dev</span><span class="time">12-03</span></div>
+          <h3>用容器查询重做响应式排版</h3>
+          <p class="sum">组件级断点让侧栏、卡片和阅读区各自适应宽度，而不是依赖整个视口的媒体查询。</p>
+        </a>
+        <div class="list-foot"><span class="help">已显示 6 / 12 篇</span><button class="btn btn-sm btn-ghost">加载更多</button></div>
+      </div>
+
+      <article class="reader">
+        <div class="reader-bar">
+          <button class="tool" aria-pressed="true"><svg class="i"><use href="#i-type"/></svg>A-</button>
+          <button class="tool"><svg class="i"><use href="#i-type"/></svg>A+</button>
+          <span style="width:1px;height:16px;background:var(--line)"></span>
+          <button class="tool"><svg class="i"><use href="#i-external"/></svg>补全全文</button>
+          <button class="tool" aria-pressed="true"><svg class="i"><use href="#i-star"/></svg>收藏</button>
+          <button class="tool"><svg class="i"><use href="#i-clock"/></svg>稍后读</button>
+          <button class="tool"><svg class="i"><use href="#i-square-check"/></svg>转为待办</button>
+          <span class="grow"></span>
+          <button class="tool"><svg class="i"><use href="#i-external"/></svg>打开原文</button>
+        </div>
+
+        <div class="article">
+          <div class="eyebrow"><b>少数派</b><span class="dot"></span><span>2026 年 12 月 6 日</span><span class="dot"></span><span>约 8 分钟</span></div>
+          <h1>本地优先软件的数据边界设计</h1>
+          <div class="byline"><span class="avatar rust">张</span><span>张伟</span><span class="dot"></span><span>产品设计</span><span class="dot"></span><span>原文已缓存</span></div>
+
+          <p class="lead">当一款工具承诺“数据只在你自己的机器上”，它卖的就不只是隐私，而是一套不同的产品契约：同步、备份、迁移、协作，每一个动作都要重新设计边界。</p>
+
+          <h2>本地优先不是“不要云”</h2>
+          <p>很多人把本地优先理解成完全离线，其实它更像一条优先级：本地是事实来源，云是可选的副本。写入先落本地，网络只负责搬运，失败不阻塞主流程。这条原则一旦确定，界面上的“保存中”“已同步”就不再是装饰，而是状态的一部分。</p>
+
+          <h2>三个必须回答的问题</h2>
+          <ul>
+            <li><b>冲突归谁：</b>两个设备同时改同一条记录时，是最后写入优先，还是保留两个版本让用户选？</li>
+            <li><b>备份在哪：</b>导出是给人看的 Markdown，还是给程序恢复的完整数据库？两者通常不能兼得。</li>
+            <li><b>迁移多难：</b>换一台机器时，用户能不能只靠一个文件恢复全部状态，包括设置和附件？</li>
+          </ul>
+
+          <blockquote>把“数据在你手里”做成可验证的动作——看得见的数据库路径、可执行的备份、可回滚的导入——比在官网上写十遍“隐私优先”更有说服力。</blockquote>
+
+          <h2>界面应该暴露到什么程度</h2>
+          <p>完全隐藏存储细节会让用户不安，全部暴露又会变成运维工具。比较平衡的做法是：设置页给出路径与备份入口，日常界面只显示“已保存”“已同步”这类轻量状态；出错时再展开具体原因。</p>
+
+          <div class="reader-end">
+            <span class="link-note"><svg class="i" style="width:12px;height:12px"><use href="#i-link"/></svg>原文链接已保存 · 可离线阅读</span>
+            <span class="grow"></span>
+            <button class="btn btn-sm btn-ghost">上一篇</button>
+            <button class="btn btn-sm btn-ghost">下一篇</button>
+          </div>
+        </div>
+      </article>
+    </div>
+  </main>
+</div>
+</body>
+</html>

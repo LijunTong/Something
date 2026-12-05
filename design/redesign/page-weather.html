@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<title>天气 · 几件事</title>
+<meta name="dsh-design" content="desktop 1440x900">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="pages.css">
+<style>
+  .page { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .page-head { padding-top: 20px; padding-bottom: 14px; }
+  .body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 40px; padding-top: 14px; }
+  .main { min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+  .hero { position: relative; overflow: hidden; display: flex; align-items: stretch; gap: 20px; padding: 22px 26px 20px; border-radius: var(--r-12); background: var(--hero-bg); color: var(--hero-ink); box-shadow: var(--shadow-1); }
+  .hero::after { content: ""; position: absolute; right: -70px; bottom: -110px; width: 300px; height: 300px; border-radius: 50%; background: color-mix(in srgb, var(--hero-ink) 8%, transparent); }
+  .hero-l { flex: 1; min-width: 0; position: relative; z-index: 1; }
+  .hero-top { display: flex; align-items: center; gap: 8px; font-size: var(--fs-11); color: color-mix(in srgb, var(--hero-ink) 88%, transparent); }
+  .hero-top svg.i { width: 13px; height: 13px; }
+  .hero-temp { display: flex; align-items: flex-start; gap: 8px; margin-top: 8px; }
+  .hero-temp .deg { font-family: var(--font-mono); font-size: 86px; line-height: .92; font-weight: 400; letter-spacing: -.06em; }
+  .hero-temp .unit { margin-top: 8px; font-size: var(--fs-18); font-weight: 500; opacity: .8; }
+  .hero-cond { margin-top: 6px; display: flex; align-items: center; gap: 8px; font-size: var(--fs-13); font-weight: 600; }
+  .hero-cond .feels { font-size: var(--fs-11); font-weight: 500; opacity: .75; }
+  .hero-stats { display: flex; gap: 26px; margin-top: 18px; padding-top: 14px; border-top: 1px solid color-mix(in srgb, var(--hero-ink) 18%, transparent); }
+  .hero-stats .hs .k { font-size: var(--fs-10); letter-spacing: .06em; opacity: .84; }
+  .hero-stats .hs .v { margin-top: 2px; font-size: var(--fs-13); font-weight: 600; }
+  .hero-r { position: relative; z-index: 1; flex: 0 0 auto; width: 220px; display: flex; flex-direction: column; align-items: flex-end; justify-content: space-between; padding-top: 2px; }
+  .hero-art { width: 158px; height: 108px; opacity: .92; }
+  .hero-updated { font-size: var(--fs-10); opacity: .84; }
+
+  .panel { border: 1px solid var(--line); border-radius: var(--r-10); background: var(--surface); }
+  .panel-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px 8px; }
+  .panel-h h2 { display: flex; align-items: center; gap: 6px; font-size: var(--fs-11); font-weight: 650; letter-spacing: .04em; color: var(--muted); }
+  .panel-h h2 svg.i { width: 13px; height: 13px; }
+  .panel-h .lnk { font-size: var(--fs-11); }
+  .hourly { display: grid; grid-template-columns: repeat(8, 1fr); padding: 0 6px 10px; }
+  .hour { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 6px 0; border-radius: var(--r-8); }
+  .hour:hover { background: var(--hover); }
+  .hour.now { background: var(--primary-soft); }
+  .hour .t { font-family: var(--font-mono); font-size: var(--fs-11); color: var(--muted); }
+  .hour.now .t { color: var(--primary-deep); font-weight: 600; }
+  .hour svg.i { width: 18px; height: 18px; color: var(--text-2); }
+  .hour .tmp { font-size: var(--fs-12); font-weight: 600; }
+  .hour .pop { font-size: var(--fs-10); color: var(--teal-ink); }
+  .hour .pop.zero { color: var(--faint); }
+
+  .week { padding: 0 14px 8px; }
+  .day { display: grid; grid-template-columns: 66px 24px 1fr 80px; align-items: center; gap: 12px; height: 34px; border-top: 1px solid var(--line-soft); font-size: var(--fs-12); }
+  .day:first-child { border-top: 0; }
+  .day .dn { color: var(--text-2); }
+  .day .dn b { font-weight: 650; }
+  .day .dn span { margin-left: 5px; font-family: var(--font-mono); font-size: var(--fs-10); color: var(--muted); }
+  .day svg.i { width: 18px; height: 18px; color: var(--text-2); }
+  .day .range { display: flex; align-items: center; gap: 10px; }
+  .day .range .bar { flex: 1; height: 4px; border-radius: var(--r-full); background: linear-gradient(to right, var(--teal), var(--accent)); opacity: .55; }
+  .day .range .lo, .day .range .hi { width: 28px; font-family: var(--font-mono); font-size: var(--fs-11); }
+  .day .range .lo { color: var(--muted); text-align: right; }
+  .day .range .hi { color: var(--text); font-weight: 600; }
+  .day .pop { justify-self: end; font-size: var(--fs-10); color: var(--teal); }
+
+  .side { border-left: 1px solid var(--line); padding-left: 26px; }
+  .side-in { position: sticky; top: 60px; }
+  .side-h { display: flex; align-items: center; justify-content: space-between; font-size: var(--fs-10); font-weight: 650; letter-spacing: .08em; color: var(--muted); }
+  .alert { margin-top: 10px; padding: 12px 13px; border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent); border-radius: var(--r-8); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+  .alert .a-h { display: flex; align-items: center; gap: 7px; font-size: var(--fs-12); font-weight: 650; color: var(--accent-ink); }
+  .alert .a-h svg.i { width: 14px; height: 14px; }
+  .alert p { margin-top: 5px; font-size: var(--fs-11); line-height: 1.6; color: var(--text-2); }
+  .alert .lnk { margin-top: 6px; font-size: var(--fs-11); color: var(--accent-ink); }
+  .kv { display: flex; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--line-soft); font-size: var(--fs-11); color: var(--muted); }
+  .kv b { font-weight: 600; color: var(--text-2); }
+  .kv:last-child { border-bottom: 0; }
+  .aqi { margin-top: 8px; display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line-soft); }
+  .aqi .ring2 { width: 46px; height: 46px; flex: 0 0 auto; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: conic-gradient(var(--teal) 0 32%, var(--line) 32% 100%); position: relative; }
+  .aqi .ring2::before { content: ""; position: absolute; inset: 4px; border-radius: 50%; background: var(--bg); }
+  .aqi .ring2 b { position: relative; font-family: var(--font-mono); font-size: var(--fs-12); }
+  .aqi .a-txt b { font-size: var(--fs-12); font-weight: 650; }
+  .aqi .a-txt p { margin-top: 2px; font-size: var(--fs-10); color: var(--muted); }
+  .cities { margin-top: 6px; }
+  .city { display: flex; align-items: center; gap: 8px; padding: 7px 0; font-size: var(--fs-11); border-bottom: 1px solid var(--line-soft); }
+  .city .nm { flex: 1; color: var(--text-2); }
+  .city .nm small { margin-left: 5px; font-size: var(--fs-10); color: var(--faint); }
+  .city b { font-family: var(--font-mono); font-weight: 600; }
+  .side-note { margin-top: 14px; padding: 10px 12px; border-radius: var(--r-8); background: var(--primary-soft); font-size: var(--fs-11); line-height: 1.65; color: var(--primary-deep); }
+  .side-note b { font-weight: 650; }
+</style>
+</head>
+<body>
+<script src="sprite.js"></script>
+<script src="sprite-pages.js"></script>
+<div class="app">
+  <header class="topbar">
+    <div class="wrap top-in">
+      <a class="brand" href="b2-sunrise.html"><img src="brand-teal.svg" alt=""><span>几件事</span><span class="sep"></span><small>本地数据</small></a>
+      <div class="top-right">
+        <button class="ghost-search"><svg class="i"><use href="#i-search"/></svg>搜索<kbd>Ctrl K</kbd></button>
+        <button class="icon-btn" aria-label="通知"><svg class="i"><use href="#i-bell"/></svg><span class="badge">7</span></button>
+        <a class="icon-btn" href="b2-dark.html" aria-label="切换深色"><svg class="i"><use href="#i-moon"/></svg></a>
+        <a class="icon-btn" href="page-settings.html" aria-label="设置"><svg class="i"><use href="#i-gear"/></svg></a>
+        <div class="win-div"></div>
+        <div class="win-controls">
+          <button class="win-btn" aria-label="最小化"><svg class="i"><use href="#i-win-min"/></svg></button>
+          <button class="win-btn" aria-label="最大化"><svg class="i"><use href="#i-win-max"/></svg></button>
+          <button class="win-btn close" aria-label="关闭"><svg class="i"><use href="#i-win-close"/></svg></button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap page">
+    <header class="page-head">
+      <a class="back" href="b2-sunrise.html" title="返回首页" aria-label="返回首页"><svg class="i"><use href="#i-back"/></svg></a>
+      <div class="ph-main">
+        <div class="crumb"><a href="b2-sunrise.html">首页</a><span class="sl">/</span><span>天气</span></div>
+        <h1>天气</h1>
+        <p class="ph-meta"><span>南海 · 21° 多云</span><span class="dot"></span><span>数据 09:41 更新</span><span class="dot"></span><span>和风天气</span></p>
+      </div>
+      <div class="ph-actions">
+        <button class="select" style="width:120px;height:32px;font-size:var(--fs-11)"><svg class="i" style="width:13px;height:13px"><use href="#i-map-pin"/></svg>南海 <svg class="i"><use href="#i-chev-down"/></svg></button>
+        <div class="seg" style="height:32px"><button aria-pressed="true">°C</button><button>°F</button></div>
+        <button class="btn btn-quiet btn-sm"><svg class="i"><use href="#i-refresh"/></svg>刷新</button>
+        <button class="btn btn-ghost btn-sm"><svg class="i"><use href="#i-users"/></svg>多城市</button>
+        <button class="btn btn-ghost btn-sm"><svg class="i"><use href="#i-gear"/></svg>数据源</button>
+      </div>
+    </header>
+
+    <div class="body">
+      <section class="main">
+        <div class="hero">
+          <div class="hero-l">
+            <div class="hero-top"><svg class="i"><use href="#i-map-pin"/></svg>广东 · 南海<span class="dot" style="background:currentColor;opacity:.5"></span>周六 12 月 6 日</div>
+            <div class="hero-temp"><span class="deg">21</span><span class="unit">°C</span></div>
+            <div class="hero-cond">多云 <span class="feels">体感 22° · 空气质量优</span></div>
+            <div class="hero-stats">
+              <div class="hs"><div class="k">湿度</div><div class="v">68%</div></div>
+              <div class="hs"><div class="k">风力</div><div class="v">东北风 2 级</div></div>
+              <div class="hs"><div class="k">降水</div><div class="v">10%</div></div>
+              <div class="hs"><div class="k">紫外线</div><div class="v">弱</div></div>
+            </div>
+          </div>
+          <div class="hero-r">
+            <svg class="hero-art" viewBox="0 0 160 110" fill="none" aria-hidden="true">
+              <circle cx="108" cy="34" r="19" stroke="currentColor" stroke-width="1.4" opacity=".38"/>
+              <circle cx="108" cy="34" r="10" stroke="currentColor" stroke-width="1.4" opacity=".5"/>
+              <path d="M42 78a17 17 0 0 1 1.5-33.9A23 23 0 0 1 86 49a15 15 0 0 1 6 29H42Z" fill="currentColor" opacity=".14" stroke="currentColor" stroke-width="1.4"/>
+              <path d="M38 92h84M48 101h64" stroke="currentColor" stroke-width="1.4" opacity=".28"/>
+            </svg>
+            <div class="hero-updated">09:41 更新 · 未来 1 小时无降水</div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-h"><h2><svg class="i"><use href="#i-clock"/></svg>逐小时</h2><a class="lnk" href="#">15 天预报 <svg class="i"><use href="#i-chev-down"/></svg></a></div>
+          <div class="hourly">
+            <div class="hour now"><span class="t">现在</span><svg class="i"><use href="#i-cloud"/></svg><span class="tmp">21°</span><span class="pop">10%</span></div>
+            <div class="hour"><span class="t">11:00</span><svg class="i"><use href="#i-cloud"/></svg><span class="tmp">23°</span><span class="pop">10%</span></div>
+            <div class="hour"><span class="t">12:00</span><svg class="i"><use href="#i-sun"/></svg><span class="tmp">24°</span><span class="pop zero">0%</span></div>
+            <div class="hour"><span class="t">13:00</span><svg class="i"><use href="#i-sun"/></svg><span class="tmp">23°</span><span class="pop zero">0%</span></div>
+            <div class="hour"><span class="t">14:00</span><svg class="i"><use href="#i-cloud"/></svg><span class="tmp">22°</span><span class="pop">10%</span></div>
+            <div class="hour"><span class="t">15:00</span><svg class="i"><use href="#i-cloud"/></svg><span class="tmp">21°</span><span class="pop">20%</span></div>
+            <div class="hour"><span class="t">16:00</span><svg class="i"><use href="#i-cloud"/></svg><span class="tmp">20°</span><span class="pop">20%</span></div>
+            <div class="hour"><span class="t">17:00</span><svg class="i"><use href="#i-cloud"/></svg><span class="tmp">19°</span><span class="pop">10%</span></div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-h"><h2><svg class="i"><use href="#i-calendar-day"/></svg>未来 7 天</h2><span class="meta-line">今天 21° / 19°</span></div>
+          <div class="week">
+            <div class="day"><span class="dn"><b>今天</b><span>12-06</span></span><svg class="i"><use href="#i-cloud"/></svg><span class="range"><span class="lo">19°</span><span class="bar" style="width:52%"></span><span class="hi">24°</span></span><span class="pop">10%</span></div>
+            <div class="day"><span class="dn"><b>周日</b><span>12-07</span></span><svg class="i"><use href="#i-sun"/></svg><span class="range"><span class="lo">18°</span><span class="bar" style="width:58%"></span><span class="hi">25°</span></span><span class="pop zero">0%</span></div>
+            <div class="day"><span class="dn"><b>周一</b><span>12-08</span></span><svg class="i"><use href="#i-cloud"/></svg><span class="range"><span class="lo">17°</span><span class="bar" style="width:44%"></span><span class="hi">22°</span></span><span class="pop">30%</span></div>
+            <div class="day"><span class="dn"><b>周二</b><span>12-09</span></span><svg class="i"><use href="#i-cloud"/></svg><span class="range"><span class="lo">16°</span><span class="bar" style="width:40%"></span><span class="hi">21°</span></span><span class="pop">40%</span></div>
+            <div class="day"><span class="dn"><b>周三</b><span>12-10</span></span><svg class="i"><use href="#i-sun"/></svg><span class="range"><span class="lo">17°</span><span class="bar" style="width:50%"></span><span class="hi">23°</span></span><span class="pop zero">0%</span></div>
+            <div class="day"><span class="dn"><b>周四</b><span>12-11</span></span><svg class="i"><use href="#i-sun"/></svg><span class="range"><span class="lo">18°</span><span class="bar" style="width:54%"></span><span class="hi">24°</span></span><span class="pop zero">0%</span></div>
+            <div class="day"><span class="dn"><b>周五</b><span>12-12</span></span><svg class="i"><use href="#i-cloud"/></svg><span class="range"><span class="lo">18°</span><span class="bar" style="width:48%"></span><span class="hi">23°</span></span><span class="pop">20%</span></div>
+          </div>
+        </div>
+      </section>
+
+      <aside class="side">
+        <div class="side-in">
+          <div class="side-h"><span>天气提醒</span><a class="lnk" href="#">规则</a></div>
+          <div class="alert">
+            <div class="a-h"><svg class="i"><use href="#i-flag"/></svg>明早有轻雾</div>
+            <p>12 月 7 日 06:00–09:00 能见度较低，通勤建议提前 10 分钟。</p>
+            <a class="lnk" href="#">查看详情 <svg class="i"><use href="#i-chev-down"/></svg></a>
+          </div>
+
+          <div class="side-h" style="margin-top:16px">空气与体感</div>
+          <div class="aqi">
+            <div class="ring2"><b>32</b></div>
+            <div class="a-txt"><b>优</b><p>PM2.5 12 · 适合开窗通风</p></div>
+          </div>
+          <div class="kv"><span>日出 / 日落</span><b>06:52 / 17:48</b></div>
+          <div class="kv"><span>月相</span><b>残月 28%</b></div>
+          <div class="kv"><span>能见度</span><b>18 km</b></div>
+          <div class="kv"><span>气压</span><b>1014 hPa</b></div>
+
+          <div class="side-h" style="margin-top:16px;padding-top:12px;border-top:1px solid var(--line)"><span>城市</span><a class="lnk" href="#">管理</a></div>
+          <div class="cities">
+            <div class="city"><span class="nm">南海<small>定位</small></span><b>21°</b></div>
+            <div class="city"><span class="nm">广州</span><b>22°</b></div>
+            <div class="city"><span class="nm">深圳</span><b>23°</b></div>
+          </div>
+
+          <div class="side-note"><b>数据源</b>：和风天气 · 7 天预报。切换到 15 天预报需在设置中启用；预警与空气质量为本地缓存。</div>
+        </div>
+      </aside>
+    </div>
+  </main>
+</div>
+</body>
+</html>

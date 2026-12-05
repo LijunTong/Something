@@ -21,7 +21,7 @@ const customInk = computed(() => {
   return (r * 299 + g * 587 + b * 114) / 1000 > 150 ? '#111827' : '#fff'
 })
 
-const ACCENTS = ['#0f766e', '#2563eb', '#7c3aed', '#c2410c', '#db2777', '#0ea5e9']
+const ACCENTS = ['#c4441d', '#2563eb', '#7c3aed', '#0f766e', '#db2777', '#0ea5e9']
 const THEMES: Array<AppearanceSetting['theme']> = ['浅色', '深色', '跟随系统']
 const FONTS: Array<AppearanceSetting['font']> = ['小', '中', '大']
 

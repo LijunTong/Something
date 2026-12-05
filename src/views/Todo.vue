@@ -192,6 +192,7 @@ const selected = computed(() => store.todos.find((t) => t.id === selectedId.valu
 const todayCount = computed(() => store.todos.filter((t) => t.status !== '已完成' && t.dueAt !== null && t.dueAt < startOfToday() + 86400000).length)
 const weekCount = computed(() => store.todos.filter((t) => t.status !== '已完成' && t.dueAt !== null && t.dueAt <= endOfWeek()).length)
 const doneCount = computed(() => store.todos.filter((t) => t.status === '已完成').length)
+const overdueCount = computed(() => store.todos.filter((t) => t.status !== '已完成' && t.dueAt !== null && t.dueAt < now()).length)
 function listCount(id: string) {
   return store.todos.filter((t) => t.listId === id && t.status !== '已完成').length
 }
@@ -657,10 +658,15 @@ watch(activeListId, () => { void refreshPlanMeta() })
 </script>
 
 <template>
-  <PageHead>
-    <template #subtitle>今日 {{ todayCount }} 项待完成 · 已完成 {{ doneCount }} 项</template>
+  <PageHead back large>
+    <template #crumb><a href="#/" @click.prevent="router.push('/')">首页</a><span>/</span><span>待办</span></template>
+    <template #subtitle>{{ todayCount }} 项未完成 · 今日已完成 {{ doneCount }} 项 · 逾期 {{ overdueCount }} 项</template>
     <template #actions>
-      <n-button size="medium" type="primary" @click="openCreate">新建任务</n-button>
+      <n-button quaternary @click="showListManage = true">
+        <template #icon><svg viewBox="0 0 24 24"><use href="#i-list"/></svg></template>
+        清单管理
+      </n-button>
+      <n-button type="primary" @click="openCreate">新建任务</n-button>
     </template>
 
     <n-alert v-if="hint" :type="hint.type" closable :bordered="false" class="focus-hint" @close="dismissHint">
@@ -679,7 +685,7 @@ watch(activeListId, () => { void refreshPlanMeta() })
       </n-tabs>
       <div class="td-layout">
         <!-- 左栏：智能清单 + 我的清单 -->
-        <aside class="card td-side">
+        <aside class="td-side">
           <div class="td-group">智能清单</div>
           <a class="td-nav" :class="{ on: smart === '今天' }" href="#" @click.prevent="pickSmart('今天')">
             <svg><use href="#i-clock"/></svg><span>今天</span><span>{{ todayCount }}</span>
@@ -698,10 +704,29 @@ watch(activeListId, () => { void refreshPlanMeta() })
             <span class="dotc" :style="{ background: l.color || 'var(--muted-2)' }"></span><span class="td-name">{{ l.name }}</span>
             <span class="td-count">{{ listCount(l.id) }}</span>
           </a>
+
+          <div class="td-rail-block">
+            <div class="td-rail-h"><span>今日摘要</span><span class="td-rail-sub">本周 {{ weekCount }}</span></div>
+            <div class="td-sum">
+              <div class="td-sum-item"><b>{{ todayCount }}</b><span>未完成</span></div>
+              <div class="td-sum-item"><b>{{ doneCount }}</b><span>已完成</span></div>
+              <div class="td-sum-item"><b>{{ overdueCount }}</b><span>逾期</span></div>
+              <div class="td-sum-item"><b>{{ weekCount }}</b><span>本周到期</span></div>
+            </div>
+          </div>
+
+          <div class="td-rail-block">
+            <div class="td-rail-h"><span>清单操作</span></div>
+            <n-button text size="small" class="td-rail-btn" @click="showListManage = true">
+              <template #icon><svg viewBox="0 0 24 24"><use href="#i-edit"/></svg></template>
+              重命名 / 删除清单
+            </n-button>
+            <p class="td-rail-note">删除清单不会删除待办，里面的任务会移到默认清单。已完成的任务只会被标记，不会被清理。</p>
+          </div>
         </aside>
 
         <!-- 中栏：快速添加 + 筛选 + 任务列表 -->
-        <section class="card td-mid">
+        <section class="td-mid">
           <!-- Agent 计划条：只在当前清单有 project_plan 记录时出现，纯展示，不改写入逻辑 -->
           <div v-if="planMeta" class="td-plan">
             <div class="td-plan-head">
@@ -720,6 +745,7 @@ watch(activeListId, () => { void refreshPlanMeta() })
           </div>
           <div class="td-quick">
             <n-input v-model:value="quickTitle" placeholder="快速添加任务，回车即可创建" @keyup.enter="quickAdd" />
+            <n-button type="primary" :disabled="!quickTitle.trim()" @click="quickAdd">添加</n-button>
           </div>
 
           <template v-if="view === 'list'">
@@ -744,10 +770,10 @@ watch(activeListId, () => { void refreshPlanMeta() })
               @click="batchMode ? togglePick(t.id, !picked.has(t.id)) : openTask(t)"
             >
               <div class="td-task">
-                <span v-if="batchMode" class="td-pick" @click.stop>
+                <span v-if="batchMode" class="td-pick td-check-hit" @click.stop>
                   <n-checkbox :checked="picked.has(t.id)" @update:checked="(v: boolean) => togglePick(t.id, v)" />
                 </span>
-                <span @click.stop><n-checkbox :checked="t.status === '已完成'" @update:checked="onToggle(t)" /></span>
+                <span class="td-check-hit" @click.stop><n-checkbox :checked="t.status === '已完成'" @update:checked="onToggle(t)" /></span>
                 <span class="td-title">{{ t.title }}</span>
               </div>
               <span class="td-tags">
@@ -806,7 +832,7 @@ watch(activeListId, () => { void refreshPlanMeta() })
                     @dragend="onDragEnd"
                   >
                     <div class="td-qcard-top">
-                      <span @click.stop><n-checkbox :checked="t.status === '已完成'" @update:checked="onToggle(t)" /></span>
+                      <span class="td-check-hit" @click.stop><n-checkbox :checked="t.status === '已完成'" @update:checked="onToggle(t)" /></span>
                       <!-- 卡片是拖拽元素，Naive 的 tooltip 在拖拽过程中不会自动收起，这里用原生 title 补全被省略的标题 -->
                       <span class="td-qcard-title" :title="t.title">{{ t.title }}</span>
                       <!-- 详情按钮悬停才出现，默认把整行宽度让给标题 -->
@@ -832,7 +858,7 @@ watch(activeListId, () => { void refreshPlanMeta() })
     </n-spin>
 
     <!-- 详情抽屉 -->
-    <n-drawer v-model:show="showDetail" :width="380" placement="right">
+    <n-drawer v-model:show="showDetail" :width="400" placement="right">
       <n-drawer-content v-if="selected" :title="selected.title" closable :native-scrollbar="false">
         <template #header>
           <div style="display:flex;align-items:center;gap:8px;width:100%">
@@ -909,7 +935,7 @@ watch(activeListId, () => { void refreshPlanMeta() })
     </n-modal>
 
     <!-- 新建任务 -->
-    <n-modal v-model:show="showModal" preset="card" :title="editingId ? '编辑任务' : '新建任务'" style="width:480px">
+    <n-modal v-model:show="showModal" preset="card" :title="editingId ? '编辑任务' : '新建任务'" style="width:560px">
       <n-form label-placement="left" label-width="64" size="small">
         <n-form-item label="标题"><n-input v-model:value="draft.title" placeholder="任务标题" /></n-form-item>
         <!-- 清单既能选已有项，也能直接输入新名字：tag 模式把输入内容当作值，保存时再落库 -->

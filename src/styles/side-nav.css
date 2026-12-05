@@ -32,7 +32,7 @@
 }
 /* 选中态：主色反白，与待办页保持一致 */
 .side-nav.on {
-  background: var(--app-primary, #0f766e);
+  background: var(--app-primary, #c4441d);
   color: var(--on-primary);
   font-weight: 600;
 }

@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>方案 C · 深色指挥台</title>
+<meta name="dsh-design" content="desktop 1440x900">
+<link rel="stylesheet" href="mock-base.css">
+<style>
+  .theme-c {
+    --bg: #0a0e13; --surface: #111820; --surface-2: #0d141b; --text: #e6edf5; --muted: #93a4b6;
+    --line: #24303d; --line-soft: #1b2531; --line-strong: #334456;
+    --chip: #1b2632; --track: #1d2834; --hover: #18222d; --field: #0e151c;
+    --primary: #5eead4; --on-primary: #052a25; --alert: #f2b24a; --danger: #f87171;
+    --check-line: #405062;
+    background: var(--bg); color: var(--text);
+  }
+  .theme-c .topbar { height: 56px; padding: 0 18px 0 22px; gap: 18px; background: #0b1016; border-bottom: 1px solid var(--line-soft); }
+  .theme-c .brand { font-size: 14px; font-weight: 650; letter-spacing: .02em; }
+  .theme-c .brand img { width: 26px; height: 26px; }
+   .env { display: inline-flex; align-items: center; gap: 5px; margin-left: 4px; padding: 2px 7px; border: 1px solid var(--line); border-radius: 999px; font-size: 11px; font-weight: 500; color: var(--muted); letter-spacing: .04em; }
+  .env i { width: 5px; height: 5px; border-radius: 50%; background: var(--primary); }
+  .theme-c .search { max-width: 470px; height: 34px; background: var(--field); border: 1px solid var(--line-soft); border-radius: 8px; font-size: 12px; }
+  .theme-c .search .ph { flex: 1; text-align: left; font-size: 12px; color: var(--muted); }
+  .theme-c .search kbd { border-color: var(--line); background: #0b1118; }
+  .theme-c .top-right { margin-left: auto; }
+  .theme-c .icon-btn { width: 33px; height: 33px; border-radius: 8px; }
+  .theme-c .icon-btn .badge { border-color: #0b1016; background: var(--alert); color: #2a1a02; }
+  .theme-c .add-btn { width: 34px; height: 34px; border-radius: 8px; display: grid; place-items: center; background: var(--primary); color: var(--on-primary); }
+  .theme-c .add-btn svg.i { width: 17px; height: 17px; stroke-width: 2; }
+  .theme-c .win-btn.close:hover { background: #b42318; color: #fff; }
+  .theme-c .top-div { background: var(--line); }
+
+  .c-content { flex: 1; min-height: 0; padding: 18px 24px 22px; display: flex; flex-direction: column; }
+  .c-head { height: 48px; flex: 0 0 auto; display: flex; align-items: flex-end; gap: 22px; }
+  .c-head h1 { font-size: 22px; line-height: 1.1; font-weight: 650; letter-spacing: -.01em; }
+  .c-head .sub { margin-top: 3px; font-size: 12px; color: var(--muted); }
+  .c-head .sub b { color: var(--text); font-weight: 550; }
+  .c-stats { display: flex; align-items: center; gap: 12px; margin-left: 6px; padding-bottom: 2px; font-size: 11.5px; color: var(--muted); }
+  .c-stats div { display: flex; align-items: baseline; gap: 4px; }
+  .c-stats b { font-size: 13px; font-weight: 550; color: var(--text); }
+  .c-stats i { width: 1px; height: 11px; background: var(--line); }
+  .c-head .right { margin-left: auto; display: flex; align-items: center; gap: 18px; padding-bottom: 2px; }
+  .c-report { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--muted); }
+  .c-report svg.i { width: 13px; height: 13px; }
+  .c-report:hover { color: var(--primary); }
+  .c-sync { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); }
+  .c-sync i { width: 5px; height: 5px; border-radius: 50%; background: var(--primary); }
+
+  .c-grid { flex: 1; min-height: 0; margin-top: 14px; display: grid; gap: 14px; grid-template-columns: repeat(12, minmax(0,1fr)); grid-template-rows: 304px 214px 192px; }
+  .c-card { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 14px 16px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  .c-card:hover { border-color: var(--line-strong); }
+  .c-card .card-h { min-height: 24px; padding-bottom: 8px; margin-bottom: 8px; border-bottom: 1px solid var(--line-soft); }
+  .c-card .card-t { font-size: 12.5px; font-weight: 600; letter-spacing: .02em; }
+  .c-card .card-t svg.i { width: 14px; height: 14px; color: var(--muted); }
+  .c-card .count { background: none; color: var(--muted); padding: 0 0 0 2px; font-size: 11px; }
+  .c-card .more { font-size: 11px; color: var(--muted); }
+  .c-card .more:hover { color: var(--primary); }
+  .c-card .card-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 27px; padding-top: 7px; border-top: 1px solid var(--line-soft); font-size: 11px; color: var(--muted); }
+  .c-card .card-foot b { color: var(--text); font-weight: 600; }
+  .g-schedule { grid-column: 1 / 7; grid-row: 1; }
+  .g-todo { grid-column: 7 / 13; grid-row: 1; }
+  .g-weather { grid-column: 1 / 4; grid-row: 2; }
+  .g-pomodoro { grid-column: 4 / 7; grid-row: 2; }
+  .g-project { grid-column: 7 / 10; grid-row: 2; }
+  .g-notice { grid-column: 10 / 13; grid-row: 2; }
+  .g-feed { grid-column: 1 / 7; grid-row: 3; }
+  .g-mail { grid-column: 7 / 13; grid-row: 3; }
+
+  /* 日程 */
+  .c-tl { flex: 1; min-height: 0; }
+  .c-tl li { display: grid; grid-template-columns: 54px minmax(0,1fr) auto; align-items: center; gap: 14px; height: 74px; border-bottom: 1px solid var(--line-soft); }
+  .c-tl li:last-child { border-bottom: 0; }
+  .c-tl time { font-size: 12px; font-weight: 500; color: var(--primary); letter-spacing: .04em; }
+  .c-tl h3 { font-size: 13.5px; font-weight: 600; }
+  .c-tl p { margin-top: 2px; font-size: 11px; color: var(--muted); }
+  .c-st { display: inline-flex; align-items: center; gap: 6px; height: 20px; padding: 0 7px; border-radius: 5px; font-size: 11px; font-weight: 600; letter-spacing: .03em; white-space: nowrap; }
+  .c-st.live { background: #12322e; color: var(--primary); }
+  .c-st.next { background: #2c2417; color: var(--alert); }
+  .c-st.idle { background: var(--chip); color: var(--muted); }
+
+  /* 待办 */
+  .c-todo { flex: 1; min-height: 0; }
+  .c-todo li { display: flex; align-items: center; gap: 10px; height: 42px; border-bottom: 1px solid var(--line-soft); }
+  .c-todo li:last-child { border-bottom: 0; }
+  .c-todo .t { flex: 1; min-width: 0; font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .c-todo time { font-size: 10.5px; color: var(--muted); white-space: nowrap; }
+  .c-todo .hi { color: var(--alert); font-size: 10px; font-weight: 650; letter-spacing: .03em; }
+  .c-todo li.done .t { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--check-line); }
+  .theme-c .check { width: 15px; height: 15px; border-radius: 4px; border-color: #3a4a5b; }
+  .theme-c .check.done { color: var(--on-primary); }
+
+  /* 天气 */
+  .c-wx { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .c-wx-top { display: flex; align-items: flex-start; gap: 10px; }
+  .c-wx-temp { font-size: 46px; line-height: .88; font-weight: 300; letter-spacing: -1.5px; color: var(--text); }
+  .c-wx-temp sup { font-size: 19px; vertical-align: top; position: relative; top: 2px; }
+  .c-wx-cond { margin-top: 2px; font-size: 12px; font-weight: 600; }
+  .c-wx-feel { margin-top: 1px; font-size: 10px; color: var(--muted); white-space: nowrap; }
+  .c-wx-loc { margin-left: auto; display: inline-flex; align-items: center; gap: 3px; font-size: 10px; color: var(--muted); }
+  .c-wx-loc svg.i { width: 10px; height: 10px; }
+  .c-wx-facts { display: flex; margin-top: auto; padding-top: 8px; border-top: 1px solid var(--line-soft); }
+  .c-wx-facts div { flex: 1; border-left: 1px solid var(--line-soft); padding-left: 9px; }
+  .c-wx-facts div:first-child { border-left: 0; padding-left: 0; }
+  .c-wx-facts span { display: block; font-size: 9.5px; color: var(--muted); letter-spacing: .04em; }
+  .c-wx-facts b { display: block; margin-top: 1px; font-size: 11.5px; font-weight: 550; }
+  .c-wx-next { display: flex; justify-content: space-between; gap: 8px; margin-top: 8px; font-size: 10px; color: var(--muted); }
+  .c-wx-next b { font-size: 10.5px; font-weight: 550; color: var(--text); }
+
+  /* 番茄 */
+  .c-pomo { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .c-ring { position: relative; width: 74px; height: 74px; }
+  .c-ring svg { transform: rotate(-90deg); display: block; }
+  .c-ring .track { stroke: var(--track); }
+  .c-ring .prog { stroke: var(--primary); stroke-linecap: round; }
+  .c-ring .txt { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .c-ring .txt b { font-size: 16px; font-weight: 500; letter-spacing: .4px; line-height: 1; }
+  .c-ring .txt span { margin-top: 2px; font-size: 9.5px; color: var(--primary); }
+  .c-pomo .task { margin-top: 7px; font-size: 10px; color: var(--muted); }
+  .c-pomo .task b { color: var(--text); font-weight: 550; }
+  .c-pomo .act { margin-top: 8px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; width: 100%; height: 27px; border: 1px solid #2c4f49; border-radius: 6px; color: var(--primary); font-size: 11px; font-weight: 600; }
+  .c-pomo .act:hover { background: #10251f; }
+  .c-pomo .act svg.i { width: 11px; height: 11px; }
+
+  /* 项目 */
+  .c-proj { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: 14px; }
+  .c-proj .row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+  .c-proj h3 { font-size: 12px; font-weight: 550; }
+  .c-proj .pct { font-size: 11.5px; font-weight: 600; color: var(--primary); }
+  .c-proj .bar { height: 4px; margin-top: 6px; }
+  .c-proj .bar > i { background: var(--primary); }
+  .c-proj p { margin-top: 5px; font-size: 10px; color: var(--muted); }
+
+  /* 通知 */
+  .c-notice { flex: 1; min-height: 0; }
+  .c-notice li { display: flex; align-items: center; gap: 9px; height: 40px; border-bottom: 1px solid var(--line-soft); }
+  .c-notice li:last-child { border-bottom: 0; }
+  .c-notice .bar { width: 2px; height: 18px; border-radius: 2px; background: var(--alert); flex: 0 0 auto; }
+  .c-notice .bar.green { background: var(--primary); }
+  .c-notice .bar.blue { background: #6ea8fe; }
+  .c-notice .body { flex: 1; min-width: 0; }
+  .c-notice h3 { font-size: 11px; font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .c-notice p { font-size: 10px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .c-notice time { font-size: 10px; color: var(--muted); white-space: nowrap; }
+
+  /* 信息流 */
+  .c-feed { flex: 1; min-height: 0; }
+  .c-feed li { display: flex; align-items: center; gap: 9px; height: 38px; border-bottom: 1px solid var(--line-soft); }
+  .c-feed li:last-child { border-bottom: 0; }
+  .c-feed .unread { width: 4px; height: 4px; border-radius: 50%; background: var(--primary); flex: 0 0 auto; }
+  .c-feed .body { flex: 1; min-width: 0; display: flex; align-items: baseline; justify-content: space-between; gap: 14px; }
+  .c-feed h3 { font-size: 12px; font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .c-feed p { font-size: 10px; color: var(--muted); white-space: nowrap; }
+
+  /* 邮件 */
+  .c-mail { flex: 1; min-height: 0; }
+  .c-mail li { display: flex; align-items: center; gap: 9px; height: 38px; border-bottom: 1px solid var(--line-soft); }
+  .c-mail li:last-child { border-bottom: 0; }
+  .c-mail .avatar { width: 22px; height: 22px; border-radius: 5px; font-size: 9px; background: var(--chip); color: var(--muted); }
+  .c-mail .body { flex: 1; min-width: 0; }
+  .c-mail h3 { font-size: 11.5px; font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .c-mail p { font-size: 10px; color: var(--muted); }
+  .c-mail time { font-size: 10px; color: var(--muted); white-space: nowrap; }
+  .c-mail .ud { width: 4px; height: 4px; border-radius: 50%; background: var(--primary); flex: 0 0 auto; }
+</style>
+</head>
+<body>
+<script src="sprite.js"></script>
+<div class="app theme-c">
+  <header class="topbar">
+    <div class="brand"><img src="brand-dark.svg" alt=""><span>几件事</span><span class="env"><i></i>本地</span></div>
+    <div class="search">
+      <svg class="i"><use href="#i-search"/></svg>
+      <span class="ph">搜索或输入命令…</span>
+      <kbd>Ctrl K</kbd>
+    </div>
+    <div class="spacer"></div>
+    <div class="top-right">
+      <button class="add-btn"><svg class="i"><use href="#i-plus"/></svg></button>
+      <button class="icon-btn"><svg class="i"><use href="#i-bell"/></svg><span class="badge">7</span></button>
+      <button class="icon-btn"><svg class="i"><use href="#i-moon"/></svg></button>
+      <button class="icon-btn"><svg class="i"><use href="#i-gear"/></svg></button>
+      <div class="top-div"></div>
+      <div class="win-controls">
+        <button class="win-btn"><svg class="i"><use href="#i-win-min"/></svg></button>
+        <button class="win-btn"><svg class="i"><use href="#i-win-max"/></svg></button>
+        <button class="win-btn close"><svg class="i"><use href="#i-win-close"/></svg></button>
+      </div>
+    </div>
+  </header>
+
+  <main class="c-content">
+    <div class="c-head">
+      <div>
+        <h1>总览</h1>
+        <p class="sub">星期六 · 12 月 6 日 · 最近同步 <b>09:41</b></p>
+      </div>
+      <div class="c-stats">
+        <div><b>3</b> 日程</div><i></i>
+        <div><b>6</b> 待办</div><i></i>
+        <div><b>2</b> 提醒</div>
+      </div>
+      <div class="right">
+        <a class="c-report" href="#"><svg class="i"><use href="#i-file-md"/></svg>本周报告</a>
+        <span class="c-sync"><i></i>本地 SQLite</span>
+      </div>
+    </div>
+
+    <section class="c-grid">
+      <article class="c-card g-schedule">
+        <header class="card-h">
+          <div class="card-t"><svg class="i"><use href="#i-cal"/></svg>今日日程<span class="count">3</span></div>
+          <a class="more" href="#">更多<svg class="i"><use href="#i-chev"/></svg></a>
+        </header>
+        <ul class="c-tl">
+          <li><time>09:30</time><div><h3>项目周会</h3><p>会议室 A · 60 分钟 · 已进行 11 分钟</p></div><span class="c-st live">进行中</span></li>
+          <li><time>14:00</time><div><h3>需求评审</h3><p>线上会议 · 45 分钟</p></div><span class="c-st next">还有 4 小时</span></li>
+          <li><time>19:30</time><div><h3>健身训练</h3><p>附近健身房 · 60 分钟</p></div><span class="c-st idle">待开始</span></li>
+        </ul>
+        <div class="card-foot"><span>下一个 <b>14:00 需求评审</b></span><span>今日 2 小时 45 分</span></div>
+      </article>
+
+      <article class="c-card g-todo">
+        <header class="card-h">
+          <div class="card-t"><svg class="i"><use href="#i-check"/></svg>今日待办<span class="count">6</span></div>
+          <a class="more" href="#">更多<svg class="i"><use href="#i-chev"/></svg></a>
+        </header>
+        <ul class="c-todo">
+          <li><span class="check"></span><span class="t">回复客户邮件</span><span class="hi">高</span><time>16:00</time></li>
+          <li><span class="check"></span><span class="t">整理项目周报</span><time>18:30</time></li>
+          <li class="done"><span class="check done"><svg class="i"><use href="#i-check"/></svg></span><span class="t">取顺丰快递</span><time>08:20</time></li>
+          <li><span class="check"></span><span class="t">阅读稍后读文章</span><time>今晚</time></li>
+          <li><span class="check"></span><span class="t">备份手机照片到 NAS</span><time>21:00</time></li>
+        </ul>
+        <div class="card-foot"><span>已完成 <b>2</b> / 6</span><span>逾期 1</span></div>
+      </article>
+
+      <article class="c-card g-weather">
+        <header class="card-h">
+          <div class="card-t"><svg class="i"><use href="#i-partly"/></svg>天气</div>
+          <a class="more" href="#">更多<svg class="i"><use href="#i-chev"/></svg></a>
+        </header>
+        <div class="c-wx">
+          <div class="c-wx-top">
+            <div class="c-wx-temp num">21<sup>°</sup></div>
+            <div><div class="c-wx-cond">多云</div><div class="c-wx-feel">体感 22° · 优</div></div>
+            <span class="c-wx-loc"><svg class="i"><use href="#i-pin"/></svg>南海</span>
+          </div>
+          <div class="c-wx-facts">
+            <div><span>湿度</span><b>68%</b></div>
+            <div><span>风力</span><b>东北 2 级</b></div>
+            <div><span>降水</span><b>10%</b></div>
+          </div>
+          <div class="c-wx-next"><span>未来 3 小时</span><b>23° / 24° / 23°</b></div>
+        </div>
+      </article>
+
+      <article class="c-card g-pomodoro">
+        <header class="card-h">
+          <div class="card-t"><svg class="i"><use href="#i-timer"/></svg>番茄钟</div>
+          <a class="more" href="#">更多<svg class="i"><use href="#i-chev"/></svg></a>
+        </header>
+        <div class="c-pomo">
+          <div class="c-ring">
+            <svg width="74" height="74" viewBox="0 0 74 74">
+              <circle class="track" cx="37" cy="37" r="30" fill="none" stroke-width="4"/>
+              <circle class="prog" cx="37" cy="37" r="30" fill="none" stroke-width="4" stroke-dasharray="188" stroke-dashoffset="60"/>
+            </svg>
+            <div class="txt"><b class="num">18:42</b><span>专注中</span></div>
+          </div>
+          <div class="task">当前任务 <b>整理项目周报</b></div>
+          <button class="act"><svg class="i"><use href="#i-pause"/></svg>暂停</button>
+        </div>
+        <div class="card-foot"><span>第 3 轮</span><span>今日 3 / 4</span></div>
+      </article>
+
+      <article class="c-card g-project">
+        <header class="card-h">
+          <div class="card-t"><svg class="i"><use href="#i-board"/></svg>项目<span class="count">2</span></div>
+          <a class="more" href="#">更多<svg class="i"><use href="#i-chev"/></svg></a>
+        </header>
+        <div class="c-proj">
+          <div>
+            <div class="row"><h3>新版官网改版</h3><span class="pct num">68%</span></div>
+            <div class="bar"><i style="width:68%"></i></div>
+            <p>12 月 18 日 · 3 个任务待办</p>
+          </div>
+          <div>
+            <div class="row"><h3>个人知识库</h3><span class="pct num">42%</span></div>
+            <div class="bar"><i style="width:42%"></i></div>
+            <p>12 月 30 日 · 本周 5 篇</p>
+          </div>
+        </div>
+        <div class="card-foot"><span>本周完成 <b>7</b> 个任务</span><span>2 个进行中</span></div>
+      </article>
+
+      <article class="c-card g-notice">
+        <header class="card-h">
+          <div class="card-t"><svg class="i"><use href="#i-bell"/></svg>通知<span class="count">3</span></div>
+          <a class="more" href="#">更多<svg class="i"><use href="#i-chev"/></svg></a>
+        </header>
+        <ul class="c-notice">
+          <li><i class="bar"></i><div class="body"><h3>项目周会已开始</h3><p>会议室 A · 日程</p></div><time>09:30</time></li>
+          <li><i class="bar green"></i><div class="body"><h3>回复客户邮件</h3><p>今天 16:00 截止</p></div><time>09:20</time></li>
+          <li><i class="bar blue"></i><div class="body"><h3>工作邮箱 2 封重要未读</h3><p>张伟、李娜</p></div><time>08:12</time></li>
+        </ul>
+        <div class="card-foot"><span>今天 <b>3</b> 条未读</span><span>共 7 条</span></div>
+      </article>
+
+      <article class="c-card g-feed">
+        <header class="card-h">
+          <div class="card-t"><svg class="i"><use href="#i-rss"/></svg>信息流<span class="count">12</span></div>
+          <a class="more" href="#">更多<svg class="i"><use href="#i-chev"/></svg></a>
+        </header>
+        <ul class="c-feed">
+          <li><i class="unread"></i><div class="body"><h3>本地优先软件的数据边界设计</h3><p>少数派 · 10 分钟前</p></div></li>
+          <li><i class="unread"></i><div class="body"><h3>RSS 阅读工作流：从收集到归档</h3><p>独立博客 · 1 小时前</p></div></li>
+          <li><i class="unread"></i><div class="body"><h3>桌面效率工具的十二条交互准则</h3><p>设计周刊 · 2 小时前</p></div></li>
+        </ul>
+        <div class="card-foot"><span>本周已读 <b>18</b> 篇</span><span>未读 12</span></div>
+      </article>
+
+      <article class="c-card g-mail">
+        <header class="card-h">
+          <div class="card-t"><svg class="i"><use href="#i-mail"/></svg>邮件<span class="count">5</span></div>
+          <a class="more" href="#">更多<svg class="i"><use href="#i-chev"/></svg></a>
+        </header>
+        <ul class="c-mail">
+          <li><span class="avatar">张</span><div class="body"><h3>项目评审会议纪要</h3><p>张伟 · 工作邮箱</p></div><i class="ud"></i><time>09:12</time></li>
+          <li><span class="avatar">李</span><div class="body"><h3>本周需求变更确认</h3><p>李娜 · 工作邮箱</p></div><time>昨天</time></li>
+          <li><span class="avatar">物</span><div class="body"><h3>您的快递已到达驿站</h3><p>物流通知 · 个人邮箱</p></div><time>08:40</time></li>
+        </ul>
+        <div class="card-foot"><span>工作邮箱 <b>2</b> 封重要未读</span><span>还有 2 封</span></div>
+      </article>
+    </section>
+  </main>
+</div>
+</body>
+</html>

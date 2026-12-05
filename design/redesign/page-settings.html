@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<title>设置 · 几件事</title>
+<meta name="dsh-design" content="desktop 1440x900">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="pages.css">
+<style>
+  .page { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .page-head { padding-top: 20px; padding-bottom: 14px; }
+  .saved { display: inline-flex; align-items: center; gap: 5px; height: 30px; font-size: var(--fs-12); color: var(--muted); }
+  .saved svg.i { width: 14px; height: 14px; color: var(--teal); }
+  .settings-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 336px; gap: 40px; padding-top: 12px; }
+  .settings-main { min-width: 0; }
+  .block + .block { margin-top: 12px; }
+  .block:first-child { border-top: 0; padding-top: 0; }
+  .block-h { padding-bottom: 2px; }
+  .set-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 32px; padding: 8px 0; border-top: 1px solid var(--line-soft); }
+  .set-row.first { border-top: 0; padding-top: 6px; }
+  .set-row .lab { max-width: 300px; }
+  .set-row .lab h3 { font-size: var(--fs-13); font-weight: 650; }
+  .set-row .lab p { margin-top: 2px; font-size: var(--fs-11); line-height: 1.6; color: var(--muted); }
+
+  .theme-grid { display: flex; gap: 12px; }
+  .theme-card { width: 176px; padding: 7px; border: 1px solid var(--line); border-radius: var(--r-10); background: var(--surface); text-align: left; box-shadow: var(--shadow-1); }
+  .theme-card:hover { border-color: var(--line-strong); }
+  .theme-card.on { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary), var(--shadow-2); }
+  .pv { display: block; position: relative; height: 44px; padding: 6px 8px; border-radius: var(--r-6); background: var(--sw-paper-bg); border: 1px solid var(--sw-paper-line); overflow: hidden; }
+  .pv i { display: block; height: 3px; border-radius: 2px; background: var(--sw-paper-line); }
+  .pv .bar { display: flex; align-items: center; gap: 4px; margin-bottom: 4px; }
+  .pv .bar u { width: 8px; height: 8px; border-radius: 3px; background: var(--sw-paper-rust); }
+  .pv .bar i { width: 26px; height: 3px; background: color-mix(in srgb, var(--sw-paper-ink) 40%, transparent); }
+  .pv .h { display: block; width: 52%; height: 4px; margin-bottom: 4px; background: color-mix(in srgb, var(--sw-paper-ink) 75%, transparent); }
+  .pv .l { display: block; width: 82%; height: 3px; margin-bottom: 4px; background: var(--sw-paper-line); }
+  .pv .l.s { width: 64%; }
+  .pv .pill { position: absolute; right: 8px; top: 8px; width: 24px; height: 7px; border-radius: 3px; background: var(--sw-paper-rust); }
+  .pv.dark { background: var(--sw-dark-bg); border-color: var(--sw-dark-line); }
+  .pv.dark i { background: var(--sw-dark-line); }
+  .pv.dark .bar u { background: var(--sw-dark-amber); }
+  .pv.dark .bar i { background: color-mix(in srgb, var(--sw-dark-ink) 40%, transparent); }
+  .pv.dark .h { background: color-mix(in srgb, var(--sw-dark-ink) 75%, transparent); }
+  .pv.dark .pill { background: var(--sw-dark-amber); }
+  .pv.dark .l { background: var(--sw-dark-line); }
+  .pv.auto { background: linear-gradient(104deg, var(--sw-paper-bg) 49.6%, var(--sw-dark-bg) 50.4%); }
+  .pv.auto .bar u { background: linear-gradient(to right, var(--sw-paper-rust) 50%, var(--sw-dark-amber) 50%); }
+  .pv.auto .pill { background: linear-gradient(to bottom, var(--sw-paper-rust) 50%, var(--sw-dark-amber) 50%); }
+  .tc-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 7px 2px 1px; font-size: var(--fs-11); font-weight: 600; color: var(--text-2); }
+  .theme-card.on .tc-foot { color: var(--text); }
+  .tc-foot .ok { width: 15px; height: 15px; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--primary); color: var(--on-primary); }
+  .tc-foot .ok svg.i { width: 10px; height: 10px; }
+
+  .swatches { display: flex; align-items: flex-start; gap: 16px; }
+  .sw { display: flex; flex-direction: column; align-items: center; gap: 5px; font-size: var(--fs-10); color: var(--muted); }
+  .sw i { width: 26px; height: 26px; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1px rgba(0,0,0,.08); }
+  .sw.on i { box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px var(--primary); }
+  .sw.on { color: var(--text); font-weight: 600; }
+  .hex { width: 94px; height: 30px; padding: 0 9px; border: 1px solid var(--line); border-radius: var(--r-6); background: var(--field); font-family: var(--font-mono); font-size: var(--fs-11); letter-spacing: .06em; color: var(--text-2); }
+  .size-seg { display: inline-flex; align-items: center; padding: 2px; border: 1px solid var(--line-strong); border-radius: var(--r-8); background: var(--surface); }
+  .size-seg button { height: 28px; padding: 0 14px; border-radius: var(--r-6); font-size: var(--fs-11); color: var(--muted); }
+  .size-seg button[aria-pressed="true"] { background: var(--primary); color: var(--on-primary); font-weight: 600; }
+  .size-demo { display: flex; align-items: center; gap: 10px; margin-top: 8px; font-size: var(--fs-13); color: var(--text-2); }
+  .size-demo .meta-line { font-size: var(--fs-11); }
+
+  .notify-row { display: flex; align-items: center; gap: 16px; padding: 8px 0; border-top: 1px solid var(--line-soft); }
+  .notify-row.first { border-top: 0; padding-top: 6px; }
+  .notify-row .txt { flex: 1; min-width: 0; }
+  .notify-row h3 { font-size: var(--fs-12); font-weight: 600; }
+  .notify-row p { margin-top: 1px; font-size: var(--fs-11); color: var(--muted); }
+  .notify-row .when { font-size: var(--fs-10); color: var(--muted); white-space: nowrap; }
+
+  .path-row { display: flex; align-items: center; gap: var(--sp-2); }
+  .path { flex: 1; display: flex; align-items: center; gap: 7px; height: 34px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--r-6); background: var(--field); font-family: var(--font-mono); font-size: var(--fs-10); color: var(--muted); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .path svg.i { width: 13px; height: 13px; color: var(--faint); }
+  .data-actions { display: flex; align-items: center; gap: var(--sp-2); margin-top: var(--sp-2); }
+  .data-actions .help { margin-left: 4px; }
+
+  .side { border-left: 1px solid var(--line); padding-left: 26px; }
+  .side-in { position: sticky; top: 66px; }
+  .side-h { font-size: var(--fs-10); font-weight: 650; letter-spacing: .08em; color: var(--muted); }
+  .sum { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--line-soft); font-size: var(--fs-11); }
+  .sum span { color: var(--muted); }
+  .sum b { font-weight: 650; color: var(--text); }
+  .sum b i { display: inline-block; width: 8px; height: 8px; margin-right: 5px; border-radius: 2px; background: var(--sw-rust); vertical-align: -1px; }
+  .side-note { margin-top: 14px; padding: 10px 12px; border-radius: var(--r-8); background: var(--primary-soft); font-size: var(--fs-11); line-height: 1.65; color: var(--primary-deep); }
+  .side-note b { font-weight: 650; }
+  .side-key { margin-top: 14px; display: flex; align-items: center; gap: 6px; font-size: var(--fs-10); color: var(--muted); }
+  .backup { display: flex; align-items: center; gap: 5px; margin-top: 10px; font-size: var(--fs-10); color: var(--faint); }
+  .backup svg.i { width: 12px; height: 12px; }
+</style>
+</head>
+<body>
+<script src="sprite.js"></script>
+<script src="sprite-pages.js"></script>
+<div class="app">
+  <header class="topbar">
+    <div class="wrap top-in">
+      <a class="brand" href="b2-sunrise.html"><img src="brand-teal.svg" alt=""><span>几件事</span><span class="sep"></span><small>本地数据</small></a>
+      <div class="top-right">
+        <button class="ghost-search"><svg class="i"><use href="#i-search"/></svg>搜索<kbd>Ctrl K</kbd></button>
+        <button class="icon-btn" aria-label="通知"><svg class="i"><use href="#i-bell"/></svg><span class="badge">7</span></button>
+        <button class="icon-btn" aria-label="切换深色"><svg class="i"><use href="#i-moon"/></svg></button>
+        <button class="icon-btn" aria-label="设置"><svg class="i"><use href="#i-gear"/></svg></button>
+        <div class="win-div"></div>
+        <div class="win-controls">
+          <button class="win-btn" aria-label="最小化"><svg class="i"><use href="#i-win-min"/></svg></button>
+          <button class="win-btn" aria-label="最大化"><svg class="i"><use href="#i-win-max"/></svg></button>
+          <button class="win-btn close" aria-label="关闭"><svg class="i"><use href="#i-win-close"/></svg></button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap page">
+    <header class="page-head">
+      <a class="back" href="b2-sunrise.html" title="返回首页" aria-label="返回首页"><svg class="i"><use href="#i-back"/></svg></a>
+      <div class="ph-main">
+        <div class="crumb"><a href="b2-sunrise.html">首页</a><span class="sl">/</span><span>设置</span></div>
+        <h1>设置</h1>
+        <p class="ph-meta"><span>外观、通知与数据</span><span class="dot"></span><span>改动自动保存</span><span class="dot"></span><span>本地 SQLite</span></p>
+      </div>
+      <div class="ph-actions">
+        <span class="saved"><svg class="i"><use href="#i-check-circle"/></svg>已保存 09:41</span>
+        <button class="btn btn-quiet btn-sm">恢复默认</button>
+      </div>
+    </header>
+
+    <nav class="tabs" aria-label="设置分类">
+      <a href="#" aria-current="page">外观</a>
+      <a href="#">通知 <span class="count">3</span></a>
+      <a href="#">数据</a>
+      <a href="#">快捷键</a>
+      <a href="#">关于</a>
+    </nav>
+
+    <div class="settings-body">
+      <div class="settings-main">
+        <section class="block">
+          <div class="block-h"><h2><svg class="i"><use href="#i-palette"/></svg>外观 <span>主题、强调色、字号</span></h2><span class="meta-line">即时生效</span></div>
+
+          <div class="set-row first">
+            <div class="lab"><h3>主题</h3><p>暖阳适合白天，暗夜用暖纸底而不是纯黑，夜里不刺眼。</p></div>
+            <div class="theme-grid" role="group" aria-label="主题">
+              <button class="theme-card on" aria-pressed="true">
+                <span class="pv"><span class="bar"><u></u><i></i></span><span class="h"></span><span class="l"></span><span class="l s"></span><span class="pill"></span></span>
+                <span class="tc-foot">暖阳<span class="ok"><svg class="i"><use href="#i-check"/></svg></span></span>
+              </button>
+              <button class="theme-card" aria-pressed="false">
+                <span class="pv dark"><span class="bar"><u></u><i></i></span><span class="h"></span><span class="l"></span><span class="l s"></span><span class="pill"></span></span>
+                <span class="tc-foot">暗夜</span>
+              </button>
+              <button class="theme-card" aria-pressed="false">
+                <span class="pv auto"><span class="bar"><u></u><i></i></span><span class="h"></span><span class="l"></span><span class="l s"></span><span class="pill"></span></span>
+                <span class="tc-foot">跟随系统</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="set-row">
+            <div class="lab"><h3>强调色</h3><p>用在主按钮、选中态和进度上；深色下会自动提亮。</p></div>
+            <div>
+              <div class="swatches" role="group" aria-label="强调色">
+                <button class="sw on" aria-pressed="true" style="--c:var(--sw-rust)"><i></i>陶土</button>
+                <button class="sw" aria-pressed="false" style="--c:var(--sw-amber)"><i></i>琥珀</button>
+                <button class="sw" aria-pressed="false" style="--c:var(--sw-teal)"><i></i>墨绿</button>
+                <button class="sw" aria-pressed="false" style="--c:var(--sw-blue)"><i></i>靛蓝</button>
+                <button class="sw" aria-pressed="false" style="--c:var(--sw-graphite)"><i></i>石墨</button>
+              </div>
+              <div style="display:flex;align-items:center;gap:8px;margin-top:10px"><input class="hex" value="#C4441D" aria-label="自定义强调色" readonly><span class="help">或输入 hex</span></div>
+            </div>
+          </div>
+
+          <div class="set-row">
+            <div class="lab"><h3>字号</h3><p>只影响正文与列表，标题固定不变。</p></div>
+            <div>
+              <div class="size-seg" role="group" aria-label="字号">
+                <button aria-pressed="false">小</button>
+                <button aria-pressed="true">中</button>
+                <button aria-pressed="false">大</button>
+              </div>
+              <div class="size-demo">今天有 3 个日程、6 项待办 <span class="meta-line"><span class="dot teal"></span>中档 13px</span></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="block">
+          <div class="block-h"><h2><svg class="i"><use href="#i-bell"/></svg>通知 <span>只在本机提醒</span></h2><span class="meta-line">不发送到云端</span></div>
+
+          <div class="notify-row first">
+            <div class="txt"><h3>日程提醒</h3><p>开始前 10 分钟弹系统通知，会议类会提前 15 分钟。</p></div>
+            <span class="when">提前 10 分钟</span>
+            <label class="switch"><input type="checkbox" checked aria-label="日程提醒"><i></i></label>
+          </div>
+          <div class="notify-row">
+            <div class="txt"><h3>邮件到达</h3><p>只提醒「重要」和「高优先级」，避免被物流邮件打扰。</p></div>
+            <span class="when">仅重要</span>
+            <label class="switch"><input type="checkbox" checked aria-label="邮件到达"><i></i></label>
+          </div>
+          <div class="notify-row">
+            <div class="txt"><h3>番茄结束</h3><p>专注结束和休息结束时各响一次，可静音。</p></div>
+            <span class="when">声音开</span>
+            <label class="switch"><input type="checkbox" aria-label="番茄结束"><i></i></label>
+          </div>
+        </section>
+
+        <section class="block">
+          <div class="block-h"><h2><svg class="i"><use href="#i-database"/></svg>数据 <span>SQLite 本地存储</span></h2><span class="meta-line">共 12.4 MB</span></div>
+          <div style="padding-top:10px">
+            <div class="path-row">
+              <span class="path"><svg class="i"><use href="#i-folder-open"/></svg>%APPDATA%\Something\something.db</span>
+              <button class="btn btn-ghost btn-sm">打开目录</button>
+            </div>
+            <div class="data-actions">
+              <button class="btn btn-ghost btn-sm"><svg class="i"><use href="#i-download"/></svg>立即备份</button>
+              <button class="btn btn-ghost btn-sm"><svg class="i"><use href="#i-upload"/></svg>导出全部数据</button>
+              <span class="help">备份保留最近 7 份</span>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <aside class="side">
+        <div class="side-in">
+          <div class="side-h">当前配置</div>
+          <div class="sum"><span>主题</span><b><i></i>暖阳</b></div>
+          <div class="sum"><span>字号</span><b>中 · 13px</b></div>
+          <div class="sum"><span>强调色</span><b>#C4441D</b></div>
+          <div class="sum"><span>提醒</span><b>3 项开启</b></div>
+          <div class="sum"><span>数据</span><b>本地 SQLite</b></div>
+          <div class="side-note"><b>改动会自动保存</b>，不需要点保存。想回到初始状态，用右上角「恢复默认」。</div>
+          <div class="side-key"><span class="kbd">Ctrl</span><span>+</span><span class="kbd">K</span><span>随时打开命令面板</span></div>
+          <div class="backup"><svg class="i"><use href="#i-check-circle"/></svg>上次备份 昨天 22:10</div>
+        </div>
+      </aside>
+    </div>
+  </main>
+</div>
+</body>
+</html>

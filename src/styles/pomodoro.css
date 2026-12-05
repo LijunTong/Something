@@ -12,8 +12,8 @@
 .pm-task-row strong { min-width: 0; max-width: 420px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .pm-task-row .n-button { flex: none; }
 .pm-dots { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
-.pm-dot { width: 10px; height: 10px; border: 1.5px solid var(--app-primary, #0f766e); border-radius: 50%; }
-.pm-dot.on { background: var(--app-primary, #0f766e); }
+.pm-dot { width: 10px; height: 10px; border: 1.5px solid var(--app-primary, #c4441d); border-radius: 50%; }
+.pm-dot.on { background: var(--app-primary, #c4441d); }
 .pm-dots span { margin-left: 6px; font-size: var(--fs-12); }
 .pm-config-note { margin-top: 18px; font-size: var(--fs-12); }
 .pm-side { display: flex; flex-direction: column; gap: 16px; }

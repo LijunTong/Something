@@ -7,7 +7,7 @@
 /* 详情字段行：抽屉与卡片内的 k-v 列表 */
 .field { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 36px; border-bottom: 1px dashed var(--border); font-size: var(--fs-12); }
 .field .k { color: var(--muted); }
-.field .v { text-align: right; }
+.field .v { text-align: right; min-width: 0; }
 
 /* 分类色点：颜色是数据（日历分类色），由使用处 inline style 给，不在此处写死 */
 .dotc { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }

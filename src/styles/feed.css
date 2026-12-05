@@ -11,7 +11,7 @@
 .fd-nav-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
 .fd-nav-count { margin-left: auto; }
 /* 选中态：颜色取主题变量（App.vue 注入 --app-primary），与待办页一致 */
-.fd-nav.on { background: var(--app-primary, #0f766e); color: var(--on-primary); font-weight: 600; }
+.fd-nav.on { background: var(--app-primary, #c4441d); color: var(--on-primary); font-weight: 600; }
 .fd-nav.on svg { color: inherit; }
 .fd-nav.on .fd-nav-count { color: inherit; }
 /* 悬停反馈：仅减弱不透明度，不改色值 */

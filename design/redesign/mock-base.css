@@ -1,0 +1,76 @@
+/* 静态设计图共用底座：只负责排版与通用部件，配色由各方案自己的变量提供 */
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  font-family: "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+  font-size: 13.5px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+a { color: inherit; text-decoration: none; }
+ul, ol { margin: 0; padding: 0; list-style: none; }
+h1, h2, h3, p { margin: 0; }
+b, strong { font-weight: 650; }
+svg.i { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: 0 0 auto; }
+
+.app { width: 1440px; height: 900px; overflow: hidden; position: relative; display: flex; flex-direction: column; }
+
+/* 顶栏：品牌 + 搜索 + 工具 + 窗口控制 */
+.topbar { height: 60px; flex: 0 0 auto; display: flex; align-items: center; gap: 16px; padding: 0 18px 0 22px; }
+.brand { display: flex; align-items: center; gap: 9px; font-size: 14.5px; font-weight: 700; letter-spacing: .2px; white-space: nowrap; }
+.brand img { width: 27px; height: 27px; display: block; }
+.brand small { font-size: 11px; font-weight: 500; letter-spacing: .04em; opacity: .55; }
+.topbar .spacer { flex: 1; }
+.top-right { display: flex; align-items: center; gap: 4px; }
+.search {
+  display: flex; align-items: center; gap: 9px; height: 36px; padding: 0 10px 0 12px;
+  border-radius: 10px; flex: 1; max-width: 420px; min-width: 0;
+  background: var(--field, rgba(0,0,0,.04));
+  color: var(--muted);
+}
+.search input { border: 0; background: none; outline: 0; flex: 1; min-width: 0; font: inherit; font-size: 12.5px; color: var(--text); }
+.search input::placeholder { color: var(--muted); }
+.search kbd { font: inherit; font-size: 11px; padding: 2px 5px; border-radius: 4px; border: 1px solid var(--line); color: var(--muted); }
+.icon-btn { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 9px; position: relative; color: var(--muted); }
+.icon-btn:hover { background: var(--hover); color: var(--text); }
+.icon-btn .badge {
+  position: absolute; top: 2px; right: 1px; min-width: 16px; height: 16px; padding: 0 4px;
+  border-radius: 999px; background: var(--alert); color: #fff; font-size: 11px; font-weight: 700;
+  display: grid; place-items: center; line-height: 1; border: 2px solid var(--bg);
+}
+.primary-btn {
+  display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 13px;
+  border-radius: 10px; background: var(--primary); color: var(--on-primary);
+  font-size: 12.5px; font-weight: 650; white-space: nowrap;
+}
+.primary-btn svg.i { width: 15px; height: 15px; }
+.win-controls { display: flex; align-items: center; gap: 2px; margin-left: 8px; }
+.win-btn { width: 32px; height: 28px; display: grid; place-items: center; border-radius: 7px; color: var(--muted); }
+.win-btn:hover { background: var(--hover); }
+.win-btn.close:hover { background: #d92d20; color: #fff; }
+.win-btn svg.i { width: 14px; height: 14px; }
+.top-div { width: 1px; height: 20px; margin: 0 6px; background: var(--line); }
+
+/* 卡片头部与“更多” */
+.card-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 24px; }
+.card-t { display: flex; align-items: center; gap: 7px; font-size: 13.5px; font-weight: 650; letter-spacing: .01em; color: var(--text); }
+.card-t svg.i { width: 15px; height: 15px; color: var(--muted); }
+.count { font-size: 10.5px; font-weight: 650; line-height: 1; padding: 3px 6px; border-radius: 999px; background: var(--chip); color: var(--muted); }
+.more { display: inline-flex; align-items: center; gap: 2px; padding: 3px 0; margin: -3px 0; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.more svg.i { width: 13px; height: 13px; transition: transform .16s ease; }
+.more:hover { color: var(--text); }
+.more:hover svg.i { transform: translateX(2px); }
+
+/* 通用小件 */
+.tag { display: inline-flex; align-items: center; height: 18px; padding: 0 6px; border-radius: 5px; font-size: 10.5px; font-weight: 600; line-height: 1; background: var(--chip); color: var(--muted); }
+.dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: 0 0 auto; }
+.bar { height: 5px; border-radius: 999px; background: var(--track); overflow: hidden; }
+.bar > i { display: block; height: 100%; border-radius: inherit; background: var(--primary); }
+.num { font-family: "Bahnschrift", "DIN Alternate", "Segoe UI Variable", "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; }
+.avatar { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 10.5px; font-weight: 700; background: var(--chip); color: var(--muted); flex: 0 0 auto; }
+.check { width: 17px; height: 17px; border-radius: 5px; border: 1.5px solid var(--check-line); display: grid; place-items: center; flex: 0 0 auto; color: transparent; }
+.check.done { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+.check svg.i { width: 11px; height: 11px; stroke-width: 2.4; }
+.app ::-webkit-scrollbar { width: 0; height: 0; }

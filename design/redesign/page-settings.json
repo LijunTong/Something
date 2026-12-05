@@ -1,0 +1,71 @@
+{
+  "screens": {
+    "a-bento.html": {
+      "original": {
+        "kind": "desktop",
+        "size": "1440x900"
+      }
+    },
+    "b2-sky.html": {
+      "original": {
+        "kind": "desktop",
+        "size": "1440x900"
+      }
+    },
+    "b2-sunrise.html": {
+      "original": {
+        "kind": "desktop",
+        "size": "1440x900"
+      }
+    },
+    "c-console.html": {
+      "original": {
+        "kind": "desktop",
+        "size": "1440x900"
+      }
+    },
+    "b-briefing.html": {
+      "original": {
+        "kind": "desktop",
+        "size": "1440x900"
+      }
+    },
+    "b2-dark.html": {
+      "original": {
+        "kind": "desktop",
+        "size": "1440x900"
+      }
+    },
+    "page-schedule.html": {
+      "original": {
+        "kind": "desktop",
+        "size": "1440x900"
+      }
+    },
+    "page-mail.html": {
+      "original": {
+        "kind": "desktop",
+        "size": "1440x900"
+      }
+    },
+    "page-settings.html": {
+      "original": {
+        "kind": "desktop",
+        "size": "1440x900"
+      }
+    },
+    "page-quickadd.html": {
+      "original": {
+        "kind": "desktop",
+        "size": "1440x900"
+      }
+    },
+    "page-todo.html": {
+      "original": {
+        "kind": "desktop",
+        "size": "1440x900"
+      }
+    }
+  },
+  "format": "dsh-design-studio/page-settings@1"
+}

@@ -1,0 +1,121 @@
+/* 页面级设计令牌 · 暖纸系统
+   浅色=暖阳，深色=暖纸暗色。新页面统一从这里取色、字号、圆角、间距。
+   旧的 b2-*.html 仍用 mock-base.css，迁移时替换为这两份即可。 */
+:root {
+  color-scheme: light;
+
+  --font-sans: "Microsoft YaHei", "PingFang SC", "Noto Sans SC", "Segoe UI", sans-serif;
+  --font-serif: "Songti SC", "Noto Serif SC", "Times New Roman", serif;
+  --font-mono: "Cascadia Mono", "SF Mono", "JetBrains Mono", Consolas, monospace;
+
+  --bg: #fdf8f0;
+  --surface: #fffaf3;
+  --surface-2: #f7eee2;
+  --text: #1b1610;
+  --text-2: #3b3127;
+  --muted: #6f6458;
+  --faint: #776c5e;
+  --line: #e9ddcb;
+  --line-soft: #f1e7d9;
+  --line-strong: #dccbb4;
+  --hover: #f4eadc;
+  --field: #f7eee2;
+  --primary: #c4441d;
+  --primary-deep: #a13714;
+  --on-primary: #fffaf4;
+  --primary-soft: #f7e2d6;
+  --accent: #e8593a;
+  --accent-ink: #b93c1c;
+  --teal: #0e7a6a;
+  --teal-ink: #0b5f53;
+  --warn: #a86100;
+  --alert: #b42318;
+  --check-line: #c3b19b;
+  --hero-bg: #8f3d1f;
+  --hero-ink: #fff7ec;
+  --scrim: rgba(27, 22, 16, .42);
+  --shadow-1: 0 1px 2px rgba(27, 22, 16, .04);
+  --shadow-2: 0 18px 50px rgba(27, 22, 16, .16);
+  --shadow-3: 0 30px 90px rgba(27, 22, 16, .28);
+
+  --fs-10: 12px;
+  --fs-11: 12px;
+  --fs-12: 12px;
+  --fs-13: 13px;
+  --fs-14: 14px;
+  --fs-16: 16px;
+  --fs-18: 18px;
+  --fs-21: 21px;
+  --fs-24: 24px;
+  --fs-30: 30px;
+  --fs-46: 46px;
+
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-8: 32px;
+  --sp-10: 40px;
+
+  --r-4: 4px;
+  --r-6: 6px;
+  --r-8: 8px;
+  --r-10: 10px;
+  --r-12: 12px;
+  --r-full: 999px;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --bg: #101216;
+  --surface: #171410;
+  --surface-2: #1d1914;
+  --text: #ece7dd;
+  --text-2: #d8d0c2;
+  --muted: #a0968a;
+  --faint: #948a7c;
+  --line: #2a2722;
+  --line-soft: #211f1b;
+  --line-strong: #3a352d;
+  --hover: #221e18;
+  --field: #1b1813;
+  --primary: #f5a524;
+  --primary-deep: #d98a12;
+  --on-primary: #171008;
+  --primary-soft: #2e2213;
+  --accent: #fb923c;
+  --accent-ink: #fbbf24;
+  --teal: #2dd4bf;
+  --teal-ink: #2dd4bf;
+  --warn: #fbbf24;
+  --alert: #fb7185;
+  --check-line: #5f5648;
+  --hero-bg: #2a2118;
+  --hero-ink: #f5e6cf;
+  --scrim: rgba(4, 5, 7, .62);
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, .35);
+  --shadow-2: 0 18px 50px rgba(0, 0, 0, .45);
+  --shadow-3: 0 30px 90px rgba(0, 0, 0, .6);
+}
+
+/* 主题缩略图与强调色样例：这些值是「被展示的内容」，不是当前界面外观，所以集中放在令牌里 */
+:root {
+  --sw-paper-bg: #fdf8f0;
+  --sw-paper-surface: #fffaf3;
+  --sw-paper-line: #e9ddcb;
+  --sw-paper-ink: #1b1610;
+  --sw-paper-rust: #c4441d;
+  --sw-dark-bg: #101216;
+  --sw-dark-surface: #171410;
+  --sw-dark-line: #2a2722;
+  --sw-dark-ink: #ece7dd;
+  --sw-dark-amber: #f5a524;
+  --sw-rust: #c4441d;
+  --sw-amber: #d97706;
+  --sw-teal: #0e7a6a;
+  --sw-blue: #2846d8;
+  --sw-graphite: #44403c;
+}

@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<title>日程 · 几件事</title>
+<meta name="dsh-design" content="desktop 1440x900">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="pages.css">
+<style>
+  .page { flex: 1; min-height: 0; display: flex; flex-direction: column; padding-bottom: 10px; }
+  .page-head { padding-top: 20px; padding-bottom: 14px; padding-right: 448px; }
+  .week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-bottom: 1px solid var(--line); padding-right: 448px; }
+  .wk { position: relative; height: 54px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border-right: 1px solid var(--line-soft); color: var(--muted); }
+  .wk:last-child { border-right: 0; }
+  .wk:hover { background: var(--hover); color: var(--text); }
+  .wk .wd { font-size: var(--fs-12); font-weight: 500; letter-spacing: .04em; }
+  .wk b { font-family: var(--font-mono); font-size: var(--fs-18); font-weight: 500; line-height: 1.2; color: var(--text-2); }
+  .wk .marks { display: flex; align-items: center; gap: 3px; height: 5px; }
+  .wk .marks i { width: 3px; height: 3px; border-radius: 50%; background: var(--line-strong); }
+  .wk .marks i.on { background: var(--accent); }
+  .wk.on { background: var(--surface); box-shadow: inset 0 -2px 0 var(--primary); color: var(--text); }
+  .wk.on b { color: var(--primary); font-weight: 650; }
+  .wk.on .wd { color: var(--primary); font-weight: 650; }
+
+  .schedule-body { flex: 1; min-height: 0; padding-top: 10px; display: flex; gap: 24px; }
+  .day { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .day-note { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); height: 22px; font-size: var(--fs-11); color: var(--muted); }
+  .day-note .legend { display: inline-flex; align-items: center; gap: 14px; }
+  .day-note .legend span { display: inline-flex; align-items: center; gap: 5px; }
+  .day-note .legend i { width: 8px; height: 2px; background: var(--primary); }
+  .day-note .legend i.teal { background: var(--teal); }
+  .timeline { position: relative; flex: 1; min-height: 0; display: grid; grid-template-columns: 58px minmax(0, 1fr); }
+  .tl-labels { position: relative; border-right: 1px solid var(--line); }
+  .tl-labels time { display: block; height: 46px; padding-right: 10px; text-align: right; font-family: var(--font-mono); font-size: var(--fs-10); line-height: 1; color: var(--muted); transform: translateY(-1px); }
+  .tl-track { position: relative; min-height: 0; background: repeating-linear-gradient(to bottom, var(--line-soft) 0 1px, transparent 1px 46px); }
+  .ev { position: absolute; left: 16px; right: 448px; display: flex; align-items: center; gap: 12px; padding: 6px 12px; border: 1px solid var(--line); border-left: 2px solid var(--muted); border-radius: 0 var(--r-6) var(--r-6) 0; background: var(--surface); box-shadow: var(--shadow-1); overflow: hidden; }
+  .ev .t { width: 42px; flex: 0 0 auto; font-family: var(--font-mono); font-size: var(--fs-11); font-weight: 600; color: var(--text); }
+  .ev .b { flex: 1; min-width: 0; }
+  .ev h3 { font-size: var(--fs-13); font-weight: 650; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ev p { margin-top: 1px; font-size: var(--fs-11); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ev .st { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 5px; font-size: var(--fs-10); color: var(--muted); white-space: nowrap; }
+  .ev .st i { width: 4px; height: 4px; border-radius: 50%; background: var(--muted); }
+  .ev.live { border-left-color: var(--teal); }
+  .ev.live .st { color: var(--teal); }
+  .ev.live .st i { background: var(--teal); }
+  .ev.next { border-left-color: var(--accent); }
+  .ev.next .st { color: var(--accent-ink); }
+  .ev.next .st i { background: var(--accent); }
+  .ev.on { border-color: var(--line-strong); border-left-color: var(--primary); box-shadow: var(--shadow-2); }
+  .ev.on .st { color: var(--primary); }
+  .ev.on .st i { background: var(--primary); }
+  .ev.short { padding-top: 4px; padding-bottom: 4px; }
+  .now { position: absolute; left: 0; right: 0; top: 77px; z-index: 0; border-top: 1px dashed var(--primary); pointer-events: none; }
+  .now span { position: absolute; left: -58px; top: -8px; width: 54px; height: 16px; padding: 0 4px; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--r-4); background: var(--primary); color: var(--on-primary); font-family: var(--font-mono); font-size: var(--fs-10); font-weight: 600; }
+  .tl-foot { position: absolute; left: 70px; right: 16px; bottom: 2px; display: flex; align-items: center; justify-content: space-between; font-size: var(--fs-10); color: var(--faint); }
+
+  /* 右侧抽屉（详情） */
+  .drawer-h .eyebrow-row { display: flex; align-items: center; gap: 6px; }
+  .dr-time { display: flex; align-items: baseline; gap: 10px; padding-bottom: var(--sp-4); border-bottom: 1px solid var(--line-soft); }
+  .dr-time b { font-family: var(--font-mono); font-size: var(--fs-21); font-weight: 500; letter-spacing: -.02em; }
+  .dr-time span { font-size: var(--fs-11); color: var(--muted); }
+  .kv { display: grid; grid-template-columns: 68px minmax(0, 1fr); gap: 12px 10px; padding: var(--sp-4) 0; border-bottom: 1px solid var(--line-soft); font-size: var(--fs-12); }
+  .kv dt { font-size: var(--fs-11); color: var(--muted); }
+  .kv dd { min-width: 0; display: flex; align-items: center; gap: 7px; }
+  .kv dd .sub { color: var(--muted); font-size: var(--fs-11); }
+  .kv a.link { color: var(--primary-deep); border-bottom: 1px solid color-mix(in srgb, var(--primary) 32%, transparent); padding: 3px 0; font-size: var(--fs-11); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .kv a.link:hover { border-color: var(--primary); }
+  .kv .avatars { margin-left: 2px; }
+  .dr-sec { padding-top: var(--sp-4); }
+  .dr-sec h3 { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; font-size: var(--fs-11); font-weight: 650; letter-spacing: .02em; color: var(--muted); }
+  .dr-sec h3 svg.i { width: 13px; height: 13px; }
+  .dr-note { font-size: var(--fs-12); line-height: 1.7; color: var(--text-2); }
+  .dr-todo { display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--r-8); background: var(--field); font-size: var(--fs-12); }
+  .dr-todo .box { width: 15px; height: 15px; border: 1px solid var(--check-line); border-radius: var(--r-4); }
+  .dr-todo .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dr-todo time { font-family: var(--font-mono); font-size: var(--fs-10); color: #8a4f00; }
+  .dr-created { margin-top: var(--sp-4); padding-top: var(--sp-3); border-top: 1px solid var(--line-soft); display: flex; align-items: center; gap: 6px; font-size: var(--fs-10); color: var(--faint); }
+  .dr-created .avatar { width: 20px; height: 20px; font-size: var(--fs-10); }
+</style>
+</head>
+<body>
+<script src="sprite.js"></script>
+<script src="sprite-pages.js"></script>
+<div class="app">
+  <header class="topbar">
+    <div class="wrap top-in">
+      <a class="brand" href="b2-sunrise.html"><img src="brand-teal.svg" alt=""><span>几件事</span><span class="sep"></span><small>本地数据</small></a>
+      <div class="top-right">
+        <button class="ghost-search"><svg class="i"><use href="#i-search"/></svg>搜索<kbd>Ctrl K</kbd></button>
+        <button class="icon-btn" aria-label="通知"><svg class="i"><use href="#i-bell"/></svg><span class="badge">7</span></button>
+        <button class="icon-btn" aria-label="切换深色"><svg class="i"><use href="#i-moon"/></svg></button>
+        <button class="icon-btn" aria-label="设置"><svg class="i"><use href="#i-gear"/></svg></button>
+        <div class="win-div"></div>
+        <div class="win-controls">
+          <button class="win-btn" aria-label="最小化"><svg class="i"><use href="#i-win-min"/></svg></button>
+          <button class="win-btn" aria-label="最大化"><svg class="i"><use href="#i-win-max"/></svg></button>
+          <button class="win-btn close" aria-label="关闭"><svg class="i"><use href="#i-win-close"/></svg></button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap page">
+    <header class="page-head">
+      <a class="back" href="b2-sunrise.html" title="返回首页" aria-label="返回首页"><svg class="i"><use href="#i-back"/></svg></a>
+      <div class="ph-main">
+        <div class="crumb"><a href="b2-sunrise.html">首页</a><span class="sl">/</span><span>日程</span></div>
+        <h1>12 月 6 日，周六</h1>
+        <p class="ph-meta"><span><b>3</b> 个日程</span><span class="dot"></span><span>2 小时 45 分</span><span class="dot"></span><span>下一个 <b>14:00 需求评审</b></span></p>
+      </div>
+      <div class="ph-actions">
+        <button class="btn btn-ghost">今天</button>
+        <div class="seg" role="group" aria-label="视图">
+          <button aria-pressed="true">周</button>
+          <button aria-pressed="false">月</button>
+        </div>
+        <button class="btn"><svg class="i"><use href="#i-plus"/></svg>新建日程</button>
+      </div>
+    </header>
+
+    <section class="week" aria-label="本周">
+      <button class="wk"><span class="wd">周一</span><b>1</b><span class="marks"><i></i><i></i><i></i></span></button>
+      <button class="wk"><span class="wd">周二</span><b>2</b><span class="marks"><i class="on"></i><i></i><i></i></span></button>
+      <button class="wk"><span class="wd">周三</span><b>3</b><span class="marks"><i></i><i></i><i></i></span></button>
+      <button class="wk"><span class="wd">周四</span><b>4</b><span class="marks"><i class="on"></i><i class="on"></i><i></i></span></button>
+      <button class="wk"><span class="wd">周五</span><b>5</b><span class="marks"><i></i><i></i><i></i></span></button>
+      <button class="wk on"><span class="wd">周六</span><b>6</b><span class="marks"><i class="on"></i><i class="on"></i><i class="on"></i></span></button>
+      <button class="wk"><span class="wd">周日</span><b>7</b><span class="marks"><i></i><i></i><i></i></span></button>
+    </section>
+
+    <section class="schedule-body">
+      <div class="day">
+        <div class="day-note">
+          <span>今天 · 北京时间 GMT+8</span>
+          <span class="legend"><span><i></i>已选中</span><span><i class="teal"></i>进行中</span></span>
+        </div>
+        <div class="timeline">
+          <div class="tl-labels">
+            <time>08:00</time><time>09:00</time><time>10:00</time><time>11:00</time><time>12:00</time><time>13:00</time><time>14:00</time><time>15:00</time><time>16:00</time><time>17:00</time><time>18:00</time><time>19:00</time><time>20:00</time>
+          </div>
+          <div class="tl-track">
+            <div class="now"><span>09:41</span></div>
+            <article class="ev live" style="top:69px;height:44px">
+              <span class="t">09:30</span>
+              <div class="b"><h3>项目周会</h3><p>会议室 A · 60 分钟</p></div>
+              <span class="st"><i></i>进行中</span>
+            </article>
+            <article class="ev next short on" style="top:276px;height:36px">
+              <span class="t">14:00</span>
+              <div class="b"><h3>需求评审</h3><p>线上会议 · 45 分钟</p></div>
+              <span class="st"><i></i>还有 4 小时</span>
+            </article>
+            <article class="ev" style="top:529px;height:44px">
+              <span class="t">19:30</span>
+              <div class="b"><h3>健身训练</h3><p>附近健身房 · 60 分钟</p></div>
+              <span class="st"><i></i>待开始</span>
+            </article>
+          </div>
+          <div class="tl-foot"><span>空白处双击可新建日程</span><span>今天 2 小时 45 分</span></div>
+        </div>
+      </div>
+    </section>
+  </main>
+  <aside class="drawer" aria-label="日程详情">
+    <header class="drawer-h">
+      <div class="dh-main">
+        <div class="eyebrow-row"><span class="eyebrow">日程详情</span><span class="tag primary">已确认</span></div>
+        <h2>需求评审</h2>
+      </div>
+      <button class="x" aria-label="关闭详情"><svg class="i"><use href="#i-x"/></svg></button>
+    </header>
+    <div class="drawer-body">
+      <div class="dr-time"><b>14:00 – 14:45</b><span>45 分钟 · 提前 10 分钟提醒</span></div>
+      <dl class="kv">
+        <dt>日历</dt>
+        <dd><span class="dot teal"></span>工作 <span class="sub">默认日历</span></dd>
+        <dt>地点</dt>
+        <dd>线上会议 <span class="sub">腾讯会议 · 已生成链接</span></dd>
+        <dt>参与人</dt>
+        <dd>
+          <span class="avatars"><span class="avatar sm rust">张</span><span class="avatar sm">李</span><span class="avatar sm">王</span></span>
+          <span class="sub">张伟、李娜等 5 人</span>
+        </dd>
+        <dt>关联</dt>
+        <dd><a class="link" href="#"><svg class="i"><use href="#i-link"/></svg>meeting.example.com/r/8f2c</a></dd>
+      </dl>
+      <section class="dr-sec">
+        <h3><svg class="i"><use href="#i-file-md"/></svg>备注</h3>
+        <p class="dr-note">确认 v2 交互稿的登录流程与空状态；重点过一遍首页卡片限额，以及「更多」跳转后的返回路径。</p>
+      </section>
+      <section class="dr-sec">
+        <h3><svg class="i"><use href="#i-check-circle"/></svg>相关待办</h3>
+        <div class="dr-todo"><span class="box"></span><span class="t">回复客户邮件</span><time>16:00</time></div>
+      </section>
+      <div class="dr-created"><span class="avatar">张</span><span>张伟创建于 2 天前</span></div>
+    </div>
+    <footer class="drawer-foot">
+      <button class="btn btn-danger btn-sm"><svg class="i"><use href="#i-trash"/></svg>删除</button>
+      <span class="grow"></span>
+      <button class="btn btn-ghost">复制</button>
+      <button class="btn"><svg class="i"><use href="#i-edit"/></svg>编辑日程</button>
+    </footer>
+  </aside>
+</div>
+</body>
+</html>
