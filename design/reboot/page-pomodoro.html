@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="dsh-design" content="desktop 1440x900">
+<title>石墨 · 专注</title>
+<link rel="stylesheet" href="graphite.css">
+<style>
+  .focus-grid { flex:1; min-height:0; display:grid; grid-template-columns:minmax(0,1fr) 360px; gap:14px; }
+  .stage { display:flex; flex-direction:column; align-items:center; justify-content:center; position:relative; }
+  .ring { width:330px; height:330px; border-radius:50%; background:conic-gradient(var(--accent) 0 66%, #24282f 66%); position:relative; display:grid; place-items:center; }
+  .ring::before { content:""; position:absolute; inset:14px; border-radius:50%; background:var(--panel); }
+  .ring-c { position:relative; text-align:center; }
+  .ring-c .k { font-family:var(--mono); font-size:12px; letter-spacing:.14em; color:var(--faint); }
+  .ring-c b { display:block; font-size:64px; font-weight:600; letter-spacing:-.06em; line-height:1.1; margin:6px 0 4px; font-variant-numeric:tabular-nums; }
+  .ring-c span { font-size:13px; color:var(--muted); }
+  .task-line { margin-top:22px; display:flex; align-items:center; gap:8px; font-size:12px; color:var(--muted); }
+  .task-line b { color:var(--text); font-weight:500; }
+  .controls { display:flex; gap:8px; margin-top:18px; }
+  .dots { display:flex; gap:6px; margin-top:18px; }
+  .dots i { width:7px; height:7px; border-radius:50%; background:#2c3138; }
+  .dots i.on { background:var(--accent); }
+  .side-stack { display:flex; flex-direction:column; gap:12px; min-height:0; }
+  .stat3 { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+  .mini { background:var(--panel-2); border:1px solid var(--line); border-radius:8px; padding:10px; }
+  .mini b { display:block; font-size:20px; letter-spacing:-.03em; }
+  .mini span { font-size:12px; color:var(--muted); }
+  .timeline { display:flex; flex-direction:column; gap:0; }
+  .tl-row { display:flex; align-items:center; gap:10px; padding:7px 0; border-bottom:1px solid var(--line); font-size:12px; }
+  .tl-row:last-child { border-bottom:0; }
+  .tl-row time { font-family:var(--mono); font-size:12px; color:var(--faint); width:40px; }
+  .tl-row i { width:7px; height:7px; border-radius:50%; background:var(--accent); flex:none; }
+  .tl-row i.br { background:var(--blue); }
+  .tl-row span { color:var(--muted); }
+  .setting { display:flex; align-items:center; justify-content:space-between; padding:7px 0; border-bottom:1px solid var(--line); font-size:12px; }
+  .setting:last-child { border-bottom:0; }
+  .setting .v { color:var(--muted); display:flex; align-items:center; gap:8px; }
+  .setting .v input { width:52px; background:var(--panel-2); border:1px solid var(--line-2); border-radius:6px; color:var(--text); height:26px; text-align:center; font-size:12px; }
+  @media (max-width:1180px){ .focus-grid{grid-template-columns:1fr;} .side-stack{display:none;} }
+</style>
+</head>
+<body>
+<div class="screen">
+  <header class="topbar">
+    <div class="brand"><span class="mark">几</span><b>几件事</b><span>BETA</span></div>
+    <span class="live"><i></i>LOCAL · 已同步</span>
+    <nav class="topnav"><a href="home-graphite.html">工作台</a><a href="page-schedule.html">日程</a><a href="page-todo.html">待办</a><a href="page-projects.html">项目</a><a href="page-feed.html">信息流</a></nav>
+    <div class="top-right"><span>12 月 6 日 周六</span><span class="kbd">⌘ K</span><button class="btn btn-solid">新建任务</button></div>
+  </header>
+
+  <main class="page">
+    <div class="page-head">
+      <a class="back" href="home-graphite.html" aria-label="返回首页"><svg class="ico" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></a>
+      <div class="ph-text"><div class="crumb"><a href="home-graphite.html">首页</a><span class="sl">/</span><span>专注</span></div><h1>专注</h1><p>第 3 轮 · 今日 4 个番茄 · 累计 104 分钟</p></div>
+      <div class="ph-actions"><button class="btn">切换任务</button><button class="btn btn-quiet">全屏专注</button></div>
+    </div>
+
+    <div class="focus-grid">
+      <section class="card stage">
+        <div class="ring"><div class="ring-c"><div class="k">FOCUS / 03</div><b>18:42</b><span>工作站移植 · 实现抽屉动效</span></div></div>
+        <div class="task-line"><span class="dot lime"></span>正在专注 <b>工作站移植</b> · 第 18 / 22 个任务</div>
+        <div class="controls"><button class="btn">放弃</button><button class="btn btn-solid" style="height:38px;padding:0 22px"><svg class="ico" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>暂停</button><button class="btn">跳过</button></div>
+        <div class="dots"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i></div>
+      </section>
+
+      <aside class="side-stack">
+        <section class="card"><div class="card-h"><h2>今日</h2><span class="sp"></span><span class="mono">12.06</span></div><div class="card-pad"><div class="stat3"><div class="mini"><b>4</b><span>番茄</span></div><div class="mini"><b>104</b><span>分钟</span></div><div class="mini"><b>3</b><span>连续</span></div></div></div></section>
+
+        <section class="card" style="flex:1"><div class="card-h"><h2>今日记录</h2><span class="sp"></span><a class="more" href="#">更多 →</a></div><div class="card-b"><div class="timeline">
+          <div class="tl-row"><time>09:05</time><i></i><b>项目周会纪要</b><span style="margin-left:auto">25 分钟</span></div>
+          <div class="tl-row"><time>10:20</time><i></i><b>工作站移植</b><span style="margin-left:auto">25 分钟</span></div>
+          <div class="tl-row"><time>11:40</time><i class="br"></i><b>休息</b><span style="margin-left:auto">5 分钟</span></div>
+          <div class="tl-row"><time>14:05</time><i></i><b>需求评审准备</b><span style="margin-left:auto">18 分钟</span></div>
+          <div class="tl-row"><time>现在</time><i></i><b>工作站移植</b><span style="margin-left:auto">进行中</span></div>
+        </div></div></section>
+
+        <section class="card"><div class="card-h"><h2>设置</h2><span class="sp"></span><span class="faint" style="font-size:12px">自动保存</span></div><div class="card-pad"><div class="setting"><span>专注时长</span><span class="v"><input value="25"> 分钟</span></div><div class="setting"><span>短休</span><span class="v"><input value="5"> 分钟</span></div><div class="setting"><span>长休</span><span class="v"><input value="15"> 分钟</span></div><div class="setting"><span>长休间隔</span><span class="v">4 个番茄</span></div><div class="setting"><span>专注时静音通知</span><span class="switch on"></span></div></div></section>
+      </aside>
+    </div>
+  </main>
+</div>
+</body>
+</html>
+

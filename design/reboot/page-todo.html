@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="dsh-design" content="desktop 1440x900">
+<title>石墨 · 待办</title>
+<link rel="stylesheet" href="graphite.css">
+<style>
+  .toolbar { display:flex; gap:8px; margin-bottom:12px; flex:none; }
+  .quick { display:flex; align-items:center; gap:10px; height:44px; padding:0 8px 0 14px; border:1px solid var(--line-2); background:var(--panel); border-radius:10px; flex:1; }
+  .quick input { flex:1; min-width:0; background:transparent; border:0; outline:0; color:var(--text); font-size:13px; min-height:30px; }
+  .quick input::placeholder { color:var(--faint); }
+  .quick .kbd { flex:none; }
+  .tabs { display:flex; gap:2px; border-bottom:1px solid var(--line); margin-bottom:10px; flex:none; }
+  .tab { padding:9px 14px; font-size:12px; color:var(--muted); border-bottom:2px solid transparent; margin-bottom:-1px; cursor:pointer; }
+  .tab.on { color:var(--text); border-bottom-color:var(--accent); font-weight:600; }
+  .tab .n { display:inline-flex; min-width:18px; height:16px; padding:0 5px; border-radius:5px; background:var(--panel-2); color:var(--faint); font-family:var(--mono); font-size:12px; align-items:center; justify-content:center; margin-left:6px; }
+  .filters { display:flex; gap:6px; margin-bottom:10px; flex:none; }
+  .chip { height:26px; padding:0 10px; border-radius:6px; border:1px solid var(--line); background:transparent; color:var(--muted); font-size:12px; display:inline-flex; align-items:center; cursor:pointer; }
+  .chip.on { border-color:var(--line-2); color:var(--text); background:var(--panel-2); }
+  .list { flex:1; min-height:0; overflow:auto; padding-right:4px; }
+  .group-h { display:flex; align-items:center; gap:8px; padding:12px 2px 8px; font-size:12px; color:var(--faint); position:sticky; top:0; background:var(--bg); z-index:2; }
+  .group-h b { color:var(--muted); font-weight:600; font-size:12px; }
+  .group-h i { flex:1; height:1px; background:var(--line); }
+  .task { display:flex; align-items:center; gap:11px; padding:9px 6px; border-radius:7px; border-bottom:1px solid var(--line); }
+  .task:hover { background:var(--panel); }
+  .box { width:16px; height:16px; border:1.5px solid #4a525d; border-radius:5px; flex:none; }
+  .box.done { background:var(--accent); border-color:var(--accent); position:relative; }
+  .box.done::after { content:""; position:absolute; left:4px; top:1px; width:5px; height:8px; border:solid var(--accent-ink); border-width:0 1.5px 1.5px 0; transform:rotate(45deg); }
+  .task .t { flex:1; min-width:0; }
+  .task .t b { display:block; font-size:13px; font-weight:500; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .task .meta { display:flex; gap:8px; align-items:center; margin-top:3px; font-size:12px; color:var(--faint); }
+  .task .meta .tag { height:18px; font-size:12px; }
+  .task .side { margin-left:auto; display:flex; align-items:center; gap:8px; flex:none; }
+  .task .due { font-size:12px; color:var(--muted); font-family:var(--mono); }
+  .task.overdue .due { color:var(--red); }
+  .prio { font-size:12px; padding:1px 5px; border-radius:4px; }
+  .prio.high { color:#ff9a8f; background:var(--red-soft); }
+  .prio.mid { color:var(--amber); background:var(--amber-soft); }
+  .rail-h { display:flex; align-items:center; margin-bottom:10px; font-size:12px; color:var(--faint); }
+  .sumgrid { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .sum { padding:10px; border:1px solid var(--line); border-radius:8px; background:var(--panel-2); }
+  .sum b { display:block; font-size:22px; letter-spacing:-.03em; }
+  .sum span { font-size:12px; color:var(--muted); }
+  .listnav { display:flex; flex-direction:column; gap:2px; margin-top:10px; }
+  .listnav a { display:flex; align-items:center; gap:8px; padding:7px 8px; border-radius:6px; font-size:12px; color:var(--muted); }
+  .listnav a.on { background:var(--panel-2); color:var(--text); }
+  .listnav .n { margin-left:auto; font-family:var(--mono); font-size:12px; color:var(--faint); }
+</style>
+</head>
+<body>
+<div class="screen">
+  <header class="topbar">
+    <div class="brand"><span class="mark">几</span><b>几件事</b><span>BETA</span></div>
+    <span class="live"><i></i>LOCAL · 已同步</span>
+    <nav class="topnav"><a href="home-graphite.html">工作台</a><a href="page-schedule.html">日程</a><a href="page-todo.html" aria-current="page">待办</a><a href="page-projects.html">项目</a><a href="page-feed.html">信息流</a></nav>
+    <div class="top-right"><span>12 月 6 日 周六</span><span class="kbd">⌘ K</span><button class="btn btn-solid"><svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>新建任务</button></div>
+  </header>
+
+  <main class="page">
+    <div class="page-head">
+      <a class="back" href="home-graphite.html" aria-label="返回首页"><svg class="ico" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></a>
+      <div class="ph-text"><div class="crumb"><a href="home-graphite.html">首页</a><span class="sl">/</span><span>待办</span></div><h1>待办</h1><p>7 项未完成 · 今日已完成 5 项 · 逾期 2 项</p></div>
+      <div class="ph-actions"><button class="btn">清单管理</button><button class="btn btn-solid">新建任务</button></div>
+    </div>
+
+    <div class="toolbar">
+      <div class="quick"><svg class="ico" style="color:var(--faint)" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><input placeholder="添加任务，回车创建…"><span class="kbd">↵</span></div>
+      <button class="btn btn-icon" aria-label="筛选"><svg class="ico" viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></svg></button>
+    </div>
+
+    <div class="tabs">
+      <div class="tab on">全部 <span class="n">7</span></div>
+      <div class="tab">今天 <span class="n">4</span></div>
+      <div class="tab">即将到期 <span class="n">3</span></div>
+      <div class="tab">已完成 <span class="n">5</span></div>
+      <span class="sp" style="margin-left:auto"></span>
+      <div class="tab on" style="border-bottom-color:transparent;color:var(--faint)">列表</div>
+      <div class="tab">四象限</div>
+    </div>
+
+    <div class="filters">
+      <button class="chip on">全部</button><button class="chip">未完成</button><button class="chip">重要</button><button class="chip">紧急</button><button class="chip">有截止时间</button>
+    </div>
+
+    <div class="split">
+      <section class="card" style="overflow:hidden">
+        <div class="list">
+          <div class="group-h"><b>今天</b><i></i><span class="mono">4</span></div>
+          <div class="task"><span class="box done"></span><div class="t"><b>回复客户邮件</b><div class="meta"><span class="tag blue">工作</span><span>16:00</span></div></div><div class="side"><span class="prio high">重要</span><span class="due">16:00</span></div></div>
+          <div class="task overdue"><span class="box"></span><div class="t"><b>整理本周会议纪要</b><div class="meta"><span class="tag blue">工作</span><span>昨天</span></div></div><div class="side"><span class="prio high">紧急</span><span class="due">已逾期</span></div></div>
+          <div class="task"><span class="box"></span><div class="t"><b>确认下周发布清单</b><div class="meta"><span class="tag lime">项目</span><span>今天</span></div></div><div class="side"><span class="prio mid">重要</span><span class="due">18:00</span></div></div>
+          <div class="task"><span class="box"></span><div class="t"><b>预约体检</b><div class="meta"><span class="tag amber">个人</span><span>本周</span></div></div><div class="side"><span class="due">周五</span></div></div>
+
+          <div class="group-h"><b>逾期</b><i></i><span class="mono">2</span></div>
+          <div class="task overdue"><span class="box"></span><div class="t"><b>补交季度报销单</b><div class="meta"><span class="tag blue">工作</span><span>12 月 3 日</span></div></div><div class="side"><span class="prio high">紧急</span><span class="due">逾期 3 天</span></div></div>
+          <div class="task overdue"><span class="box"></span><div class="t"><b>更新团队周报</b><div class="meta"><span class="tag blue">工作</span><span>12 月 4 日</span></div></div><div class="side"><span class="due">逾期 2 天</span></div></div>
+
+          <div class="group-h"><b>以后</b><i></i><span class="mono">3</span></div>
+          <div class="task"><span class="box"></span><div class="t"><b>整理设计系统文档</b><div class="meta"><span class="tag lime">项目</span><span>12 月 10 日</span></div></div><div class="side"><span class="due">周四</span></div></div>
+          <div class="task"><span class="box"></span><div class="t"><b>读完《设计的生态》</b><div class="meta"><span class="tag amber">个人</span><span>12 月 15 日</span></div></div><div class="side"><span class="due">下周一</span></div></div>
+          <div class="task"><span class="box"></span><div class="t"><b>备份手机照片</b><div class="meta"><span class="tag">生活</span><span>12 月 20 日</span></div></div><div class="side"><span class="due">12.20</span></div></div>
+        </div>
+      </section>
+
+      <aside class="side stack">
+        <section class="card"><div class="card-h"><h2>今日摘要</h2></div><div class="card-pad"><div class="sumgrid"><div class="sum"><b>4</b><span>今天到期</span></div><div class="sum"><b>2</b><span>逾期</span></div><div class="sum"><b>5</b><span>今日完成</span></div><div class="sum"><b>7</b><span>剩余</span></div></div></div></section>
+        <section class="card" style="flex:1"><div class="card-h"><h2>我的清单</h2><span class="sp"></span><button class="btn btn-sm btn-quiet">管理</button></div><div class="card-b"><div class="listnav">
+          <a class="on" href="#"><span class="dot blue"></span>工作<span class="n">5</span></a>
+          <a href="#"><span class="dot lime"></span>项目<span class="n">3</span></a>
+          <a href="#"><span class="dot amber"></span>个人<span class="n">2</span></a>
+          <a href="#"><span class="dot"></span>生活<span class="n">1</span></a>
+        </div><div class="divider"></div><p class="hint">智能清单和清单可以叠加筛选：先选「今天」，再点「工作」，只留下交集。</p></div></section>
+      </aside>
+    </div>
+  </main>
+</div>
+</body>
+</html>
+
+
+
+

@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="dsh-design" content="desktop 1440x900">
+<title>石墨 · 日程</title>
+<link rel="stylesheet" href="graphite.css">
+<style>
+  .week { display:grid; grid-template-columns:repeat(7,1fr); border:1px solid var(--line); border-radius:14px; background:var(--panel); overflow:hidden; margin-bottom:14px; flex:none; }
+  .day { padding:10px 14px; border-left:1px solid var(--line); cursor:pointer; }
+  .day:first-child { border-left:0; }
+  .day span { display:block; font-size:12px; color:var(--faint); font-family:var(--mono); }
+  .day b { display:block; font-size:17px; margin-top:3px; font-weight:600; }
+  .day i { display:block; width:5px; height:5px; border-radius:50%; background:var(--accent); margin-top:7px; }
+  .day.on { background:var(--accent-soft); }
+  .day.on b { color:var(--accent); }
+  .main { flex:1; min-height:0; display:grid; grid-template-columns:minmax(0,1fr) 360px; gap:14px; }
+  .tl { flex:1; display:grid; grid-template-columns:52px 1fr; column-gap:12px; padding:8px 16px 14px; min-height:0; }
+  .tl .hours { display:flex; flex-direction:column; justify-content:space-between; font-family:var(--mono); font-size:12px; color:var(--faint); padding:2px 0 6px; }
+  .tl .lines { position:relative; border-left:1px solid var(--line); }
+  .tl .lines::before { content:""; position:absolute; inset:0; background:repeating-linear-gradient(to bottom, transparent 0 calc(100% / 12 - 1px), var(--line) calc(100% / 12 - 1px) calc(100% / 12)); opacity:.55; pointer-events:none; }
+  .ev { position:absolute; left:10px; right:0; padding:9px 12px; background:var(--panel-2); border:1px solid var(--line-2); border-left:2px solid var(--faint); border-radius:8px; }
+  .ev b { display:block; font-size:13px; }
+  .ev span { display:block; font-size:12px; color:var(--muted); margin-top:3px; }
+  .ev time { position:absolute; left:-64px; top:10px; font-family:var(--mono); font-size:12px; color:var(--muted); }
+  .ev.on { border-left-color:var(--accent); background:#1a2012; }
+  .ev.on b { color:var(--accent); }
+  .now { position:absolute; left:-4px; right:0; top:62%; border-top:1px dashed rgba(201,247,90,.6); }
+  .now::before { content:""; position:absolute; left:-2px; top:-3px; width:6px; height:6px; border-radius:50%; background:var(--accent); }
+  .detail-h { display:flex; align-items:flex-start; gap:10px; padding:16px 18px; border-bottom:1px solid var(--line); }
+  .detail-h b { font-size:17px; letter-spacing:-.02em; }
+  .detail-h p { margin:4px 0 0; font-size:12px; color:var(--muted); }
+  .detail-b { flex:1; overflow:auto; padding:4px 18px 10px; }
+  .kv { display:flex; gap:12px; padding:9px 0; border-bottom:1px solid var(--line); font-size:12px; }
+  .kv span { width:56px; flex:none; color:var(--faint); }
+  .kv b { font-weight:500; }
+  .note { margin-top:12px; font-size:12px; line-height:1.7; color:var(--muted); }
+  .detail-f { padding:12px 18px; border-top:1px solid var(--line); display:flex; gap:8px; }
+  @media (max-width: 1180px) { .main { grid-template-columns:1fr; } .detail { display:none; } }
+</style>
+</head>
+<body>
+<div class="screen">
+  <header class="topbar">
+    <div class="brand"><span class="mark">几</span><b>几件事</b><span>BETA</span></div>
+    <span class="live"><i></i>LOCAL · 已同步</span>
+    <nav class="topnav"><a href="home-graphite.html">工作台</a><a href="page-schedule.html" aria-current="page">日程</a><a href="page-todo.html">待办</a><a href="page-projects.html">项目</a><a href="page-feed.html">信息流</a></nav>
+    <div class="top-right"><span>12 月 6 日 周六</span><span class="kbd">⌘ K</span><button class="btn btn-solid"><svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>新建日程</button></div>
+  </header>
+
+  <main class="page">
+    <div class="page-head">
+      <a class="back" href="home-graphite.html" aria-label="返回首页"><svg class="ico" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></a>
+      <div class="ph-text"><div class="crumb"><a href="home-graphite.html">首页</a><span class="sl">/</span><span>日程</span></div><h1>日程</h1><p>12 月 6 日 周六 · 3 个安排 · 下一个 15:00 需求评审</p></div>
+      <div class="ph-actions"><button class="btn">今天</button><button class="btn">周</button><button class="btn btn-quiet">月</button><button class="btn btn-quiet">更多</button><button class="btn btn-solid">新建日程</button></div>
+    </div>
+
+    <div class="week">
+      <div class="day"><span>周一</span><b>1</b></div>
+      <div class="day"><span>周二</span><b>2</b></div>
+      <div class="day"><span>周三</span><b>3</b></div>
+      <div class="day"><span>周四</span><b>4</b><i></i></div>
+      <div class="day"><span>周五</span><b>5</b></div>
+      <div class="day on"><span>周六</span><b>6</b><i></i></div>
+      <div class="day"><span>周日</span><b>7</b></div>
+    </div>
+
+    <div class="main">
+      <section class="card">
+        <div class="card-h"><h2>时间轴</h2><span class="mono">08:00 — 20:00</span><span class="sp"></span><span class="tag">3 个日程</span></div>
+        <div class="tl">
+          <div class="hours"><span>08</span><span>10</span><span>12</span><span>14</span><span>16</span><span>18</span><span>20</span></div>
+          <div class="lines">
+            <div class="ev" style="top:7%"><time>09:30</time><b>项目周会</b><span>3F 会议室 · 45 分钟</span></div>
+            <div class="ev on" style="top:38%"><time>15:00</time><b>需求评审</b><span>3F 会议室 · 与设计组</span></div>
+            <div class="ev" style="top:70%"><time>19:30</time><b>健身</b><span>滨江店 · 1 小时</span></div>
+            <div class="now"></div>
+          </div>
+        </div>
+      </section>
+
+      <aside class="card detail">
+        <div class="detail-h"><div><b>需求评审</b><p>今天 15:00 — 15:45 · 45 分钟</p></div><button class="btn btn-icon btn-quiet" style="margin-left:auto" aria-label="关闭">×</button></div>
+        <div class="detail-b">
+          <div class="kv"><span>日历</span><b>工作 · 设计评审</b></div>
+          <div class="kv"><span>地点</span><b>3F 会议室</b></div>
+          <div class="kv"><span>提醒</span><b>提前 10 分钟</b></div>
+          <div class="kv"><span>重复</span><b>每周五</b></div>
+          <div class="kv"><span>备注</span><b>带新版交互稿与组件清单</b></div>
+          <div class="note">修改会立即保存，并同步到首页与通知。</div>
+        </div>
+        <div class="detail-f"><button class="btn btn-danger">删除</button><button class="btn">转为待办</button><button class="btn btn-solid" style="margin-left:auto">编辑日程</button></div>
+      </aside>
+    </div>
+  </main>
+</div>
+</body>
+</html>
+
+

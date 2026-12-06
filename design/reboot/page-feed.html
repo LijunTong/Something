@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="dsh-design" content="desktop 1440x900">
+<title>石墨 · 信息流</title>
+<link rel="stylesheet" href="graphite.css">
+<style>
+  .tabs { display:flex; gap:2px; border-bottom:1px solid var(--line); padding:0 18px; flex:none; }
+  .tab { padding:11px 12px; font-size:12px; color:var(--muted); border-bottom:2px solid transparent; margin-bottom:-1px; }
+  .tab.on { color:var(--text); border-bottom-color:var(--accent); font-weight:600; }
+  .tab .n { font-family:var(--mono); font-size:12px; color:var(--faint); margin-left:5px; }
+  .feed-wrap { flex:1; min-height:0; display:grid; grid-template-columns:390px minmax(0,1fr); }
+  .feed-list { border-right:1px solid var(--line); display:flex; flex-direction:column; min-height:0; }
+  .cats { display:flex; gap:5px; padding:10px 14px; border-bottom:1px solid var(--line); flex:none; }
+  .cat { height:24px; padding:0 8px; border-radius:5px; border:1px solid var(--line); color:var(--muted); font-size:12px; display:inline-flex; align-items:center; }
+  .cat.on { background:var(--panel-2); color:var(--text); border-color:var(--line-2); }
+  .items { flex:1; overflow:auto; }
+  .item { padding:12px 16px; border-bottom:1px solid var(--line); display:flex; gap:10px; cursor:pointer; }
+  .item:hover { background:var(--panel); }
+  .item.on { background:var(--panel-2); border-left:2px solid var(--accent); padding-left:14px; }
+  .item .src { width:22px; height:22px; border-radius:5px; background:var(--panel-3); display:grid; place-items:center; font-size:12px; color:var(--muted); flex:none; margin-top:2px; }
+  .item b { display:block; font-size:12px; line-height:1.45; font-weight:600; }
+  .item p { margin:4px 0 0; font-size:12px; color:var(--faint); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .item .foot { display:flex; gap:8px; margin-top:6px; font-size:12px; color:var(--faint); }
+  .item.unread b { color:var(--text); }
+  .reader { min-height:0; display:flex; flex-direction:column; border-left:0; }
+  .reader-bar { display:flex; align-items:center; gap:6px; padding:10px 18px; border-bottom:1px solid var(--line); flex:none; }
+  .reader-bar .sp { margin-left:auto; }
+  .reader-body { flex:1; overflow:auto; padding:26px 40px 40px; }
+  .reader-body .kicker { font-family:var(--mono); font-size:12px; color:var(--accent); letter-spacing:.08em; }
+  .reader-body h1 { margin:10px 0 10px; font-size:30px; line-height:1.25; letter-spacing:-.03em; max-width:620px; }
+  .reader-body .byline { display:flex; align-items:center; gap:10px; font-size:12px; color:var(--muted); margin-bottom:22px; }
+  .reader-body .byline .av { width:24px; height:24px; border-radius:50%; background:var(--accent-soft); color:var(--accent); display:grid; place-items:center; font-size:12px; }
+  .reader-body p { max-width:620px; font-size:14px; line-height:1.85; color:#c7ccd3; margin:0 0 14px; }
+  .reader-body h2 { font-size:18px; margin:24px 0 10px; letter-spacing:-.02em; }
+  .reader-body blockquote { margin:20px 0; padding:12px 16px; border-left:2px solid var(--accent); background:var(--panel); color:var(--muted); font-size:13px; line-height:1.7; max-width:620px; }
+  .reader-foot { border-top:1px solid var(--line); padding-top:14px; margin-top:24px; display:flex; gap:8px; align-items:center; max-width:620px; }
+</style>
+</head>
+<body>
+<div class="screen">
+  <header class="topbar">
+    <div class="brand"><span class="mark">几</span><b>几件事</b><span>BETA</span></div>
+    <span class="live"><i></i>LOCAL · 已同步</span>
+    <nav class="topnav"><a href="home-graphite.html">工作台</a><a href="page-schedule.html">日程</a><a href="page-todo.html">待办</a><a href="page-projects.html">项目</a><a href="page-feed.html" aria-current="page">信息流</a></nav>
+    <div class="top-right"><span>12 月 6 日 周六</span><span class="kbd">⌘ K</span><button class="btn btn-solid">管理订阅</button></div>
+  </header>
+
+  <main class="page">
+    <div class="page-head" style="padding-bottom:10px">
+      <a class="back" href="home-graphite.html" aria-label="返回首页"><svg class="ico" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></a>
+      <div class="ph-text"><div class="crumb"><a href="home-graphite.html">首页</a><span class="sl">/</span><span>信息流</span></div><h1>信息流</h1><p>3 篇未读 · 18 个订阅源 · 今天已读 12 篇</p></div>
+      <div class="ph-actions"><button class="btn">刷新</button><button class="btn">导入 OPML</button><button class="btn btn-quiet">导出</button><button class="btn btn-solid">管理订阅</button></div>
+    </div>
+
+    <div class="feed-wrap">
+      <section class="feed-list">
+        <div class="tabs"><div class="tab on">未读 <span class="n">3</span></div><div class="tab">全部</div><div class="tab">收藏</div><div class="tab">稍后读</div></div>
+        <div class="cats"><span class="cat on">全部</span><span class="cat">设计</span><span class="cat">工程</span><span class="cat">产品</span><span class="cat">商业</span></div>
+        <div class="items">
+          <article class="item on unread"><span class="src">少</span><div><b>写代码不是瓶颈，理解才是</b><p>为什么“先想清楚”比“先写起来”更难，也更值得。</p><div class="foot"><span>少数派</span><span>8 分钟</span><span>·</span><span>2 小时前</span></div></div></article>
+          <article class="item unread"><span class="src">UX</span><div><b>2026 年设计工具观察</b><p>从画布到代码，设计工具正在重新划分边界。</p><div class="foot"><span>UX Collective</span><span>12 分钟</span><span>·</span><span>5 小时前</span></div></div></article>
+          <article class="item unread"><span class="src">HN</span><div><b>SQLite 的并发模型</b><p>WAL、锁与单写者模型，为什么它足够快。</p><div class="foot"><span>Hacker News</span><span>6 分钟</span><span>·</span><span>昨天</span></div></div></article>
+          <article class="item"><span class="src">少</span><div><b>把个人工具做成产品</b><p>从自用到分发，中间差了哪些东西。</p><div class="foot"><span>少数派</span><span>10 分钟</span><span>·</span><span>昨天</span></div></div></article>
+          <article class="item"><span class="src">Len</span><div><b>小团队的设计系统怎么维护</b><p>别急着建组件库，先把命名和边界定下来。</p><div class="foot"><span>Lenny's</span><span>9 分钟</span><span>·</span><span>12.04</span></div></div></article>
+        </div>
+      </section>
+
+      <section class="card reader" style="border-radius:0;border:0">
+        <div class="reader-bar"><button class="btn btn-sm btn-quiet">A−</button><button class="btn btn-sm btn-quiet">A+</button><button class="btn btn-sm btn-quiet">补全全文</button><span class="sp"></span><button class="btn btn-sm">收藏</button><button class="btn btn-sm">稍后读</button><button class="btn btn-sm">转为待办</button><button class="btn btn-sm btn-solid">打开原文</button></div>
+        <div class="reader-body">
+          <div class="kicker">少数派 · 8 分钟阅读</div>
+          <h1>写代码不是瓶颈，理解才是</h1>
+          <div class="byline"><span class="av">林</span><span>林一</span><span>·</span><span>2 小时前</span><span class="tag">设计</span></div>
+          <p>我们总以为把需求变成代码是最慢的部分。真正拖慢项目的，往往是没人能一句话说清楚“这个功能到底解决谁的什么问题”。</p>
+          <p>当理解到位，代码只是把已经想清楚的结构翻译出来；当理解缺位，代码就会变成一场不断返工的猜测。</p>
+          <blockquote>先写一页纸，再写一千行。那一页纸不是文档，是共识。</blockquote>
+          <h2>把“理解”变成一个可见的产物</h2>
+          <p>我们现在的做法是：每个功能先写三句话——谁在什么场景下用、现在怎么凑合、做完之后哪里变好。三句话写不出来，就不进入排期。</p>
+          <p>这听起来很轻，但它把“想清楚”从个人脑内活动变成了团队可以检查的东西。后面的设计、开发、验收，都围绕这三句话展开。</p>
+          <div class="reader-foot"><span class="faint" style="font-size:12px">原文链接已保存</span><span style="margin-left:auto"></span><button class="btn btn-sm btn-quiet">← 上一篇</button><button class="btn btn-sm btn-quiet">下一篇 →</button></div>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+</body>
+</html>
+
+
+

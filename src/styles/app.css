@@ -136,7 +136,7 @@ h1 { margin: 0; font-size: var(--fs-title); line-height: 1.3; font-weight: 650; 
 .top-brand { display: flex; align-items: center; gap: 9px; min-width: 0; }
 .top-brand .brand-mark { width: 28px; height: 28px; padding: 4px; border-radius: 8px; }
 .top-brand .brand-text { font-size: var(--fs-13); font-weight: 700; }
-.top-brand-sub { margin-left: 2px; padding-left: 9px; border-left: 1px solid var(--border); color: var(--muted); font-size: var(--fs-11); }
+.top-brand-sub { margin-left: 2px; padding-left: 9px; border-left: 1px solid var(--border); color: var(--muted); font-size: var(--fs-12); }
 .app-shell.shell-compact { grid-template-columns: 64px minmax(0, 1fr); }
 /* 折叠后保留品牌与导航图标：只收起文字、分区标题、状态文案与版本号，底部只留展开按钮 */
 .app-shell.shell-compact .brand { justify-content: center; height: var(--topbar-h); gap: 0; margin-bottom: 10px; padding: 0; }
@@ -155,3 +155,4 @@ h1 { margin: 0; font-size: var(--fs-title); line-height: 1.3; font-weight: 650; 
 .app-shell.shell-compact .sidebar-meta { margin-top: 6px; gap: 0; }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: .01ms !important; } }
+

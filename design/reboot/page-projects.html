@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="dsh-design" content="desktop 1440x900">
+<title>石墨 · 项目</title>
+<link rel="stylesheet" href="graphite.css">
+<style>
+  .stats { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-bottom:14px; flex:none; }
+  .stat { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:12px 14px; }
+  .stat b { display:block; font-size:26px; letter-spacing:-.04em; line-height:1.1; }
+  .stat span { font-size:12px; color:var(--muted); }
+  .stat i { font-style:normal; color:var(--accent); font-family:var(--mono); font-size:12px; margin-left:6px; }
+  .bar { display:flex; align-items:center; gap:10px; margin-bottom:14px; flex:none; }
+  .seg { display:flex; gap:2px; background:var(--panel); border:1px solid var(--line); padding:3px; border-radius:8px; }
+  .seg a { padding:5px 12px; border-radius:6px; font-size:12px; color:var(--muted); }
+  .seg a.on { background:var(--panel-3); color:var(--text); }
+  .pgrid { flex:1; min-height:0; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); grid-auto-rows:1fr; gap:12px; overflow:auto; align-content:start; }
+  .proj { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:15px 16px; display:flex; flex-direction:column; min-height:0; cursor:pointer; }
+  .proj:hover { border-color:var(--line-2); }
+  .proj-h { display:flex; align-items:flex-start; gap:9px; }
+  .swatch { width:9px; height:9px; border-radius:2px; margin-top:5px; flex:none; }
+  .proj-h b { font-size:15px; letter-spacing:-.01em; }
+  .proj-h .menu { margin-left:auto; color:var(--faint); }
+  .proj p { margin:6px 0 0; font-size:12px; color:var(--muted); line-height:1.55; }
+  .proj-meta { display:flex; gap:6px; margin-top:10px; }
+  .proj-foot { margin-top:auto; padding-top:12px; }
+  .proj-prog { display:flex; justify-content:space-between; font-size:12px; color:var(--muted); margin-bottom:6px; }
+  .track { height:4px; background:var(--line); border-radius:3px; overflow:hidden; }
+  .track i { display:block; height:100%; border-radius:3px; background:var(--accent); }
+  .proj-tasks { display:flex; justify-content:space-between; margin-top:8px; font-size:12px; color:var(--faint); }
+  .proj-tasks .open { color:var(--muted); }
+  .new { border:1px dashed var(--line-2); background:transparent; display:grid; place-items:center; color:var(--muted); font-size:13px; min-height:148px; }
+  .new:hover { color:var(--accent); border-color:var(--accent); }
+  @media (max-width:1180px){ .pgrid{grid-template-columns:1fr;} }
+</style>
+</head>
+<body>
+<div class="screen">
+  <header class="topbar">
+    <div class="brand"><span class="mark">几</span><b>几件事</b><span>BETA</span></div>
+    <span class="live"><i></i>LOCAL · 已同步</span>
+    <nav class="topnav"><a href="home-graphite.html">工作台</a><a href="page-schedule.html">日程</a><a href="page-todo.html">待办</a><a href="page-projects.html" aria-current="page">项目</a><a href="page-feed.html">信息流</a></nav>
+    <div class="top-right"><span>12 月 6 日 周六</span><span class="kbd">⌘ K</span><button class="btn btn-solid"><svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>新建项目</button></div>
+  </header>
+
+  <main class="page">
+    <div class="page-head">
+      <a class="back" href="home-graphite.html" aria-label="返回首页"><svg class="ico" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></a>
+      <div class="ph-text"><div class="crumb"><a href="home-graphite.html">首页</a><span class="sl">/</span><span>项目</span></div><h1>项目</h1><p>在建 4 个项目 · 剩余 23 个任务 · 平均进度 68%</p></div>
+      <div class="ph-actions"><button class="btn">新建任务</button><button class="btn btn-solid">新建项目</button></div>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><b>4</b><span>进行中项目</span></div>
+      <div class="stat"><b>9<i>+2</i></b><span>本周完成</span></div>
+      <div class="stat"><b>23</b><span>剩余任务</span></div>
+      <div class="stat"><b>68%</b><span>平均进度</span></div>
+    </div>
+
+    <div class="bar">
+      <div class="seg"><a class="on" href="#">项目</a><a href="#">看板</a></div>
+      <div class="seg"><a class="on" href="#">进行中</a><a href="#">全部</a><a href="#">已归档</a></div>
+      <span class="faint" style="font-size:12px;margin-left:auto">按目标日期排序</span>
+    </div>
+
+    <div class="pgrid">
+      <article class="proj">
+        <div class="proj-h"><span class="swatch" style="background:#c9f75a"></span><b>工作站移植</b><span class="menu">•••</span></div>
+        <p>把桌面工作站迁移到 Tauri 2，统一 IPC 与 SQLite 数据层。</p>
+        <div class="proj-meta"><span class="tag lime">进行中</span><span class="tag amber">高优先级</span><span class="tag">12 月 20 日</span></div>
+        <div class="proj-foot"><div class="proj-prog"><span>进度</span><span class="mono">82%</span></div><div class="track"><i style="width:82%"></i></div><div class="proj-tasks"><span>18 / 22 个任务</span><span class="open">打开项目 →</span></div></div>
+      </article>
+
+      <article class="proj">
+        <div class="proj-h"><span class="swatch" style="background:#6aa8ff"></span><b>信息流阅读器</b><span class="menu">•••</span></div>
+        <p>重做订阅列表与正文阅读体验，支持全文补全和稍后读。</p>
+        <div class="proj-meta"><span class="tag lime">进行中</span><span class="tag">12 月 31 日</span></div>
+        <div class="proj-foot"><div class="proj-prog"><span>进度</span><span class="mono">46%</span></div><div class="track"><i style="width:46%;background:#6aa8ff"></i></div><div class="proj-tasks"><span>7 / 15 个任务</span><span class="open">打开项目 →</span></div></div>
+      </article>
+
+      <article class="proj">
+        <div class="proj-h"><span class="swatch" style="background:#f5b544"></span><b>2026 年度复盘</b><span class="menu">•••</span></div>
+        <p>整理全年项目、数据与关键决策，输出一页复盘文档。</p>
+        <div class="proj-meta"><span class="tag lime">进行中</span><span class="tag">1 月 10 日</span></div>
+        <div class="proj-foot"><div class="proj-prog"><span>进度</span><span class="mono">60%</span></div><div class="track"><i style="width:60%;background:#f5b544"></i></div><div class="proj-tasks"><span>3 / 5 个任务</span><span class="open">打开项目 →</span></div></div>
+      </article>
+
+      <article class="proj">
+        <div class="proj-h"><span class="swatch" style="background:#4fd1c5"></span><b>个人知识库</b><span class="menu">•••</span></div>
+        <p>把散落的读书笔记、访谈和灵感归档到可检索的结构里。</p>
+        <div class="proj-meta"><span class="tag lime">进行中</span><span class="tag">无截止日期</span></div>
+        <div class="proj-foot"><div class="proj-prog"><span>进度</span><span class="mono">34%</span></div><div class="track"><i style="width:34%;background:#4fd1c5"></i></div><div class="proj-tasks"><span>2 / 6 个任务</span><span class="open">打开项目 →</span></div></div>
+      </article>
+
+      <article class="proj new"><svg class="ico" viewBox="0 0 24 24" style="margin-bottom:8px"><path d="M12 5v14M5 12h14"/></svg>新建项目</article>
+    </div>
+  </main>
+</div>
+</body>
+</html>
+

@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="dsh-design" content="desktop 1440x900">
+<title>石墨 · 详情抽屉</title>
+<link rel="stylesheet" href="graphite.css">
+<style>
+  .scrim { position:fixed; inset:0; background:rgba(4,6,8,.3); z-index:100; }
+  .drawer { position:fixed; top:0; right:0; bottom:0; width:420px; background:var(--panel); border-left:1px solid var(--line-2); z-index:101; display:flex; flex-direction:column; box-shadow:-30px 0 80px rgba(0,0,0,.4); }
+  .dh { display:flex; align-items:center; gap:8px; padding:14px 20px; border-bottom:1px solid var(--line); flex:none; }
+  .dh .sub { font-family:var(--mono); font-size:12px; color:var(--faint); }
+  .dh .x { margin-left:auto; width:28px; height:28px; border-radius:6px; display:grid; place-items:center; color:var(--faint); }
+  .dh .x:hover { background:var(--panel-2); color:var(--text); }
+  .db { flex:1; overflow:auto; padding:20px; }
+  .db h2 { margin:0 0 4px; font-size:22px; letter-spacing:-.03em; }
+  .db .when { font-size:12px; color:var(--muted); margin-bottom:16px; }
+  .field { padding:10px 0; border-top:1px solid var(--line); }
+  .field .k { font-size:12px; color:var(--faint); margin-bottom:4px; }
+  .field .v { font-size:13px; color:var(--text); line-height:1.55; }
+  .field .v.sub { color:var(--muted); font-size:12px; }
+  .note { background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:10px 12px; font-size:12px; color:var(--muted); line-height:1.6; margin-top:12px; }
+  .related { margin-top:18px; padding-top:14px; border-top:1px solid var(--line); }
+  .related .h { font-family:var(--mono); font-size:12px; color:var(--faint); letter-spacing:.08em; margin-bottom:8px; }
+  .rel { display:flex; align-items:center; gap:8px; padding:8px 0; font-size:12px; color:var(--text); }
+  .rel .dot { width:6px; height:6px; border-radius:50%; background:var(--accent); }
+  .df { padding:12px 16px; border-top:1px solid var(--line); display:flex; gap:8px; flex:none; }
+  .df .sp { margin-left:auto; }
+</style>
+</head>
+<body>
+<div class="screen">
+  <header class="topbar">
+    <div class="brand"><span class="mark">几</span><b>几件事</b><span>BETA</span></div>
+    <span class="live"><i></i>LOCAL · 已同步</span>
+    <nav class="topnav"><a href="home-graphite.html">工作台</a><a href="page-schedule.html">日程</a><a href="page-todo.html">待办</a><a href="page-projects.html">项目</a></nav>
+    <div class="top-right"><span>12 月 6 日 周六</span><span class="kbd">⌘ K</span></div>
+  </header>
+
+  <main class="page" aria-hidden="true">
+    <div class="page-head">
+      <a class="back" href="home-graphite.html" aria-label="返回首页"><svg class="ico" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></a>
+      <div class="ph-text"><div class="crumb"><a href="home-graphite.html">首页</a><span class="sl">/</span><span>日程</span></div><h1>日程</h1><p>12 月 6 日 周六 · 3 个日程 · 下一个 14:00</p></div>
+      <div class="ph-actions"><button class="btn">今天</button><button class="btn">更多</button><button class="btn btn-solid">新建日程</button></div>
+    </div>
+
+    <div class="card" style="margin-top:20px">
+      <div class="card-h"><span>12 月 6 日 周六</span><span class="sub">09:00 – 18:00</span></div>
+      <div class="card-b">
+        <div class="row" style="padding:12px 0"><span class="time">09:30</span><div><b style="font-size:13px">项目周会</b><div class="sub">线上 · 09:30–10:00</div></div></div>
+        <div class="row" style="padding:12px 0;border-left:2px solid var(--accent);padding-left:12px;margin-left:-2px"><span class="time">14:00</span><div><b style="font-size:13px">需求评审</b><div class="sub">线上 · 14:00–14:45</div></div></div>
+        <div class="row" style="padding:12px 0"><span class="time">19:30</span><div><b style="font-size:13px">健身</b><div class="sub">健身房 · 19:30–20:30</div></div></div>
+      </div>
+    </div>
+  </main>
+
+  <div class="scrim"></div>
+  <aside class="drawer" role="dialog" aria-modal="true" aria-label="日程详情">
+    <div class="dh"><span class="sub">日程详情</span><button class="x" aria-label="关闭"><svg class="ico" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>
+    <div class="db">
+      <h2>需求评审</h2>
+      <div class="when">12 月 6 日 周六 · 14:00 – 14:45 · 45 分钟</div>
+      <div class="field"><div class="k">日历</div><div class="v"><span class="tag lime">工作</span></div></div>
+      <div class="field"><div class="k">地点</div><div class="v">线上 · 腾讯会议</div></div>
+      <div class="field"><div class="k">提醒</div><div class="v">提前 15 分钟</div></div>
+      <div class="field"><div class="k">重复</div><div class="v">每两周 · 周五</div></div>
+      <div class="field"><div class="k">备注</div><div class="v sub">带上新版首页和待办两页，重点过窄窗口和深色模式。</div></div>
+      
+
+    </div>
+    <div class="df"><button class="btn btn-sm btn-danger">删除</button><span class="sp"></span><button class="btn btn-sm">开始专注</button><button class="btn btn-sm btn-solid">编辑日程</button></div>
+  </aside>
+</div>
+</body>
+</html>
+
+
+
+
+

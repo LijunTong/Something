@@ -7,6 +7,7 @@ import { useAppStore } from './stores/app'
 import { log } from './lib/logger'
 import { installTauriBridge } from './api/tauri'
 import './styles/index.css'
+import './styles/design-system.css'
 
 // Tauri 2 版：先把 window.api 装好，再挂载应用（Electron 里由 preload 注入，这里无需动作）。
 installTauriBridge()
@@ -54,3 +55,4 @@ void Promise.all([store.init(), router.isReady()]).then(() => nextTick(() => {
 }))
 // 兜底：万一首屏某一步卡死，15 秒后也把骨架撤掉，别让应用永远停在骨架上。
 setTimeout(dropBoot, 15000)
+

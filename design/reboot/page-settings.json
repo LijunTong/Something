@@ -1,0 +1,23 @@
+{
+  "screens": {
+    "home-swiss.html": {
+      "original": {
+        "kind": "desktop",
+        "size": "1440x900"
+      }
+    },
+    "home-graphite.html": {
+      "original": {
+        "kind": "desktop",
+        "size": "1440x900"
+      }
+    },
+    "home-porcelain.html": {
+      "original": {
+        "kind": "desktop",
+        "size": "1440x900"
+      }
+    }
+  },
+  "format": "dsh-design-studio/page-settings@1"
+}

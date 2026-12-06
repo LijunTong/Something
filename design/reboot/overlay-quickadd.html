@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="dsh-design" content="desktop 1440x900">
+<title>石墨 · 快速添加弹窗</title>
+<link rel="stylesheet" href="graphite.css">
+<style>
+  .page { filter:saturate(.9); }
+  .scrim { position:fixed; inset:0; background:rgba(4,6,8,.62); backdrop-filter:blur(2px); z-index:100; }
+  .modal-wrap { position:fixed; inset:0; z-index:101; display:grid; place-items:center; padding:24px; }
+  .modal { width:560px; max-width:100%; background:var(--panel); border:1px solid var(--line-2); border-radius:14px; box-shadow:0 30px 80px rgba(0,0,0,.55); overflow:hidden; }
+  .modal-h { display:flex; align-items:flex-start; gap:12px; padding:18px 20px 0; }
+  .modal-h h2 { margin:0; font-size:16px; letter-spacing:-.02em; }
+  .modal-h p { margin:4px 0 0; font-size:12px; color:var(--faint); }
+  .modal-h .x { margin-left:auto; width:28px; height:28px; border-radius:6px; display:grid; place-items:center; color:var(--faint); }
+  .modal-h .x:hover { background:var(--panel-2); color:var(--text); }
+  .modal-b { padding:16px 20px 6px; }
+  .seg { display:flex; gap:2px; border:1px solid var(--line); border-radius:8px; padding:2px; background:var(--bg); margin-bottom:16px; }
+  .seg span { flex:1; text-align:center; padding:6px 0; font-size:12px; color:var(--muted); border-radius:6px; }
+  .seg span.on { background:var(--panel-3); color:var(--text); }
+  .form { display:grid; grid-template-columns:72px minmax(0,1fr); gap:10px 12px; align-items:start; }
+  .form label { font-size:12px; color:var(--faint); padding-top:8px; }
+  .form .row2 { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .form .row3 { display:grid; grid-template-columns:1fr 1fr 88px; gap:8px; }
+  .prios { display:flex; gap:6px; }
+  .prio { flex:1; height:30px; border:1px solid var(--line); border-radius:6px; display:grid; place-items:center; font-size:12px; color:var(--muted); }
+  .prio.on { border-color:var(--accent); background:var(--accent-soft); color:var(--text); }
+  .prio .d { width:6px; height:6px; border-radius:50%; display:inline-block; margin-right:5px; }
+  .cal { display:flex; gap:6px; flex-wrap:wrap; }
+  .cal span { height:26px; padding:0 9px; border:1px solid var(--line); border-radius:5px; display:inline-flex; align-items:center; font-size:12px; color:var(--muted); }
+  .cal span.on { border-color:var(--line-2); background:var(--panel-2); color:var(--text); }
+  .modal-f { display:flex; align-items:center; gap:8px; padding:14px 20px; border-top:1px solid var(--line); background:var(--bg); }
+  .modal-f .sp { margin-left:auto; }
+  .modal-f .kbd { margin-right:4px; }
+</style>
+</head>
+<body>
+<div class="screen">
+  <header class="topbar">
+    <div class="brand"><span class="mark">几</span><b>几件事</b><span>BETA</span></div>
+    <span class="live"><i></i>LOCAL · 已同步</span>
+    <nav class="topnav"><a href="home-graphite.html">工作台</a><a href="page-schedule.html">日程</a><a href="page-todo.html">待办</a><a href="page-projects.html">项目</a></nav>
+    <div class="top-right"><span>12 月 6 日 周六</span><span class="kbd">⌘ K</span></div>
+  </header>
+
+  <main class="page" aria-hidden="true">
+    <div class="page-head">
+      <a class="back" href="home-graphite.html" aria-label="返回首页"><svg class="ico" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></a>
+      <div class="ph-text"><div class="crumb"><a href="home-graphite.html">首页</a><span class="sl">/</span><span>日程</span></div><h1>日程</h1><p>12 月 6 日 周六 · 3 个日程 · 下一个 14:00</p></div>
+      <div class="ph-actions"><button class="btn">今天</button><button class="btn btn-solid">新建日程</button></div>
+    </div>
+    <div class="split" style="margin-top:20px">
+      <div class="card"><div class="card-h"><span>今天</span><span class="sub">09:00 – 18:00</span></div><div class="card-b"><div class="row"><span class="time">09:30</span><span>项目周会</span></div><div class="row"><span class="time">14:00</span><span>需求评审</span></div><div class="row"><span class="time">19:30</span><span>健身</span></div></div></div>
+      <div class="card"><div class="card-h"><span>详情</span></div><div class="card-b"><p class="sub">需求评审 · 14:00–14:45</p></div></div>
+    </div>
+  </main>
+
+  <div class="scrim"></div>
+  <div class="modal-wrap">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="qa-title">
+      <div class="modal-h"><div><h2 id="qa-title">快速添加</h2><p>先记下来，稍后再补充细节。Esc 取消，⌘/Ctrl + Enter 保存。</p></div><button class="x" aria-label="关闭"><svg class="ico" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>
+      <div class="modal-b">
+        <div class="seg"><span class="on">日程</span><span>待办</span><span>笔记</span></div>
+        <div class="form">
+          <label>标题</label>
+          <input class="input" value="和设计团队过一遍首页细节" autofocus>
+          <label>日期</label>
+          <div class="row2"><input class="input" value="2026-12-06"><select class="select"><option>周六</option><option>周日</option></select></div>
+          <label>时间</label>
+          <div class="row3"><input class="input" value="15:00"><input class="input" value="16:00"><input class="input" value="60 分钟"></div>
+          <label>日历</label>
+          <div class="cal"><span class="on">工作</span><span>个人</span><span>学习</span><span>+ 新建</span></div>
+          <label>提醒</label>
+          <div class="row2"><select class="select"><option>提前 15 分钟</option><option>提前 1 小时</option><option>不提醒</option></select><select class="select"><option>重复：不重复</option><option>每周</option><option>每月</option></select></div>
+          <label>优先级</label>
+          <div class="prios"><span class="prio on"><span class="d" style="background:var(--red)"></span>重要紧急</span><span class="prio"><span class="d" style="background:var(--amber)"></span>重要</span><span class="prio"><span class="d" style="background:var(--blue)"></span>稍后</span></div>
+          <label>备注</label>
+          <textarea class="textarea" rows="2" placeholder="可选：地点、链接或要带的东西"></textarea>
+        </div>
+      </div>
+      <div class="modal-f"><span class="hint"><span class="kbd">Esc</span> 取消 · <span class="kbd">⌘↵</span> 保存</span><span class="sp"></span><button class="btn">取消</button><button class="btn btn-solid">添加日程</button></div>
+    </div>
+  </div>
+</div>
+</body>
+</html>
+
+

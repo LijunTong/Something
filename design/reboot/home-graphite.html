@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="dsh-design" content="desktop 1440x900">
+<title>方向 B · 石墨控制台</title>
+<link rel="stylesheet" href="tokens.css">
+<style>
+  body { --bg:#0a0b0d; --surface:#121417; --surface-2:#171a1f; --text:#e9ebee; --muted:#a2a9b3; --faint:#828a95; --line:#23272d; --line-strong:#343a43; --accent:#c9f75a; --accent-soft:#1e2612; --ink:#c9f75a; --on-ink:#0b0d07; }
+  .topbar { background:#0a0b0d; }
+  .brand .brand-mark { width:22px; height:22px; border-radius:5px; background:var(--accent); display:grid; place-items:center; color:#0b0d07; font-size:12px; font-weight:800; }
+  .live { display:inline-flex; align-items:center; gap:7px; font-family:var(--mono); font-size:12px; color:var(--muted); letter-spacing:.08em; }
+  .live i { width:6px; height:6px; border-radius:50%; background:var(--accent); box-shadow:0 0 0 4px rgba(201,247,90,.12); }
+  .btn-solid { background:var(--accent); border-color:var(--accent); color:#0b0d07; }
+  .top-right .sep { width:1px; height:18px; background:var(--line); }
+  main { flex:1; min-height:0; padding:22px 30px 18px; display:flex; flex-direction:column; }
+  .strip { display:flex; align-items:flex-end; justify-content:space-between; padding:0 2px 18px; }
+  .strip h1 { margin:0; font-size:38px; letter-spacing:-.035em; font-weight:650; }
+  .strip h1 span { color:var(--muted); font-weight:400; }
+  .strip p { margin:8px 0 0; font-size:12px; color:var(--muted); }
+  .strip p b { color:var(--accent); font-weight:600; }
+  .stats { display:flex; gap:0; border:1px solid var(--line); border-radius:10px; overflow:hidden; background:var(--surface); }
+  .stats div { padding:10px 18px; border-left:1px solid var(--line); min-width:92px; }
+  .stats div:first-child { border-left:0; }
+  .stats b { display:block; font-size:22px; letter-spacing:-.03em; line-height:1; }
+  .stats span { font-size:12px; letter-spacing:.06em; color:var(--muted); }
+  .grid { flex:1; min-height:0; display:grid; grid-template-columns:repeat(12,1fr); grid-template-rows:1.1fr .92fr .8fr; gap:12px; }
+  .card { background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:16px 18px; min-height:0; display:flex; flex-direction:column; overflow:hidden; position:relative; }
+  .card:hover { border-color:var(--line-strong); }
+  .c-sched { grid-column:1/7; grid-row:1/3; }
+  .c-todo { grid-column:7/10; grid-row:1; }
+  .c-wx { grid-column:10/13; grid-row:1; }
+  .c-proj { grid-column:7/10; grid-row:2; }
+  .c-focus { grid-column:10/13; grid-row:2; }
+  .c-feed { grid-column:1/5; grid-row:3; }
+  .c-mail { grid-column:5/9; grid-row:3; }
+  .c-notice { grid-column:9/13; grid-row:3; }
+  .card-h { display:flex; align-items:center; gap:8px; margin-bottom:12px; }
+  .card-h h2 { margin:0; font-size:12px; font-weight:600; letter-spacing:.02em; }
+  .card-h .mono { font-family:var(--mono); font-size:12px; color:var(--muted); margin-left:2px; }
+  .card-h .more { margin-left:auto; color:var(--faint); }
+  .card-h .more:hover { color:var(--accent); }
+  .tl { flex:1; position:relative; display:grid; grid-template-columns:40px 1fr; column-gap:10px; }
+  .tl .hours { display:flex; flex-direction:column; justify-content:space-between; padding:2px 0 6px; font-family:var(--mono); font-size:12px; color:var(--muted); }
+  .tl .lines { position:relative; border-left:1px solid var(--line); }
+  .ev { position:absolute; left:12px; right:0; padding:9px 12px; border:1px solid var(--line-strong); border-left:2px solid var(--accent); border-radius:8px; background:var(--surface-2); }
+  .ev b { font-size:13px; font-weight:600; display:block; }
+  .ev span { font-size:12px; color:var(--muted); }
+  .ev time { position:absolute; left:-58px; top:11px; font-family:var(--mono); font-size:12px; color:var(--muted); }
+  .ev.hot { background:#1b1f12; border-color:#3d4a1e; }
+  .now { position:absolute; left:-5px; top:54%; right:0; border-top:1px dashed rgba(201,247,90,.55); }
+  .now::before { content:""; position:absolute; left:-2px; top:-3px; width:6px; height:6px; border-radius:50%; background:var(--accent); }
+  .todo { display:flex; align-items:center; gap:10px; padding:8px 0; border-bottom:1px solid var(--line); }
+  .todo:last-child { border-bottom:0; }
+  .box { width:14px; height:14px; border:1px solid #454c56; border-radius:3px; flex:none; }
+  .box.done { background:var(--accent); border-color:var(--accent); position:relative; }
+  .box.done::after { content:""; position:absolute; left:3.5px; top:1px; width:5px; height:8px; border:solid #0b0d07; border-width:0 1.5px 1.5px 0; transform:rotate(45deg); }
+  .todo span { font-size:12px; }
+  .todo small { margin-left:auto; font-family:var(--mono); font-size:12px; color:var(--muted); }
+  .todo.hot small { color:#ff7a6b; }
+  .wx-main { display:flex; align-items:flex-start; justify-content:space-between; }
+  .wx-main b { font-size:44px; letter-spacing:-.05em; line-height:1; font-weight:600; }
+  .wx-main b span { font-size:15px; color:var(--muted); }
+  .wx-main .cond { font-size:12px; color:var(--muted); text-align:right; }
+  .wx-bars { margin-top:auto; display:flex; align-items:flex-end; gap:6px; height:44px; }
+  .wx-bars i { flex:1; background:var(--line-strong); border-radius:2px 2px 0 0; }
+  .wx-bars i:nth-child(3), .wx-bars i:nth-child(4) { background:var(--accent); }
+  .wx-foot { display:flex; justify-content:space-between; margin-top:8px; font-size:12px; color:var(--muted); font-family:var(--mono); }
+  .proj-top { display:flex; justify-content:space-between; font-size:12px; }
+  .proj-top b { font-weight:600; }
+  .proj-top span { color:var(--accent); font-family:var(--mono); font-size:12px; }
+  .track { height:3px; background:var(--line); margin:10px 0 8px; border-radius:2px; }
+  .track i { display:block; height:100%; background:var(--accent); border-radius:2px; }
+  .proj-meta { display:flex; justify-content:space-between; font-size:12px; color:var(--muted); font-family:var(--mono); }
+  .proj-row { margin-top:auto; padding-top:10px; border-top:1px solid var(--line); display:flex; justify-content:space-between; font-size:12px; color:var(--muted); }
+  .focus { display:flex; align-items:center; gap:16px; flex:1; }
+  .focus-ring { width:92px; height:92px; border-radius:50%; background:conic-gradient(var(--accent) 0 66%, var(--line) 66%); position:relative; flex:none; display:grid; place-items:center; }
+  .focus-ring::before { content:""; position:absolute; inset:7px; border-radius:50%; background:var(--surface); }
+  .focus-ring b { position:relative; font-family:var(--mono); font-size:18px; letter-spacing:-.02em; }
+  .focus-info b { font-size:12px; display:block; }
+  .focus-info span { font-size:12px; color:var(--muted); display:block; margin-top:4px; }
+  .focus-info .btn { height:26px; margin-top:10px; padding:0 10px; border-color:var(--accent); color:var(--accent); }
+  .feed { display:flex; gap:10px; padding:7px 0; border-bottom:1px solid var(--line); }
+  .feed:last-child { border-bottom:0; }
+  .feed .n { font-family:var(--mono); font-size:12px; color:var(--muted); width:18px; flex:none; }
+  .feed b { display:block; font-size:12px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .feed span { font-size:12px; color:var(--muted); }
+  .mail { display:flex; align-items:center; gap:8px; padding:7px 0; border-bottom:1px solid var(--line); font-size:12px; }
+  .mail:last-child { border-bottom:0; }
+  .mail b { width:62px; flex:none; font-size:12px; }
+  .mail span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--muted); }
+  .mail time { margin-left:auto; font-family:var(--mono); font-size:12px; color:var(--muted); }
+  .notice { display:flex; gap:9px; padding:7px 0; border-bottom:1px solid var(--line); font-size:12px; color:var(--muted); }
+  .notice:last-child { border-bottom:0; }
+  .notice b { color:var(--text); font-weight:600; }
+  .notice .dot { width:5px; height:5px; border-radius:50%; background:var(--accent); margin-top:6px; flex:none; }
+  .card-foot { margin-top:auto; padding-top:8px; font-size:12px; color:var(--muted); font-family:var(--mono); display:flex; justify-content:space-between; }
+</style>
+</head>
+<body>
+<div class="screen">
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark">几</span><b>几件事</b><span>BETA</span></div>
+    <span class="live"><i></i>LOCAL · 已同步</span>
+    <nav class="topnav"><a href="home-graphite.html" aria-current="page">工作台</a><a href="page-schedule.html">日程</a><a href="page-todo.html">待办</a><a href="page-projects.html">项目</a><a href="page-feed.html">信息流</a></nav>
+    <div class="top-right">
+      <span>12 月 6 日 周六</span><span class="sep"></span>
+      <span class="kbd">⌘ K</span>
+      <button class="btn btn-solid"><svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>新建</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="strip">
+      <div>
+        <h1>14:36 <span>下午好</span></h1>
+        <p>今天有 <b>3 个安排</b> · 7 项待办 · 下一个是 15:00 的需求评审</p>
+      </div>
+      <div class="stats">
+        <div><b>7</b><span>待办</span></div>
+        <div><b>4</b><span>番茄</span></div>
+        <div><b>4</b><span>项目</span></div>
+        <div><b>12</b><span>未读</span></div>
+      </div>
+    </div>
+
+    <div class="grid">
+      <section class="card c-sched">
+        <div class="card-h"><h2>今日日程</h2><span class="mono">3 EVENTS</span><a class="more" href="page-schedule.html">更多 →</a></div>
+        <div class="tl">
+          <div class="hours"><span>08</span><span>10</span><span>12</span><span>14</span><span>16</span><span>18</span><span>20</span></div>
+          <div class="lines">
+            <div class="ev" style="top:9%"><time>09:30</time><b>项目周会</b><span>3F 会议室 · 45 分钟</span></div>
+            <div class="ev hot" style="top:41%"><time>15:00</time><b>需求评审</b><span>3F 会议室 · 与设计组</span></div>
+            <div class="ev" style="top:72%"><time>19:30</time><b>健身</b><span>滨江店 · 1 小时</span></div>
+            <div class="now"></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card c-todo">
+        <div class="card-h"><h2>待办</h2><span class="mono">7 OPEN</span><a class="more" href="page-todo.html">更多 →</a></div>
+        <div class="todo"><span class="box done"></span><span>回复客户邮件</span><small>16:00</small></div>
+        <div class="todo hot"><span class="box"></span><span>整理本周会议纪要</span><small>逾期</small></div>
+        <div class="todo"><span class="box"></span><span>确认发布清单</span><small>今天</small></div>
+        <div class="todo"><span class="box"></span><span>预约体检</span><small>本周</small></div>
+        <div class="card-foot"><span>今日完成 5</span><span>逾期 2</span></div>
+      </section>
+
+      <section class="card c-wx">
+        <div class="card-h"><h2>天气</h2><span class="mono">HANGZHOU</span><a class="more" href="page-weather.html">更多 →</a></div>
+        <div class="wx-main"><b>21°<span>C</span></b><div class="cond">晴转多云<br>体感 20°</div></div>
+        <div class="wx-bars"><i style="height:32%"></i><i style="height:44%"></i><i style="height:58%"></i><i style="height:72%"></i><i style="height:64%"></i><i style="height:50%"></i></div>
+        <div class="wx-foot"><span>09 12 15 18 21</span><span>降水 10%</span></div>
+      </section>
+
+      <section class="card c-proj">
+        <div class="card-h"><h2>项目</h2><span class="mono">4 ACTIVE</span><a class="more" href="page-projects.html">更多 →</a></div>
+        <div class="proj-top"><b>工作站移植</b><span>82%</span></div>
+        <div class="track"><i style="width:82%"></i></div>
+        <div class="proj-meta"><span>18 / 22 TASKS</span><span>DUE 12.20</span></div>
+        <div class="proj-row"><span>本周完成 6</span><span>平均 72%</span></div>
+      </section>
+
+      <section class="card c-focus">
+        <div class="card-h"><h2>专注</h2><span class="mono">POMODORO</span><a class="more" href="page-pomodoro.html">更多 →</a></div>
+        <div class="focus">
+          <div class="focus-ring"><b>18:42</b></div>
+          <div class="focus-info"><b>第 3 轮</b><span>今日 4 个番茄</span><button class="btn">继续</button></div>
+        </div>
+      </section>
+
+      <section class="card c-feed">
+        <div class="card-h"><h2>信息流</h2><span class="mono">3 NEW</span><a class="more" href="page-feed.html">更多 →</a></div>
+        <div class="feed"><span class="n">01</span><div><b>写代码不是瓶颈，理解才是</b><span>少数派 · 8 分钟</span></div></div>
+        <div class="feed"><span class="n">02</span><div><b>2026 年设计工具观察</b><span>UX Collective · 12 分钟</span></div></div>
+        <div class="feed"><span class="n">03</span><div><b>SQLite 的并发模型</b><span>HN · 6 分钟</span></div></div>
+      </section>
+
+      <section class="card c-mail">
+        <div class="card-h"><h2>邮件</h2><span class="mono">5 UNREAD</span><a class="more" href="page-mail.html">更多 →</a></div>
+        <div class="mail"><b>林一</b><span>项目评审会议纪要</span><time>14:12</time></div>
+        <div class="mail"><b>Stripe</b><span>12 月账单已生成</span><time>11:40</time></div>
+        <div class="mail"><b>HR</b><span>年度体检预约提醒</span><time>昨天</time></div>
+      </section>
+
+      <section class="card c-notice">
+        <div class="card-h"><h2>通知</h2><span class="mono">2 TODAY</span><a class="more" href="page-notice.html">更多 →</a></div>
+        <div class="notice"><span class="dot"></span><div><b>需求评审</b> 还有 40 分钟开始</div></div>
+        <div class="notice"><span class="dot"></span><div><b>备份</b> 已完成，共 42 MB</div></div>
+        <div class="notice"><div><b>信息流</b> 3 篇未读</div></div>
+      </section>
+    </div>
+  </main>
+</div>
+</body>
+</html>
+
+
+

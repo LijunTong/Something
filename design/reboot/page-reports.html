@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="dsh-design" content="desktop 1440x900">
+<title>石墨 · 周报</title>
+<link rel="stylesheet" href="graphite.css">
+<style>
+  .kpis { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-bottom:14px; flex:none; }
+  .kpi { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:12px 14px; }
+  .kpi b { display:block; font-size:26px; letter-spacing:-.04em; line-height:1.1; }
+  .kpi b em { font-style:normal; font-size:12px; color:var(--accent); margin-left:5px; font-family:var(--mono); }
+  .kpi span { font-size:12px; color:var(--muted); }
+  .report { flex:1; min-height:0; display:grid; grid-template-columns:minmax(0,1fr) 336px; gap:14px; }
+  .doc { overflow:auto; padding:20px 24px; }
+  .doc .meta { display:flex; gap:8px; align-items:center; margin-bottom:8px; }
+  .doc h2 { margin:0 0 4px; font-size:22px; letter-spacing:-.03em; }
+  .doc .sub { font-size:12px; color:var(--muted); margin-bottom:18px; }
+  .doc h3 { font-size:12px; letter-spacing:.1em; color:var(--faint); margin:20px 0 8px; font-weight:600; }
+  .doc p, .doc li { font-size:13px; line-height:1.75; color:#cfd3d9; }
+  .doc p { margin:0 0 8px; }
+  .doc ul { margin:0 0 8px; padding-left:18px; }
+  .doc li { margin:3px 0; }
+  .doc li b { color:var(--text); }
+  .quote { border-left:2px solid var(--accent); padding:2px 0 2px 12px; color:var(--muted); font-size:12px; margin:12px 0; }
+  .side-stack { display:flex; flex-direction:column; gap:12px; min-height:0; }
+  .history a { display:flex; align-items:center; gap:10px; padding:8px 0; border-bottom:1px solid var(--line); font-size:12px; }
+  .history a:last-child { border-bottom:0; }
+  .history b { font-weight:500; }
+  .history time { margin-left:auto; font-family:var(--mono); font-size:12px; color:var(--faint); }
+  .history .on b { color:var(--accent); }
+  .acts { display:flex; gap:6px; flex-wrap:wrap; }
+</style>
+</head>
+<body>
+<div class="screen">
+  <header class="topbar">
+    <div class="brand"><span class="mark">几</span><b>几件事</b><span>BETA</span></div>
+    <span class="live"><i></i>LOCAL · 已同步</span>
+    <nav class="topnav"><a href="home-graphite.html">工作台</a><a href="page-schedule.html">日程</a><a href="page-todo.html">待办</a><a href="page-projects.html">项目</a><a href="page-feed.html">信息流</a></nav>
+    <div class="top-right"><span>12 月 6 日 周六</span><span class="kbd">⌘ K</span><button class="btn btn-solid">生成周报</button></div>
+  </header>
+
+  <main class="page">
+    <div class="page-head">
+      <a class="back" href="home-graphite.html" aria-label="返回首页"><svg class="ico" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></a>
+      <div class="ph-text"><div class="crumb"><a href="home-graphite.html">首页</a><span class="sl">/</span><span>周报</span></div><h1>周报</h1><p>第 49 周 · 12 月 1 日 — 12 月 7 日 · 已自动汇总</p></div>
+      <div class="ph-actions"><button class="btn">复制</button><button class="btn">导出 Markdown</button><button class="btn btn-solid">生成周报</button></div>
+    </div>
+
+    <div class="kpis">
+      <div class="kpi"><b>12<em>+3</em></b><span>完成待办</span></div>
+      <div class="kpi"><b>4</b><span>参与项目</span></div>
+      <div class="kpi"><b>6.5<em>h</em></b><span>专注时长</span></div>
+      <div class="kpi"><b>2</b><span>风险 / 卡点</span></div>
+    </div>
+
+    <div class="report">
+      <section class="card doc">
+        <div class="meta"><span class="tag lime">自动生成</span><span class="tag">已保存</span><span class="faint" style="font-size:12px;margin-left:auto">12 月 6 日 18:40</span></div>
+        <h2>第 49 周 · 把界面收进同一套骨架</h2>
+        <div class="sub">本周把日程、待办、项目三页从旧侧栏结构迁到无侧栏 + 固定页头，并开始整理组件底座。</div>
+
+        <h3>本周完成</h3>
+        <ul>
+          <li><b>工作站移植</b>：完成抽屉与详情面板的布局统一，18 / 22 个任务完成。</li>
+          <li><b>信息流阅读器</b>：列表与正文分栏在宽屏成立，窄屏回退抽屉。</li>
+          <li><b>设计系统</b>：沉淀 18 个基础组件，补齐深色与紧凑尺寸。</li>
+        </ul>
+
+        <h3>进行中</h3>
+        <p>日程页的月视图仍缺“跨天事件”表达；项目看板的拖拽排序还没接真实排序字段。两项都在本周收尾。</p>
+
+        <h3>风险与卡点</h3>
+        <ul>
+          <li><b>设置页</b>的 9 个面板与 7 个 tab 的映射还没最终确认，存在信息被折叠过深的风险。</li>
+          <li><b>邮件</b>账户未配置时，阅读区空态偏大，需要在窄窗单独处理。</li>
+        </ul>
+
+        <div class="quote">下周重点：先完成设置页与邮件页，再统一弹层尺寸与键盘焦点。</div>
+
+        <h3>手动补充</h3>
+        <p>本周最大的收获是“先定骨架再填内容”。页面一旦有了固定的页头、栏宽和层级，后面每个模块都快很多。</p>
+      </section>
+
+      <aside class="side-stack">
+        <section class="card"><div class="card-h"><h2>报告历史</h2><span class="sp"></span><a class="more" href="#">全部 →</a></div><div class="card-pad history"><a class="on" href="#"><b>第 49 周</b><time>12.06</time></a><a href="#"><b>第 48 周</b><time>11.29</time></a><a href="#"><b>第 47 周</b><time>11.22</time></a><a href="#"><b>第 46 周</b><time>11.15</time></a></div></section>
+        <section class="card" style="flex:1"><div class="card-h"><h2>手动备注</h2><span class="sp"></span><span class="faint" style="font-size:12px">自动保存</span></div><div class="card-pad" style="display:flex;flex-direction:column;gap:10px"><textarea class="textarea" style="flex:1;min-height:120px">本周最大的收获是“先定骨架再填内容”。</textarea><div class="acts"><button class="btn btn-sm">保存备注</button><button class="btn btn-sm btn-quiet">清空</button></div><p class="hint">备注只影响最终 Markdown，不写入自动统计。</p></div></section>
+      </aside>
+    </div>
+  </main>
+</div>
+</body>
+</html>
+

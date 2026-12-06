@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="dsh-design" content="desktop 1440x900">
+<title>石墨 · 设置</title>
+<link rel="stylesheet" href="graphite.css">
+<style>
+  .tabs { display:flex; gap:2px; border-bottom:1px solid var(--line); padding:0 4px; margin-bottom:18px; flex:none; }
+  .tab { padding:10px 14px; font-size:12px; color:var(--muted); border-bottom:2px solid transparent; margin-bottom:-1px; white-space:nowrap; }
+  .tab.on { color:var(--text); border-bottom-color:var(--accent); font-weight:600; }
+  .set-wrap { flex:1; min-height:0; display:grid; grid-template-columns:minmax(0,1fr) 320px; gap:48px; overflow:auto; padding-bottom:24px; align-items:start; }
+  .set-main { max-width:680px; }
+  .set-sec { padding:16px 0; border-bottom:1px solid var(--line); }
+  .set-sec:first-child { padding-top:0; }
+  .set-sec:last-child { border-bottom:0; }
+  .sec-h { display:flex; align-items:baseline; gap:8px; margin-bottom:4px; }
+  .sec-h h2 { margin:0; font-size:13px; font-weight:600; }
+  .sec-h .hint { margin-left:auto; }
+  .sec-sub { font-size:12px; color:var(--faint); line-height:1.6; margin:0 0 14px; }
+  .opts { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
+  .opt { border:1px solid var(--line); border-radius:9px; padding:10px; cursor:pointer; }
+  .opt.on { border-color:var(--accent); background:var(--accent-soft); }
+  .opt .pv { height:44px; border-radius:5px; border:1px solid var(--line); background:#0f1114; margin-bottom:9px; overflow:hidden; }
+  .opt .pv span { display:block; }
+  .opt .pv .bar { height:8px; background:#1b1f24; margin:5px 6px 0; border-radius:2px; }
+  .opt .pv .bar.s { width:52%; }
+  .opt .nm { font-size:12px; color:var(--text); }
+  .opt .sb { font-size:12px; color:var(--faint); margin-top:2px; }
+  .opt.light .pv { background:#f3f4f0; border-color:#d7d9d2; }
+  .opt.light .pv .bar { background:#dfe1da; }
+  .opt.auto .pv { background:linear-gradient(90deg,#f3f4f0 50%,#101216 50%); }
+  .theme-row { display:flex; align-items:center; justify-content:space-between; padding:9px 0; border-top:1px solid var(--line); font-size:12px; }
+  .theme-row:first-of-type { border-top:0; }
+  .theme-row .sub { display:block; font-size:12px; color:var(--faint); margin-top:2px; }
+  .swatches { display:flex; gap:8px; }
+  .sw { width:22px; height:22px; border-radius:50%; border:2px solid transparent; }
+  .sw.on { border-color:var(--text); box-shadow:0 0 0 2px var(--bg) inset; }
+  .size-seg { display:inline-flex; border:1px solid var(--line); border-radius:7px; overflow:hidden; }
+  .size-seg span { padding:5px 14px; font-size:12px; color:var(--muted); border-right:1px solid var(--line); }
+  .size-seg span:last-child { border-right:0; }
+  .size-seg span.on { background:var(--panel-2); color:var(--text); }
+  .data-row { display:flex; align-items:center; padding:11px 0; border-top:1px solid var(--line); font-size:12px; }
+  .data-row:first-of-type { border-top:0; }
+  .data-row .val { margin-left:auto; color:var(--faint); font-family:var(--mono); font-size:12px; }
+  .data-row .btn { margin-left:12px; }
+  .side-card { position:sticky; top:0; }
+  .sum-list { display:flex; flex-direction:column; gap:10px; margin-top:12px; }
+  .sum-row { display:flex; justify-content:space-between; font-size:12px; color:var(--muted); }
+  .sum-row b { color:var(--text); font-weight:500; }
+  .path { margin-top:12px; padding:9px 10px; background:var(--panel); border:1px solid var(--line); border-radius:7px; font-family:var(--mono); font-size:12px; color:var(--muted); word-break:break-all; }
+  .note { padding:16px 0 0; border-top:1px solid var(--line); margin-top:16px; font-size:12px; color:var(--faint); line-height:1.65; }
+</style>
+</head>
+<body>
+<div class="screen">
+  <header class="topbar">
+    <div class="brand"><span class="mark">几</span><b>几件事</b><span>BETA</span></div>
+    <span class="live"><i></i>LOCAL · 已保存</span>
+    <nav class="topnav"><a href="home-graphite.html">工作台</a><a href="page-schedule.html">日程</a><a href="page-todo.html">待办</a><a href="page-projects.html">项目</a></nav>
+    <div class="top-right"><span>12 月 6 日 周六</span><span class="kbd">⌘ K</span></div>
+  </header>
+
+  <main class="page">
+    <div class="page-head">
+      <a class="back" href="home-graphite.html" aria-label="返回首页"><svg class="ico" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></a>
+      <div class="ph-text"><div class="crumb"><a href="home-graphite.html">首页</a><span class="sl">/</span><span>设置</span></div><h1>设置</h1><p>所有设置自动保存并立即生效，数据仅存本地。</p></div>
+      <div class="ph-actions"><button class="btn btn-quiet">恢复默认</button><button class="btn">导出配置</button></div>
+    </div>
+
+    <div class="tabs"><div class="tab on">外观</div><div class="tab">通知</div><div class="tab">窗口与挂件</div><div class="tab">网络与同步</div><div class="tab">数据与备份</div><div class="tab">快捷键</div><div class="tab">Agent 接入</div><div class="tab">关于</div></div>
+
+    <div class="set-wrap">
+      <div class="set-main">
+        <section class="set-sec">
+          <div class="sec-h"><h2>主题</h2><span class="hint">跟随系统会随 Windows 自动切换</span></div>
+          <p class="sec-sub">深色采用石墨底 + 荧光绿强调色；浅色为纸白 + 墨黑。</p>
+          <div class="opts">
+            <div class="opt on"><div class="pv"><span class="bar"></span><span class="bar s"></span></div><div class="nm">深色 · 石墨</div><div class="sb">当前</div></div>
+            <div class="opt light"><div class="pv"><span class="bar"></span><span class="bar s"></span></div><div class="nm">浅色 · 纸白</div><div class="sb">白天使用</div></div>
+            <div class="opt auto"><div class="pv"><span class="bar"></span><span class="bar s"></span></div><div class="nm">跟随系统</div><div class="sb">按计划切换</div></div>
+          </div>
+          <div class="theme-row"><div>强调色<span class="sub">按钮、进度、选中态</span></div><div class="swatches"><span class="sw on" style="background:#c9f75a"></span><span class="sw" style="background:#6aa8ff"></span><span class="sw" style="background:#ff7a6b"></span><span class="sw" style="background:#f5b544"></span><span class="sw" style="background:#4fd1c5"></span><span class="sw" style="background:#cfd4dc"></span></div></div>
+          <div class="theme-row"><div>界面字号<span class="sub">影响正文与列表，不影响窗口标题</span></div><div class="size-seg"><span>小</span><span class="on">中</span><span>大</span></div></div>
+          <div class="theme-row"><div>减少动态效果<span class="sub">关闭弹层与列表的过渡动画</span></div><span class="switch"><i></i></span></div>
+        </section>
+
+        <section class="set-sec">
+          <div class="sec-h"><h2>说明</h2></div>
+          <p class="sec-sub" style="margin-bottom:0">外观只影响本机显示；首页卡片的显示与顺序在首页「布置」中调整。切换后立即生效，不需要保存。</p>
+        </section>
+      </div>
+
+      <aside class="side-card">
+        <div class="card"><div class="card-h"><span>当前配置</span><span class="tag lime">已保存</span></div><div class="card-b">
+          <div class="sum-list">
+            <div class="sum-row"><span>主题</span><b>深色 · 石墨</b></div>
+            <div class="sum-row"><span>强调色</span><b>荧光绿 #c9f75a</b></div>
+            <div class="sum-row"><span>字号</span><b>中</b></div>
+            <div class="sum-row"><span>通知</span><b>3 项开启</b></div>
+            <div class="sum-row"><span>免打扰</span><b>22:00–08:00</b></div>
+            <div class="sum-row"><span>版本</span><b>0.8.2</b></div>
+          </div>
+          <div class="path">%APPDATA%\Something\something.db</div>
+        </div></div>
+        <div class="note">设置修改后立即生效并写入本地配置；关闭应用不会丢失。恢复默认不会删除数据，只重置外观与通知偏好。</div>
+      </aside>
+    </div>
+  </main>
+</div>
+</body>
+</html>
+
+
+
+
+
+
+
+

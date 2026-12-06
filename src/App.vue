@@ -48,7 +48,11 @@ function systemPrefersDark(): boolean {
   return window.matchMedia('(prefers-color-scheme: dark)').matches
 }
 const isDark = computed(() => store.themeMode === '深色' || (store.themeMode === '跟随系统' && systemPrefersDark()))
-const accent = computed(() => store.settings?.appearance?.accent || '#c4441d')
+const accent = computed(() => {
+  const a = store.settings?.appearance?.accent || '#141414'
+  // 旧默认铁锈红迁移到设计系统墨黑；用户显式选过的其他颜色保持。
+  return a === '#c4441d' ? '#141414' : a
+})
 const overrides = computed(() => buildOverrides(store.themeMode, store.fontMode, isDark.value, accent.value))
 
 // 把主题主色同步到 CSS 变量，供少量自写布局容器使用（AGENTS.md 2.3）
@@ -124,6 +128,65 @@ function palette(dark: boolean, accent: string): Record<string, string> {
 }
 
 /**
+ * 设计系统 A「纸白 + 墨黑」：中性纸面、1px 细线、无卡片阴影。
+ * 与暖纸版 palette() 并存，切换时只改 rootVars 的取值来源。
+ * 强调色只影响主色派生：浅色直接用，深色提亮后配深墨字。
+ */
+function editorialPalette(dark: boolean, accent: string): Record<string, string> {
+  const surface = dark ? '#141517' : '#fbfaf7'
+  const canvas = dark ? '#0b0c0d' : '#f2f1ec'
+  const primary = dark ? mixColor('#f1f0ea', accent, 0.72) : accent
+  const line = dark ? '#26282b' : '#dedcd4'
+  const soft = dark ? '#1e2023' : '#e8e6df'
+  return {
+    '--bg': canvas,
+    '--surface': surface,
+    '--surface-2': dark ? '#1a1c1f' : '#ebe9e2',
+    '--border': line,
+    '--border-soft': soft,
+    '--border-strong': dark ? '#3a3d40' : '#c9c7bf',
+    '--text': dark ? '#f1f0ea' : '#141414',
+    '--text-2': dark ? '#c9c8c2' : '#3d3d3a',
+    '--muted': dark ? '#9a9a93' : '#6b6b66',
+    '--muted-2': dark ? '#6e6f6a' : '#9a9a93',
+    '--primary': primary,
+    '--primary-2': dark ? mixColor('#f1f0ea', accent, 0.86) : mixColor(accent, '#141414', 0.16),
+    '--primary-hover': dark ? mixColor('#ffffff', accent, 0.88) : mixColor(accent, '#000000', 0.18),
+    '--hero-from': dark ? '#1a1c1f' : '#141414',
+    '--hero-to': dark ? '#26282b' : '#2b2b28',
+    '--on-hero': dark ? '#f1f0ea' : '#f7f6f1',
+    '--primary-soft': mixColor(surface, primary, dark ? 0.26 : 0.1),
+    '--primary-softer': mixColor(surface, primary, dark ? 0.12 : 0.05),
+    '--on-primary': dark ? '#141414' : '#ffffff',
+    '--switch-knob': dark ? '#141414' : '#ffffff',
+    '--accent': dark ? '#f5b544' : '#b45309',
+    '--accent-soft': dark ? '#2c2415' : '#fdf3e3',
+    '--accent-border': dark ? '#5f4a1e' : '#f0d9ae',
+    '--danger': dark ? '#ff8a7a' : '#b42318',
+    '--ok': dark ? '#5bd18a' : '#1f7a3f',
+    '--ok-soft': dark ? '#12291c' : '#e7f4ec',
+    '--chip': dark ? '#1c1e21' : '#e9e7e0',
+    '--quad-1-bg': mixColor(surface, dark ? '#f5b544' : '#b45309', dark ? 0.1 : 0.045),
+    '--quad-2-bg': mixColor(surface, primary, dark ? 0.1 : 0.04),
+    '--quad-3-bg': mixColor(surface, dark ? '#ff8a7a' : '#b42318', dark ? 0.08 : 0.035),
+    '--quad-4-bg': dark ? '#17181a' : '#ecebe5',
+    '--quad-1-card': mixColor(surface, dark ? '#f5b544' : '#b45309', 0.02),
+    '--quad-2-card': mixColor(surface, primary, 0.02),
+    '--quad-3-card': mixColor(surface, dark ? '#ff8a7a' : '#b42318', 0.015),
+    '--quad-4-card': mixColor(surface, dark ? '#6e6f6a' : '#9a9a93', 0.012),
+    '--shadow-card': dark ? '0 1px 0 rgba(0,0,0,.5)' : '0 1px 0 rgba(20,20,20,.04)',
+    '--shadow-hover': dark ? '0 2px 0 rgba(0,0,0,.55)' : '0 2px 0 rgba(20,20,20,.08)',
+    '--overlay': dark ? 'rgba(5,6,7,.62)' : 'rgba(20,20,20,.38)',
+    '--brand-plate': dark ? '#1a1c1f' : '#ffffff',
+    '--brand-shadow-1': mixColor(surface, primary, dark ? 0.18 : 0.08),
+    '--brand-shadow-2': mixColor(surface, primary, dark ? 0.14 : 0.06),
+    '--toast-bg': dark ? '#f1f0ea' : '#141414',
+    '--toast-text': dark ? '#141414' : '#f7f6f1',
+    '--focus-bg': dark ? '#f1f0ea' : '#141414'
+  }
+}
+
+/**
  * 变量写到 <html>：n-modal / n-dropdown / n-message 等会传送到 body 下，
  * 只挂在内层容器上会导致这些浮层读不到深色/强调色变量（表现为弹窗里出现浅色块）。
  */
@@ -135,7 +198,7 @@ function applyRootVars(vars: Record<string, string>) {
 const rootVars = computed(() => {
   const scale = FONT_SCALE[store.fontMode] ?? 1
   const vars: Record<string, string> = {
-    ...palette(isDark.value, accent.value),
+    ...editorialPalette(isDark.value, accent.value),
     '--app-primary': overrides.value.common?.primaryColor || accent.value,
     '--app-primary-soft': overrides.value.common?.primaryColorHover || '#14b8a6'
   }

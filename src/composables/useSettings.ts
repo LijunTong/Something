@@ -6,7 +6,7 @@ import { useAppStore } from '@/stores/app'
 import type { AllSettings } from '@/types/api'
 
 const FALLBACK: AllSettings = {
-  appearance: { theme: '浅色', accent: '#c4441d', font: '中', sidebarExpand: true },
+  appearance: { theme: '浅色', accent: '#141414', font: '中', sidebarExpand: true },
   notify: { inApp: true, desktop: true, systemOnlyAway: true, weather: true, schedule: true, todo: true, pomodoro: true, mail: true, dndOn: false, dndStart: '22:00', dndEnd: '08:00', privacy: 'summary', sounds: { weather: '蜂鸣', schedule: '蜂鸣', todo: '蜂鸣', pomodoro: '蜂鸣', mail: '蜂鸣' } },
   shortcuts: { search: 'Ctrl+K', newTodo: 'N', focus: 'F' },
   window: { closeToTray: true, minimizeToTray: false, launchAtLogin: false },
@@ -39,6 +39,11 @@ const FALLBACK: AllSettings = {
   network: { proxyMode: 'auto', proxy: '' }
 }
 
+// 旧默认强调色（铁锈红）迁移到新设计系统的墨黑；用户显式选过的其他颜色不动。
+function normalizeAccent(s: AllSettings): AllSettings {
+  if (s?.appearance?.accent === '#c4441d') s.appearance.accent = '#141414'
+  return s
+}
 const current = ref<AllSettings>(JSON.parse(JSON.stringify(FALLBACK)) as AllSettings)
 const loaded = ref(false)
 const saving = ref(false)
@@ -67,7 +72,7 @@ export function useSettings() {
   // 以 Pinia 里已加载的设置作为初值：首页卡片显隐等读取方不必依赖「先打开设置页」，
   // 否则重启后卡片会先按默认值全部显示，直到某处调用 load() 才收敛。
   if (!loaded.value && store.settings) {
-    current.value = store.settings
+    current.value = normalizeAccent(store.settings)
     loaded.value = true
   }
   ensureStoreSync(store)
@@ -81,7 +86,7 @@ export function useSettings() {
     }
     try {
       const rows = await call(() => bridge().settings.all(), null as unknown as AllSettings)
-      if (rows) current.value = rows
+      if (rows) current.value = normalizeAccent(rows)
       loaded.value = true
     } catch (e) {
       log.exception('settings.load', e)
@@ -110,3 +115,5 @@ export function useSettings() {
 
   return { settings: current, loaded, saving, load, save, defaults: FALLBACK }
 }
+
+

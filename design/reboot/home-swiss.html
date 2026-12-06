@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="dsh-design" content="desktop 1440x900">
+<title>方向 A · 瑞士工作台</title>
+<link rel="stylesheet" href="tokens.css">
+<style>
+  body { --bg:#f2f1ec; --surface:#f7f6f1; --text:#111110; --muted:#716f66; --faint:#9b988c; --line:#d9d5c9; --line-strong:#b9b4a5; --accent:#e8402a; --accent-soft:#f7ddd6; --ink:#111110; --on-ink:#fffdf7; }
+  .main { flex:1; min-height:0; padding: 26px 44px 22px; display:flex; flex-direction:column; }
+  .hero { display:flex; align-items:flex-end; justify-content:space-between; gap:40px; padding-bottom:24px; border-bottom:2px solid var(--ink); }
+  .kicker { font-family: var(--mono); font-size:12px; letter-spacing:.14em; color:var(--muted); text-transform:uppercase; }
+  .clock { font-size:104px; line-height:1.06; letter-spacing:-.07em; font-weight:650; margin:14px 0 10px; padding-top:2px; font-variant-numeric: tabular-nums; }
+  .hello { font-size:15px; color:var(--muted); }
+  .hello b { color:var(--text); font-weight:600; }
+  .wx { text-align:right; min-width:300px; }
+  .wx .kicker { margin-bottom:8px; }
+  .wx-temp { font-size:56px; line-height:1.05; letter-spacing:-.05em; font-weight:600; margin-top:4px; }
+  .wx-temp span { font-size:20px; color:var(--muted); letter-spacing:0; }
+  .wx-line { display:flex; justify-content:flex-end; gap:14px; margin-top:12px; font-size:12px; color:var(--muted); }
+  .grid { flex:1; min-height:0; display:grid; grid-template-columns:repeat(12,1fr); grid-template-rows:1.2fr 1.05fr .72fr; gap:0 30px; }
+  .sec { min-height:0; padding-top:14px; border-top:1px solid var(--line); display:flex; flex-direction:column; overflow:hidden; }
+  .sec:nth-child(-n+2) { border-top:0; }
+  .s1 { grid-column:1/8; grid-row:1; }
+  .s2 { grid-column:8/13; grid-row:1; }
+  .s3 { grid-column:1/5; grid-row:2; }
+  .s4 { grid-column:5/8; grid-row:2; }
+  .s5 { grid-column:8/13; grid-row:2; }
+  .s6 { grid-column:1/8; grid-row:3; }
+  .s7 { grid-column:8/13; grid-row:3; }
+  .sec-h { display:flex; align-items:center; gap:10px; margin-bottom:10px; }
+  .num { font-family:var(--mono); font-size:12px; color:#67635a; }
+  .sec-h h2 { margin:0; font-size:12px; font-weight:700; letter-spacing:.08em; }
+  .sec-h .more { margin-left:auto; }
+  .ev { display:grid; grid-template-columns:52px 1fr auto; gap:12px; align-items:center; padding:10px 0; border-bottom:1px solid var(--line); }
+  .ev:last-child { border-bottom:0; }
+  .ev time { font-family:var(--mono); font-size:12px; color:var(--muted); }
+  .ev b { font-size:15px; font-weight:600; letter-spacing:-.01em; }
+  .ev p { margin:3px 0 0; font-size:12px; color:var(--muted); }
+  .ev .tag { font-size:12px; color:#a52a17; border:1px solid #a52a17; border-radius:99px; padding:2px 8px; }
+  .ev.now { margin-left:-12px; padding-left:12px; border-left:3px solid #a52a17; background:var(--accent-soft); }
+  .ev.now time, .ev.now p { color:#5f4a43; }
+  .todo { display:flex; align-items:center; gap:10px; padding:9px 0; border-bottom:1px solid var(--line); }
+  .todo:last-child { border-bottom:0; }
+  .box { width:15px; height:15px; border:1.5px solid var(--line-strong); border-radius:3px; flex:none; }
+  .box.done { background:var(--ink); border-color:var(--ink); position:relative; }
+  .box.done::after { content:""; position:absolute; left:4px; top:1px; width:5px; height:9px; border:solid var(--on-ink); border-width:0 1.5px 1.5px 0; transform:rotate(45deg); }
+  .todo span { font-size:13px; }
+  .todo small { margin-left:auto; font-size:12px; color:#6f6458; font-family:var(--mono); }
+  .todo.hot small { color:#a52a17; }
+  .nums { display:flex; gap:26px; margin-top:4px; }
+  .nums div { min-width:0; }
+  .nums b { display:block; font-size:34px; letter-spacing:-.04em; line-height:1; }
+  .nums span { font-size:12px; color:var(--muted); }
+  .proj { margin-top:10px; }
+  .proj-h { display:flex; justify-content:space-between; font-size:12px; }
+  .bar { height:3px; background:var(--line); margin:8px 0 6px; }
+  .bar i { display:block; height:100%; background:var(--accent); }
+  .proj-meta { font-size:12px; color:var(--muted); display:flex; justify-content:space-between; }
+  .ring { width:104px; height:104px; border-radius:50%; background:conic-gradient(var(--accent) 0 68%, var(--line) 68%); display:grid; place-items:center; margin:6px auto 0; }
+  .ring::before { content:""; position:absolute; width:86px; height:86px; border-radius:50%; background:var(--bg); }
+  .ring b { position:relative; font-size:22px; letter-spacing:-.03em; }
+  .ring b small { font-size:12px; color:var(--muted); font-weight:400; display:block; text-align:center; margin-top:2px; }
+  .focus-foot { text-align:center; font-size:12px; color:var(--muted); margin-top:8px; }
+  .feed { display:flex; gap:12px; padding:10px 0; border-bottom:1px solid var(--line); }
+  .feed:last-child { border-bottom:0; }
+  .feed .dot { width:6px; height:6px; border-radius:50%; background:var(--accent); margin-top:6px; flex:none; }
+  .feed b { font-size:12px; font-weight:600; display:block; }
+  .feed p { margin:2px 0 0; font-size:12px; color:var(--muted); }
+  .mail { display:flex; gap:12px; align-items:baseline; padding:8px 0; border-bottom:1px solid var(--line); }
+  .mail:last-child { border-bottom:0; }
+  .mail b { font-size:12px; width:74px; flex:none; }
+  .mail span { font-size:12px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .mail time { margin-left:auto; font-family:var(--mono); font-size:12px; color:#6f6458; }
+  .notice { display:flex; gap:10px; padding:8px 0; font-size:12px; color:var(--muted); }
+  .notice b { color:var(--text); font-weight:600; }
+  .notice .ico { flex:none; margin-top:2px; color:var(--accent); }
+  .footnote { flex:0 0 32px; display:flex; align-items:center; gap:16px; border-top:1px solid var(--line); font-size:12px; color:#6f6458; }
+  .footnote .spacer { margin-left:auto; }
+</style>
+</head>
+<body>
+<div class="screen">
+  <header class="topbar">
+    <div class="brand"><b>几件事</b><span>LOCAL / SQLITE</span></div>
+    <nav class="topnav">
+      <a href="#" aria-current="page">工作台</a><a href="#">日程</a><a href="#">待办</a><a href="#">项目</a><a href="#">信息流</a>
+    </nav>
+    <div class="top-right">
+      <span>12 月 6 日 · 周日</span>
+      <span class="kbd">Ctrl K</span>
+      <button class="btn btn-solid"><svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>快速添加</button>
+    </div>
+  </header>
+
+  <div class="main">
+    <section class="hero">
+      <div>
+        <div class="kicker">2026 / 12 / 06 · Sunday</div>
+        <div class="clock">14:36</div>
+        <div class="hello">下午好，<b>君同</b>。今天还有 3 个安排，最近一个在 40 分钟后。</div>
+      </div>
+      <div class="wx">
+        <div class="kicker">Hangzhou · 实时</div>
+        <div class="wx-temp">8°<span>/ 多云</span></div>
+        <div class="wx-line"><span>体感 6°</span><span>湿度 62%</span><span>西北风 2 级</span></div>
+      </div>
+    </section>
+
+    <div class="grid">
+      <section class="sec s1">
+        <div class="sec-h"><span class="num">01</span><h2>今日日程</h2><a class="more" href="#">更多 →</a></div>
+        <div class="ev"><time>09:30</time><div><b>项目周会</b><p>3F 会议室 · 45 分钟</p></div><span class="tag">已开始</span></div>
+        <div class="ev now"><time>15:00</time><div><b>需求评审</b><p>3F 会议室 · 与设计组</p></div><span class="tag">下一个</span></div>
+        <div class="ev"><time>19:30</time><div><b>健身</b><p>滨江店 · 1 小时</p></div></div>
+      </section>
+
+      <section class="sec s2">
+        <div class="sec-h"><span class="num">02</span><h2>待办</h2><a class="more" href="#">更多 →</a></div>
+        <div class="todo"><span class="box done"></span><span>回复客户邮件</span><small>今天 16:00</small></div>
+        <div class="todo hot"><span class="box"></span><span>整理本周会议纪要</span><small>逾期</small></div>
+        <div class="todo"><span class="box"></span><span>确认下周发布清单</span><small>今天</small></div>
+        <div class="todo"><span class="box"></span><span>预约体检</span><small>本周</small></div>
+        <div style="margin-top:auto;display:flex;gap:18px;font-size:12px;color:#6f6458"><span>7 项未完成</span><span>逾期 2</span><span>今日完成 5</span></div>
+      </section>
+
+      <section class="sec s3">
+        <div class="sec-h"><span class="num">03</span><h2>项目</h2><a class="more" href="#">更多 →</a></div>
+        <div class="nums"><div><b>4</b><span>进行中</span></div><div><b>72%</b><span>平均进度</span></div></div>
+        <div class="proj"><div class="proj-h"><span>工作站移植</span><span>82%</span></div><div class="bar"><i style="width:82%"></i></div><div class="proj-meta"><span>18 / 22 个任务</span><span>12 月 20 日</span></div></div>
+      </section>
+
+      <section class="sec s4">
+        <div class="sec-h"><span class="num">04</span><h2>专注</h2><a class="more" href="#">更多 →</a></div>
+        <div class="ring"><b>18:42<small>本轮剩余</small></b></div>
+        <div class="focus-foot">第 3 轮 · 今日 4 个番茄</div>
+      </section>
+
+      <section class="sec s5">
+        <div class="sec-h"><span class="num">05</span><h2>信息流</h2><a class="more" href="#">更多 →</a></div>
+        <div class="feed"><span class="dot"></span><div><b>写代码不是瓶颈，理解才是</b><p>少数派 · 8 分钟</p></div></div>
+        <div class="feed"><span class="dot"></span><div><b>2026 年设计工具观察</b><p>UX Collective · 12 分钟</p></div></div>
+        <div class="feed"><span class="dot"></span><div><b>SQLite 的并发模型</b><p>HN · 6 分钟</p></div></div>
+      </section>
+
+      <section class="sec s6">
+        <div class="sec-h"><span class="num">06</span><h2>邮件</h2><a class="more" href="#">更多 →</a></div>
+        <div class="mail"><b>林一</b><span>项目评审会议纪要</span><time>14:12</time></div>
+        <div class="mail"><b>Stripe</b><span>12 月账单已生成</span><time>11:40</time></div>
+        <div class="mail"><b>HR</b><span>年度体检预约提醒</span><time>昨天</time></div>
+      </section>
+
+      <section class="sec s7">
+        <div class="sec-h"><span class="num">07</span><h2>通知</h2><a class="more" href="#">更多 →</a></div>
+        <div class="notice"><svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg><div><b>需求评审</b> 还有 40 分钟开始</div></div>
+        <div class="notice"><svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg><div><b>备份</b> 已完成，共 42 MB</div></div>
+      </section>
+    </div>
+
+    <div class="footnote"><span>固定版式 · 不拖拽</span><span>8 个模块 · 今天 6 条更新</span><span class="spacer">数据只在本机</span><span>几件事 2.2</span></div>
+  </div>
+</div>
+</body>
+</html>

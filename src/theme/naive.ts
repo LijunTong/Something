@@ -3,11 +3,11 @@ import type { GlobalThemeOverrides } from 'naive-ui'
 /** 原型设计令牌 → Naive UI 全局主题变量。全站唯一的视觉映射出口。 */
 export const lightOverrides: GlobalThemeOverrides = {
   common: {
-    primaryColor: '#c4441d',
-    primaryColorHover: '#e06a3f',
-    primaryColorPressed: '#a3381a',
-    primaryColorSuppl: '#e06a3f',
-    infoColor: '#c4441d',
+    primaryColor: '#141414',
+    primaryColorHover: '#2b2b28',
+    primaryColorPressed: '#000000',
+    primaryColorSuppl: '#2b2b28',
+    infoColor: '#141414',
     // 组件内文字与浅底色的对比度按 WCAG AA 校准
     successColor: '#146c33',
     warningColor: '#9a3412',
@@ -15,28 +15,28 @@ export const lightOverrides: GlobalThemeOverrides = {
     borderRadius: '8px',
     borderRadiusSmall: '6px',
     // 与 CSS 令牌保持同一字体栈：Windows 上优先微软雅黑
-    fontFamily: '"Microsoft YaHei UI","Microsoft YaHei","PingFang SC","Hiragino Sans GB",system-ui,-apple-system,sans-serif',
+    fontFamily: '"Noto Sans SC","Microsoft YaHei UI","Microsoft YaHei","PingFang SC",system-ui,sans-serif',
     fontSize: '14px',
     fontSizeSmall: '13px',
     fontSizeMedium: '14px',
     fontSizeLarge: '15px',
     fontWeightStrong: '600',
-    textColorBase: '#1b1610',
-    textColor1: '#1b1610',
+    textColorBase: '#141414',
+    textColor1: '#141414',
     // 四档文字层级（审计 H 方案）：textColor1=标题 --text / textColor2=正文 --text-2 /
     // textColor3=元信息 --muted。此前 2 与 3 同值，导致列表正文与时间戳一个颜色。
-    textColor2: '#4a4036',
-    textColor3: '#6f6458',
-    borderColor: '#e9ddcb',
-    dividerColor: '#e9ddcb',
-    bodyColor: '#fdf8f0',
-    cardColor: '#fffaf3',
-    modalColor: '#fffaf3',
-    popoverColor: '#fffaf3',
-    tableColor: '#fffaf3',
-    tableHeaderColor: '#f7eddf',
-    inputColor: '#fffdf8',
-    hoverColor: '#f6ecde',
+    textColor2: '#3d3d3a',
+    textColor3: '#6b6b66',
+    borderColor: '#dedcd4',
+    dividerColor: '#dedcd4',
+    bodyColor: '#f2f1ec',
+    cardColor: '#fbfaf7',
+    modalColor: '#fbfaf7',
+    popoverColor: '#fbfaf7',
+    tableColor: '#fbfaf7',
+    tableHeaderColor: '#ebe9e2',
+    inputColor: '#ffffff',
+    hoverColor: '#ebe9e2',
     boxShadow1: '0 1px 2px rgba(60,40,20,.05)',
     boxShadow2: '0 4px 16px rgba(60,40,20,.09)',
     boxShadow3: '0 24px 64px rgba(60,40,20,.16)'
@@ -77,9 +77,9 @@ export const lightOverrides: GlobalThemeOverrides = {
     panelHeaderPadding: '12px 2px 6px',
     calendarLeftPaddingDate: '4px',
     calendarRightPaddingDate: '4px',
-    itemColorActive: '#c4441d',
+    itemColorActive: '#141414',
     itemTextColorActive: '#ffffff',
-    itemTextColorCurrent: '#c4441d',
+    itemTextColorCurrent: '#141414',
     calendarDaysTextColor: '#6f6458',
     panelTextColor: '#1b1610',
     calendarTitleTextColor: '#1b1610',
@@ -95,8 +95,8 @@ export const lightOverrides: GlobalThemeOverrides = {
     dayTextColor: '#6f6458',
     // 选中日期：默认 dateColorCurrent = primaryColor 是整块实心色，
     // 会盖住日期数字。改成浅主色底 + 主色字，保证可读。
-    dateColorCurrent: '#f6e3d8',
-    dateTextColorCurrent: '#a3381a'
+    dateColorCurrent: '#e6e4dd',
+    dateTextColorCurrent: '#141414'
   }
 }
 
@@ -111,25 +111,25 @@ export const darkOverrides: GlobalThemeOverrides = {
   },
   common: {
     ...lightOverrides.common,
-    textColorBase: '#ece7dd',
-    textColor1: '#ece7dd',
+    textColorBase: '#f1f0ea',
+    textColor1: '#f1f0ea',
     // 深色同样两档分开：正文更亮、元信息更暗（对应 App.vue 的 --text-2 / --muted）
-    textColor2: '#cfc6b8',
-    textColor3: '#a0968a',
-    borderColor: '#2a2722',
-    dividerColor: '#2a2722',
+    textColor2: '#c9c8c2',
+    textColor3: '#9a9a93',
+    borderColor: '#26282b',
+    dividerColor: '#26282b',
     // 深色下的语义色必须提亮：沿用浅色的 #146c33 等深色值，标签/提示条在深底上读不出来
     successColor: '#4ade80',
     warningColor: '#fdba74',
     errorColor: '#f87171',
-    bodyColor: '#101216',
-    cardColor: '#171410',
-    modalColor: '#171410',
-    popoverColor: '#171410',
-    tableColor: '#171410',
-    tableHeaderColor: '#1d1914',
-    inputColor: '#1a1713',
-    hoverColor: '#1d1914',
+    bodyColor: '#0b0c0d',
+    cardColor: '#141517',
+    modalColor: '#141517',
+    popoverColor: '#141517',
+    tableColor: '#141517',
+    tableHeaderColor: '#1a1c1f',
+    inputColor: '#191b1e',
+    hoverColor: '#1a1c1f',
     boxShadow1: '0 1px 2px rgba(0,0,0,.35)',
     boxShadow2: '0 4px 16px rgba(0,0,0,.4)',
     boxShadow3: '0 24px 64px rgba(0,0,0,.55)'
@@ -146,14 +146,14 @@ export const darkOverrides: GlobalThemeOverrides = {
     panelTextColor: '#ece7dd',
     calendarTitleTextColor: '#ece7dd',
     calendarDaysTextColor: '#a0968a',
-    itemTextColorCurrent: '#f5a524',
+    itemTextColorCurrent: '#f1f0ea',
     itemTextColorActive: '#171008',
     itemTextColorDisabled: '#736a5e'
   },
   Calendar: {
     ...lightOverrides.Calendar,
-    dateColorCurrent: '#3a2a12',
-    dateTextColorCurrent: '#f5a524',
+    dateColorCurrent: '#2a2c2f',
+    dateTextColorCurrent: '#f1f0ea',
     dayTextColor: '#a0968a'
   }
 }
@@ -192,7 +192,7 @@ export function mixColor(base: string, overlay: string, ratio: number): string {
 }
 
 export function accentPalette(accent: string) {
-  const color = /^#[0-9a-fA-F]{6}$/.test(accent || '') ? accent : '#c4441d'
+  const color = /^#[0-9a-fA-F]{6}$/.test(accent || '') ? accent : '#141414'
   return {
     primaryColor: color,
     primaryColorHover: blendColor(color, 0.18),
@@ -202,7 +202,7 @@ export function accentPalette(accent: string) {
   }
 }
 
-export function buildOverrides(theme: '浅色' | '深色' | '跟随系统', font: FontKey, dark: boolean, accent = '#c4441d'): GlobalThemeOverrides {
+export function buildOverrides(theme: '浅色' | '深色' | '跟随系统', font: FontKey, dark: boolean, accent = '#141414'): GlobalThemeOverrides {
   const base = dark || theme === '深色' ? darkOverrides : lightOverrides
   // 深色下把强调色提亮，否则深底上的主色文字/描边对比度不足
   const tunedAccent = dark ? blendColor(accent, 0.42) : accent
