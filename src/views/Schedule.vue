@@ -2,6 +2,7 @@
 import { ref, computed, onMounted, watch } from 'vue'
 import { useMessage, useDialog, NButton, NInput, NSelect, NModal, NForm, NFormItem, NDrawer, NDrawerContent, NSpace, NTag, NCheckbox, NEmpty, NDatePicker, NAlert, NRadioGroup, NRadioButton, NDropdown, NConfigProvider, darkTheme } from 'naive-ui'
 import { useAppStore } from '@/stores/app'
+import { graphiteTheme } from '@/theme/graphite'
 import PageHead from '@/components/PageHead.vue'
 import { call, bridge, plain } from '@/lib/ipc'
 import { log } from '@/lib/logger'
@@ -15,39 +16,7 @@ const message = useMessage()
 const dialog = useDialog()
 
 // 日程页采用「石墨控制台」深色皮肤：只改外观，不动任何数据与交互逻辑。
-// 通过局部 NConfigProvider 把 Naive 组件切到深色并换成荧光绿主色，
-// 页面自身的发丝线/卡片则用 .sc-graphite 下的作用域变量覆盖。
-const graphiteTheme = {
-  common: {
-    primaryColor: '#c9f75a',
-    primaryColorHover: '#d8ff7a',
-    primaryColorPressed: '#b6e34a',
-    primaryColorSuppl: '#c9f75a',
-    bodyColor: '#0a0b0d',
-    cardColor: '#121417',
-    modalColor: '#121417',
-    popoverColor: '#171a1f',
-    tableColor: '#121417',
-    inputColor: '#171a1f',
-    actionColor: '#171a1f',
-    borderColor: '#23272d',
-    dividerColor: '#23272d',
-    textColorBase: '#e9ebee',
-    textColor1: '#e9ebee',
-    textColor2: '#c2c8d0',
-    textColor3: '#828a95',
-    placeholderColor: '#828a95',
-    hoverColor: 'rgba(255,255,255,.06)'
-  },
-  Input: {
-    color: '#171a1f',
-    colorFocus: '#171a1f',
-    border: '1px solid #23272d',
-    borderHover: '1px solid #3a3f47',
-    borderFocus: '1px solid #c9f75a',
-    boxShadowFocus: '0 0 0 0 transparent'
-  }
-}
+// Naive 组件主题来自共用 graphiteTheme，页面自身的发丝线/卡片用 .sc-graphite 作用域变量。
 
 // 深链定位：仪表盘点某条日程 → /schedule?focus=<id>&at=<startAt>，落地后切到那天、打开抽屉并高亮
 const {
@@ -898,4 +867,5 @@ useRefreshOnActivate(() => load())
   </n-config-provider>
   </div>
 </template>
+
 

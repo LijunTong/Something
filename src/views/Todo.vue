@@ -4,10 +4,11 @@ import {
   useMessage, useDialog,
   NButton, NInput, NSelect, NCheckbox, NEmpty, NSpin, NAlert,
   NModal, NForm, NFormItem, NTag, NDrawer, NDrawerContent, NSpace, NTooltip, NDatePicker, NText, NPopover,
-  NRadioGroup, NRadioButton, NDropdown, NSwitch
+  NRadioGroup, NRadioButton, NDropdown, NSwitch, NConfigProvider, darkTheme
 } from 'naive-ui'
 import type { DropdownOption } from 'naive-ui'
 import { useRouter } from 'vue-router'
+import { graphiteTheme } from '@/theme/graphite'
 import { useAppStore } from '@/stores/app'
 import PageHead from '@/components/PageHead.vue'
 import type { TodoRow, TodoListRow, ScheduleRow, PlanMeta, Priority } from '@/types/api'
@@ -711,6 +712,8 @@ watch(activeListId, () => { void refreshPlanMeta() })
 </script>
 
 <template>
+  <n-config-provider :theme="darkTheme" :theme-overrides="graphiteTheme">
+  <div class="td-graphite">
   <PageHead back large>
     <template #crumb><a href="#/" @click.prevent="router.push('/')">首页</a><span>/</span><span>待办</span></template>
     <template #subtitle>{{ todayCount }} 项未完成 · 今日已完成 {{ doneCount }} 项 · 逾期 {{ overdueCount }} 项</template>
@@ -924,7 +927,7 @@ watch(activeListId, () => { void refreshPlanMeta() })
     </n-spin>
 
     <!-- 详情抽屉 -->
-    <n-drawer v-model:show="showDetail" :width="400" placement="right">
+    <n-drawer v-model:show="showDetail" :width="400" placement="right" class="td-drawer">
       <n-drawer-content v-if="selected" :title="selected.title" closable :native-scrollbar="false">
         <template #header>
           <div style="display:flex;align-items:center;gap:8px;width:100%">
@@ -986,7 +989,7 @@ watch(activeListId, () => { void refreshPlanMeta() })
     </n-drawer>
 
     <!-- 新建子任务 -->
-    <n-modal v-model:show="showSubtaskModal" preset="card" title="新建子任务" style="width:400px">
+    <n-modal v-model:show="showSubtaskModal" preset="card" title="新建子任务" style="width:400px" class="td-modal">
       <n-form label-placement="left" label-width="56" size="small">
         <n-form-item label="标题">
           <n-input v-model:value="subtaskTitle" placeholder="子任务标题" @keyup.enter="saveSubtask" />
@@ -1001,7 +1004,7 @@ watch(activeListId, () => { void refreshPlanMeta() })
     </n-modal>
 
     <!-- 新建任务 -->
-    <n-modal v-model:show="showModal" preset="card" :title="editingId ? '编辑任务' : '新建任务'" style="width:560px">
+    <n-modal v-model:show="showModal" preset="card" :title="editingId ? '编辑任务' : '新建任务'" style="width:560px" class="td-modal">
       <div class="td-form">
         <label class="td-form-l" for="td-title">标题</label>
         <div class="td-form-c"><n-input id="td-title" v-model:value="draft.title" placeholder="任务标题" /></div>
@@ -1046,7 +1049,7 @@ watch(activeListId, () => { void refreshPlanMeta() })
     </n-modal>
 
     <!-- 清单管理：改名 / 新增 / 删除；默认清单只能改名，删除时待办迁移到它 -->
-    <n-modal v-model:show="showListManage" preset="card" title="清单管理" style="width:420px">
+    <n-modal v-model:show="showListManage" preset="card" title="清单管理" style="width:420px" class="td-modal">
       <div class="lm-rows">
         <div v-for="l in store.todoLists" :key="l.id" class="lm-row">
           <template v-if="editingListId === l.id">
@@ -1073,4 +1076,7 @@ watch(activeListId, () => { void refreshPlanMeta() })
       </div>
     </n-modal>
   </PageHead>
+  </div>
+  </n-config-provider>
 </template>
+
