@@ -205,34 +205,28 @@ onMounted(async () => {
       </n-button>
     </template>
 
-    <n-card size="small" class="rp-card">
-      <div class="rp-toolbar">
-        <!-- 选中态实心填充由主题层统一控制（src/theme/naive.ts 的 Radio），见报告页周期切换 -->
-        <n-radio-group v-model:value="kind" size="small">
-          <n-radio-button value="daily">日报</n-radio-button>
-          <n-radio-button value="weekly">周报</n-radio-button>
-          <n-radio-button value="monthly">月报</n-radio-button>
-        </n-radio-group>
-        <n-text depth="3" class="rp-period">{{ current ? periodText : '还没有生成过' + KIND_LABEL[kind] }}</n-text>
-        <div class="rp-toolbar-right">
-          <n-button size="small" :disabled="!current" @click="copyMarkdown">复制</n-button>
-        </div>
+    <div class="rp-toolbar">
+      <n-radio-group v-model:value="kind" size="small">
+        <n-radio-button value="daily">日报</n-radio-button>
+        <n-radio-button value="weekly">周报</n-radio-button>
+        <n-radio-button value="monthly">月报</n-radio-button>
+      </n-radio-group>
+      <n-text depth="3" class="rp-period">{{ current ? periodText : '还没有生成过' + KIND_LABEL[kind] }}</n-text>
+      <div class="rp-toolbar-right">
+        <n-button size="small" :disabled="!current" @click="copyMarkdown">复制</n-button>
       </div>
-    </n-card>
+    </div>
 
     <div v-if="!current" class="rp-empty">
       <n-empty :description="`还没有${KIND_LABEL[kind]}，点右上角生成一份`" />
     </div>
 
     <div v-else class="rp-split">
-      <n-card size="small" class="rp-pane rp-auto">
-        <template #header>
-          <div class="rp-pane-head">
-            <span>自动汇总</span>
-            <n-tag size="small" :bordered="false" round>{{ periodText }}</n-tag>
-          </div>
-        </template>
-        <!-- 自动汇总：高度由 .rp-split 固定，内容超出在框内滚动（见 styles/reports.css） -->
+      <section class="rp-main">
+        <div class="rp-pane-head">
+          <span>自动汇总</span>
+          <n-tag size="small" :bordered="false" round>{{ periodText }}</n-tag>
+        </div>
         <div class="rp-doc">
           <template v-for="(b, i) in previewBlocks" :key="i">
             <n-h2 v-if="b.type === 'h1'" class="rp-h1">{{ b.text }}</n-h2>
@@ -245,41 +239,40 @@ onMounted(async () => {
             <n-text v-else depth="2" class="rp-line">{{ b.text }}</n-text>
           </template>
         </div>
-      </n-card>
+      </section>
 
-      <n-card size="small" class="rp-pane rp-manual">
-        <template #header>
+      <aside class="rp-side">
+        <section class="rp-manual">
           <div class="rp-pane-head">
             <span>人工补充</span>
             <n-button size="tiny" :loading="busy === 'save'" @click="saveManual">保存</n-button>
           </div>
-        </template>
-        <n-input
-          v-model:value="manual"
-          type="textarea"
-          placeholder="写点自动汇总看不到的东西：卡点、决策、下周打算…（重新汇总不会覆盖这里）"
-          :rows="14"
-        />
-      </n-card>
+          <n-input
+            v-model:value="manual"
+            type="textarea"
+            placeholder="写点自动汇总看不到的东西：卡点、决策、下周打算…（重新汇总不会覆盖这里）"
+            :rows="10"
+          />
+        </section>
+
+        <section v-if="history.length" class="rp-history-block">
+          <div class="rp-pane-head"><span>历史报告</span><span class="rp-hint">{{ history.length }} 份</span></div>
+          <div class="rp-history">
+            <n-button
+              v-for="row in history"
+              :key="row.id"
+              size="tiny"
+              secondary
+              :type="current && current.id === row.id ? 'primary' : 'default'"
+              @click="openReport(row.id)"
+            >
+              {{ row.kind === 'monthly' ? row.periodStart.slice(0, 7) : row.periodStart }}
+            </n-button>
+          </div>
+        </section>
+      </aside>
     </div>
 
-    <n-card v-if="history.length" size="small" class="rp-card">
-      <template #header>历史</template>
-      <div class="rp-history">
-        <n-button
-          v-for="row in history"
-          :key="row.id"
-          size="tiny"
-          secondary
-          :type="current && current.id === row.id ? 'primary' : 'default'"
-          @click="openReport(row.id)"
-        >
-          {{ row.kind === 'monthly' ? row.periodStart.slice(0, 7) : row.periodStart }}
-        </n-button>
-      </div>
-    </n-card>
-
-    <!-- 导出成功：文件名 + 图标，两个动作分别是打开所在目录 / 用系统默认程序打开文档 -->
     <n-modal
       v-model:show="exportOpen"
       preset="card"
@@ -306,4 +299,5 @@ onMounted(async () => {
     </n-modal>
   </PageHead>
 </template>
+
 

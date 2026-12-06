@@ -566,7 +566,7 @@ async function reloadAll() {
 
     <div class="mail-layout">
       <!-- 左栏：账户与文件夹 -->
-      <aside class="card ml-side">
+      <aside class="ml-side">
         <!-- 导航行与待办页 .td-nav 同构：图标 + 名称 + 计数，选中态主色反白。
              用 <a> 而不是 n-button，是因为 n-button 自带底色/圆角，压不成待办那种条目。 -->
         <a
@@ -615,7 +615,7 @@ async function reloadAll() {
       </aside>
 
       <!-- 中栏：邮件列表 -->
-      <section class="card ml-list">
+      <section class="ml-list">
         <div class="ml-tools">
           <n-checkbox :checked="checkedAll" @update:checked="toggleAll" />
           <!-- 刷新 = 真的去服务器拉一次（只重读本地库的话，列表看起来永远不变） -->
@@ -830,4 +830,5 @@ async function reloadAll() {
     </n-modal>
   </PageHead>
 </template>
+
 

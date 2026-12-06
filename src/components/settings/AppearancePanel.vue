@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import SectionTitle from '@/components/settings/SectionTitle.vue'
-import { NCard, NColorPicker, NRadioGroup, NRadioButton, NSwitch, NButton, NTooltip, NTag, useMessage } from 'naive-ui'
+import { NColorPicker, NRadioGroup, NRadioButton, NButton, NTooltip, useMessage } from 'naive-ui'
 import { useSettings } from '@/composables/useSettings'
 import type { AppearanceSetting } from '@/types/api'
 
@@ -35,16 +35,30 @@ async function patch(p: Partial<AppearanceSetting>) {
 </script>
 
 <template>
-  <n-card size="small" title="外观">
-    <template #header-extra><n-tag size="small">即时生效</n-tag></template>
+  <section class="ap-panel">
+    <div class="ap-head"><span>外观</span><span class="ap-hint">即时生效</span></div>
 
     <SectionTitle title="主题" />
-    <n-radio-group
-      :value="settings.appearance.theme"
-      @update:value="(v: AppearanceSetting['theme']) => patch({ theme: v })"
-    >
-      <n-radio-button v-for="t in THEMES" :key="t" :value="t" :label="t" />
-    </n-radio-group>
+    <div class="ap-themes" role="radiogroup" aria-label="主题">
+      <button
+        v-for="t in THEMES"
+        :key="t"
+        type="button"
+        class="ap-theme"
+        :class="{ on: settings.appearance.theme === t, dark: t === '深色' }"
+        role="radio"
+        :aria-checked="settings.appearance.theme === t"
+        @click="patch({ theme: t })"
+      >
+        <span class="ap-prev" :class="t === '深色' ? 'is-dark' : t === '跟随系统' ? 'is-auto' : 'is-light'">
+          <span class="ap-prev-h" />
+          <span class="ap-prev-l" />
+          <span class="ap-prev-l short" />
+          <span class="ap-prev-card" />
+        </span>
+        <span class="ap-theme-label">{{ t }}</span>
+      </button>
+    </div>
 
     <SectionTitle title="强调色" />
     <div class="set-colors">
@@ -115,5 +129,5 @@ async function patch(p: Partial<AppearanceSetting>) {
     >
       <n-radio-button v-for="f in FONTS" :key="f" :value="f" :label="f" />
     </n-radio-group>
-  </n-card>
+  </section>
 </template>

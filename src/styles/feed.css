@@ -86,3 +86,10 @@
 .fd-edit-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .fd-edit-foot { display: flex; justify-content: flex-end; gap: 6px; }
 @media (max-width: 1180px) { .fd-layout { grid-template-columns: 240px minmax(0,1fr); } }
+/* 无卡片版式：分类列与文章列用发丝线分开，阅读器仍为右侧抽屉 */
+.fd-layout { grid-template-columns: 248px minmax(0, 1fr); gap: 36px; }
+.fd-side { padding: 0 24px 0 0; border-right: 1px solid var(--border); min-height: calc(100vh - 250px); }
+.fd-list { padding: 0; }
+.fd-items { max-height: calc(100vh - 250px); }
+@media (max-width: 1180px) { .fd-layout { grid-template-columns: 220px minmax(0, 1fr); gap: 24px; } }
+@media (max-width: 900px) { .fd-layout { grid-template-columns: minmax(0, 1fr); } .fd-side { border-right: 0; padding-right: 0; min-height: 0; } }

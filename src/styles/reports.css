@@ -1,158 +1,42 @@
-/* 报告页布局：左右两栏（自动汇总 / 人工补充）+ 历史条 */
-.rp-card {
-  margin-bottom: 12px;
-}
+/* 报告页：无卡片版式，正文在左、补充与历史在右 */
+.rp-toolbar { display: flex; align-items: center; gap: 14px; padding: 2px 0 14px; border-bottom: 1px solid var(--border); }
+.rp-period { margin-left: 2px; color: var(--muted); font-size: var(--fs-12); }
+.rp-toolbar-right { margin-left: auto; display: flex; gap: 8px; }
 
-.rp-toolbar {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
+.rp-empty { display: grid; place-items: center; min-height: 320px; }
 
-.rp-period {
-  margin-left: 4px;
-}
+.rp-split { display: grid; grid-template-columns: minmax(0, 1fr) 348px; gap: 40px; height: calc(100vh - 310px); min-height: 430px; padding-top: 20px; }
+.rp-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.rp-side { display: flex; flex-direction: column; gap: 28px; min-height: 0; }
 
-.rp-toolbar-right {
-  margin-left: auto;
-  display: flex;
-  gap: 8px;
-}
+.rp-pane-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 12px; border-bottom: 1px solid var(--border); color: var(--text); font-size: var(--fs-13); font-weight: 600; }
+.rp-hint { color: var(--muted); font-size: var(--fs-12); font-weight: 400; }
 
-.rp-empty {
-  display: grid;
-  place-items: center;
-  min-height: 240px;
-}
+.rp-doc { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 16px 8px 24px 0; }
+.rp-doc ::selection { background: var(--primary-soft); }
 
-/* 两栏等高、高度固定：由可视区推出来（左侧长报告在框内滚动，
-   不再把「历史」条挤出首屏），右栏输入框跟随卡片高度撑满。 */
-.rp-split {
-  display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
-  gap: 12px;
-  align-items: stretch;
-  height: calc(100vh - 320px);
-  min-height: 300px;
-  /* 与下方「历史」卡片拉开间距（卡片自带 margin-bottom，只补上边这一处） */
-  margin-bottom: 12px;
-}
+.rp-manual { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; }
+.rp-manual .n-input { flex: 1 1 auto; min-height: 160px; margin-top: 12px; }
+.rp-manual .n-input textarea { height: 100%; resize: none; }
 
-.rp-pane {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-}
+.rp-history-block { flex: none; }
+.rp-history { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 12px; }
 
-.rp-pane > .n-card-content {
-  flex: 1 1 auto;
-  min-height: 0;
-}
+.rp-line { display: block; white-space: pre-wrap; word-break: break-word; font-size: var(--fs-13); line-height: 1.85; color: var(--text-2); }
+.rp-h1 { margin: 4px 0 10px; font-size: var(--fs-24); line-height: 1.35; color: var(--text); font-weight: 600; }
+.rp-sub { margin: 18px 0 8px; font-size: var(--fs-15); line-height: 1.5; color: var(--text); font-weight: 600; }
+.rp-li { display: flex; align-items: flex-start; gap: 8px; margin: 4px 0; }
+.rp-dot { flex: none; width: 4px; height: 4px; margin-top: 10px; border-radius: 50%; background: var(--primary); }
 
-.rp-auto > .n-card-content,
-.rp-manual > .n-card-content {
-  display: flex;
-  flex-direction: column;
-}
+.rp-export { display: flex; align-items: center; gap: 14px; }
+.rp-export-icon { display: inline-flex; flex: none; width: 44px; height: 44px; }
+.rp-export-icon svg { width: 44px; height: 44px; }
+.rp-export-meta { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.rp-export-name, .rp-export-path { word-break: break-all; }
+.rp-export-actions { display: flex; justify-content: flex-end; gap: 8px; }
 
-/* 自动汇总：内容超出就在框内滚动 */
-.rp-doc {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow: auto;
-}
-
-/* 人工补充：输入框撑满整张卡（列布局里 flex 给到定高，textarea 再吃掉 100%） */
-.rp-manual .n-input {
-  flex: 1 1 auto;
-  min-height: 0;
-}
-
-.rp-manual .n-input textarea {
-  height: 100%;
-  resize: none;
-}
-
-.rp-pane-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-/* 报告正文是纯文本 Markdown 预览：保留换行与缩进，不做 HTML 渲染 */
-.rp-pre {
-  margin: 0;
-  white-space: pre-wrap;
-  word-break: break-word;
-}
-
-/* 段落块：Naive UI 的 n-text 默认是 inline，逐行渲染会连成一段，
-   这里按行独占一行，并保留人工补充里的换行与空行（与右侧输入框一致）。 */
-.rp-line {
-  display: block;
-  white-space: pre-wrap;
-  word-break: break-word;
-}
-
-.rp-history {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-/* 人工补充出现在预览里时的小标题间距 */
-.rp-sub {
-  margin-top: 6px;
-}
-
-/* 导出成功弹窗：左图标右文件名，底部两个动作 */
-.rp-export {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-
-.rp-export-icon {
-  display: inline-flex;
-  flex: none;
-  width: 44px;
-  height: 44px;
-}
-
-.rp-export-icon svg {
-  width: 44px;
-  height: 44px;
-}
-
-.rp-export-meta {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-}
-
-.rp-export-name,
-.rp-export-path {
-  word-break: break-all;
-}
-
-.rp-export-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-}
-
-@media (max-width: 1180px) {
-  /* 单列时两栏改上下排：拆分高度交给每张卡自己（各占可视区六成），
-     否则两行会平分 .rp-split 的固定高度、把内容压扁。 */
-  .rp-split {
-    grid-template-columns: minmax(0, 1fr);
-    height: auto;
-  }
-
-  .rp-pane {
-    height: 60vh;
-    min-height: 320px;
-  }
+@media (max-width: 1100px) {
+  .rp-split { grid-template-columns: minmax(0, 1fr); height: auto; gap: 28px; }
+  .rp-main { min-height: 420px; }
+  .rp-doc { max-height: 52vh; }
 }

@@ -702,7 +702,7 @@ watch(unreadCount, (n) => store.setFeedUnread(n), { immediate: true })
     </n-alert>
 
     <div class="fd-layout">
-        <aside class="card fd-side">
+        <aside class="fd-side">
           <div class="fd-group">智能分类</div>
           <a v-for="nav in smartNav" :key="nav.kind" class="fd-nav" :class="{ on: smartActive(nav.kind) }" href="#" @click.prevent="toggleSmart(nav.kind)">
             <svg><use :href="'#' + nav.icon" /></svg><span class="fd-nav-label">{{ nav.label }}</span><span class="fd-nav-count">{{ smartCount(nav.kind) }}</span>
@@ -732,7 +732,7 @@ watch(unreadCount, (n) => store.setFeedUnread(n), { immediate: true })
           <div v-else class="fd-group">还没有分类，点「分类管理」新增</div>
         </aside>
 
-        <section class="card fd-list">
+        <section class="fd-list">
           <!-- 列表工具栏：与邮件列表一致（全选 + 刷新 + 右对齐 标记已读 / 删除） -->
           <div class="fd-list-tools">
             <n-checkbox :checked="checkedAll" :indeterminate="checkedSome" @update:checked="toggleAll" />
@@ -923,3 +923,4 @@ watch(unreadCount, (n) => store.setFeedUnread(n), { immediate: true })
     </n-drawer>
   </PageHead>
 </template>
+
