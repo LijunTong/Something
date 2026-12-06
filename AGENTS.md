@@ -5,113 +5,37 @@
 
 ---
 
-## 一、组件：能使用 Naive UI 就必须用 Naive UI
+## 一、组件：按场景选型，不强制 Naive UI
 
-**这是硬性规定，不是建议。**
+本项目处于 UI 重构期，组件选型以设计效果和交互质量为准，不再要求「Naive UI 有对应组件就必须用」。
 
-### 1.1 强制使用
-
-凡是 Naive UI 有对应组件的能力，**一律使用 Naive UI，禁止手写等价实现**：
-
-| 场景     | 必须使用                            | 禁止手写                               |
-| ------ | ------------------------------- | ---------------------------------- |
-| 弹窗     | `n-modal`                       | `.modal-mask` + `.modal` 自绘弹层      |
-| 抽屉     | `n-drawer` + `n-drawer-content` | `.drawer` + `.drawer-mask` 自绘      |
-| 按钮     | `n-button` / `n-button-group`   | `.primary-btn` / `.ghost-btn` 自绘按钮 |
-| 输入框    | `n-input`                       | 裸 `<input>` + 自绘边框                 |
-| 下拉选择   | `n-select`                      | 原生 `<select>`                      |
-| 开关     | `n-switch`                      | 自绘 `.switch` + `::after`           |
-| 复选框    | `n-checkbox`                    | 裸 `<input type=checkbox>` + 自绘勾选态  |
-| 单选     | `n-radio` / `n-radio-group`     | 裸 radio                            |
-| 日期时间选择 | `n-date-picker`                 | 文本输入框收时间字符串                        |
-| 表格     | `n-data-table`                  | 手写 `<table>`                       |
-| 标签     | `n-tag`                         | 自绘 `.tag`                          |
-| 空状态    | `n-empty`                       | 自绘插画 + 文案                          |
-| 加载态    | `n-spin` / `n-skeleton`         | 手写骨架屏                              |
-| 进度环/条  | `n-progress`                    | CSS 画圆环                            |
-| 表单与校验  | `n-form` + `n-form-item`        | 手写校验逻辑与错误文案                        |
-| 消息提示   | `useMessage()`                  | 自写 toast 函数                        |
-| 确认框    | `useDialog()`                   | 自写 confirm 弹层                      |
-| 通知     | `useNotification()`             | 自写浮层                               |
-| 标签页    | `n-tabs`                        | 自绘 tab 条                           |
-| 分页     | `n-pagination`                  | 手写页码                               |
-| 树形     | `n-tree`                        | 手写递归列表                             |
-| 折叠面板   | `n-collapse`                    | 手写展开收起                             |
-| 描述列表   | `n-descriptions`                | 手写 label/value 行                   |
-| 上传     | `n-upload`                      | 裸 `<input type=file>` + 自绘         |
-| 日期格式化  | `n-time` / dayjs                | 手写补零拼接                             |
-
-### 1.1.1 组件形态不匹配时怎么办（重要）
-
-「有对应组件」不等于「组件形态合适」。当出现以下情况时，属于**形态不匹配**，需要按下面的顺序降级处理，不能硬塞：
-
-- 组件被压缩到其设计宽度以下，导致内容重叠、截断、换行错乱；
-- 组件自带的交互语义与场景冲突（例如整月大日历要放 232px 侧栏、`n-data-table` 要放进 300px 卡片）；
-- 组件的 DOM 结构需要大量 `:deep` 才能改名次（这已违反 2.4）。
-
-**处理顺序（必须逐级判断，不能跳级）**：
-
-1. **先调主题/尺寸**：看 `themeOverrides` 是否有字号、行高、padding 变量能压到目标尺寸；能压住就用组件。
-2. **再用插槽定制**：组件提供 `header` / `default` / `cell` 等插槽时，用插槽换成紧凑内容，外壳仍用组件。
-3. **再换同类组件**：同一组件库内换形态更合适的组件（如 `n-date-picker type="date"` 代替 `n-calendar` 做选日期）。
-4. **最后才自写**：以上都不行，自写成紧凑形态，并在代码注释写明：用了哪个组件、为什么压不住、做了哪三级尝试。
-
-**判定必须留证据**：在提交说明或注释里写清「试过什么、卡在哪里」，不能只说「不合适」。
-
-### 1.2 允许保留自写的部分
-
-只有当 Naive UI **没有**对应组件，或出于产品视觉识别必须自定义时，才允许自写，且必须满足：
-
-1. **产品独占型视觉**：首页 8 张卡片的内部布局、天气 Hero 大数字、番茄圆环外层容器、日程周视图时间网格与事件块定位、信息流阅读器正文排版。
-2. **布局容器**：`div` 网格、flex 排布、栅格定位等纯布局结构不受限制。
-3. **图标**：保留 `src/components/Icons.vue` 的自写 SVG sprite（与原型线性风格一致），统一用 `<AppIcon>` 或直接 `<svg><use href="#i-xxx"/></svg>`。
-
-自写的部分必须在代码注释里写明理由（哪个组件缺失 / 哪个视觉识别需要）。
+- **优先复用**：复杂交互（表单校验、日期时间选择、下拉、可访问弹层、虚拟列表等）优先用 Naive UI，省去重复实现和无障碍细节。
+- **允许自写**：只要设计需要，可以自写组件或自绘弹层/控件，不再需要「逐级降级」或写「试过三级」的证明。
+- **自写组件的底线**：键盘可达（Tab/Enter/Esc）、焦点管理、遮罩点击关闭、空态/加载态、深浅色主题、1440×900 与窄窗口不溢出、无横向滚动；删除/覆盖等危险操作必须有确认。
+- **层级**：自绘弹层用 Teleport 挂到 body，z-index 走统一令牌，避免和 Naive 弹层打架。
+- **图标**：仍统一走 `src/components/Icons.vue` 的 SVG sprite；新增图标加 symbol。
+- **不为了省事重复造轮子**：Naive UI 能直接满足且不牺牲视觉时，仍应优先用，减少维护成本。
 
 ---
 
-## 二、样式：只写布局，不写外观
+## 二、样式：Naive 组件走主题，自写组件走令牌
 
-**这是硬性规定。**
+### 2.1 自写组件可以写外观
 
-### 2.1 允许写的 CSS
+自写组件/页面的 CSS 可以写颜色、边框、字号、圆角、阴影、动效；但必须引用 `src/App.vue` 注入的 CSS 变量（`--bg`、`--surface`、`--text`、`--muted`、`--border`、`--primary`、`--fs-*`、`--r-*` 等），不得写死十六进制或 px 字号。新增令牌先加到 `src/styles/tokens.css` 与 `src/App.vue` 的 `BASE_TOKENS`。
 
-只允许布局相关属性：
+### 2.2 Naive UI 组件内部仍走主题
 
-- 布局：`display`、`grid-template-*`、`flex`、`gap`、`align-items`、`justify-content`、`order`、`position`、`top/right/bottom/left`、`z-index`、`inset`
-- 尺寸：`width`、`min-width`、`max-width`、`height`、`min-height`、`max-height`、`aspect-ratio`
-- 间距：`margin`、`padding`（仅用于纯布局留白，不用于给组件描边）
-- 溢出：`overflow`、`overflow-x/y`
+Naive 组件继续通过 `src/theme/naive.ts` 的 `lightOverrides` / `darkOverrides` 调整，不在页面 CSS 里覆盖 `.n-xxx`。这样切换深浅色/强调色时组件外观不会散。
 
-### 2.2 禁止写的 CSS
+### 2.2.1 原生能力例外
 
-以下外观属性**一律不得出现在组件的自定义样式里**，必须通过 Naive UI 主题变量统一控制：
-
-- 颜色：`color`、`background`、`background-color`、`border-color`、`outline-color`、`fill`、`stroke`
-- 边框：`border`、`border-width`、`border-style`、`border-radius`、`box-shadow`、`outline`
-- 字体：`font-size`、`font-weight`、`font-family`、`line-height`、`letter-spacing`、`text-decoration`
-- 动效：`transition`、`animation`（Naive UI 组件自带，不重复定义）
-
-### 2.2.1 允许的例外（必须在注释里写明理由）
-
-Naive UI 覆盖不到的原生能力，允许在局部 CSS 写外观属性，但注释必须写清「为什么这里没有主题变量可用」：
+滚动条、选区等 Naive 覆盖不到的原生外观，允许在局部 CSS 写，但注释要说明「为什么这里没有主题变量可用」：
 
 - 原生滚动条：`scrollbar-color` 与 `::-webkit-scrollbar`（例：`src/styles/home.css` 卡片内容区，默认隐形、悬停显形）。
 - 定位高亮与一次性提示条：`src/styles/focus.css` 的目标行底色用 `var(--primary-soft)`，4 秒后自动消失。
-- 第三方渲染结果确实无法用变量覆盖时，先说明再破例，并在注释里记录尝试过什么。
 
-### 2.3 外观必须走主题变量
-
-外观有**两个**出口，按「管的是谁」分开，不要在页面里另起一套：
-
-| 管的东西 | 出口 |
-| --- | --- |
-| Naive UI 组件（按钮、卡片、输入、弹窗、进度环…） | `src/theme/naive.ts` 的 `lightOverrides` / `darkOverrides`，经 `buildOverrides()` 由 `<n-config-provider :theme-overrides>` 注入 |
-| 自写 CSS 与自写结构（布局容器、自绘图表、纯 CSS 元素） | `src/App.vue` 的 `palette()` + `BASE_TOKENS`，把强调色/深色/字号换算成 `<html>` 上的 CSS 变量（`--primary`、`--bg`、`--fs-*` 等） |
-
-要改外观 → **改上面两个出口**，不要改页面 CSS 里的字面量颜色。
-
-### 2.4 禁止用 :deep 打补丁
+### 2.3 禁止用 :deep 改 Naive 内部
 
 **禁止**用 `:deep(.n-xxx)` 覆盖 Naive UI 组件内部样式。
 
@@ -119,6 +43,10 @@ Naive UI 覆盖不到的原生能力，允许在局部 CSS 写外观属性，但
 1. 先查 Naive UI 是否有对应的主题变量（`common.*`、`Component.*`）；
 2. 有 → 加到 `src/theme/naive.ts`；
 3. 没有 → 说明理由，与需求方确认后才能破例，并在注释写明原因。
+
+### 2.4 自写组件必须同时适配深浅色
+
+所有自写组件都要在浅色/深色下检查；颜色一律用变量，不靠 JS 分支写死两套色值。新增颜色令牌时浅色、深色两套一起补。
 
 ---
 
@@ -134,8 +62,8 @@ src/styles/
 ```
 
 规则：
-- 页面级 CSS 只放该页**布局**，不放外观。
-- 公共外观只有两个出口（见 2.3）：Naive 组件进 `theme/naive.ts`，自写 CSS 用 `App.vue` 注入的 `--*` 变量，不在多处重复定义。
+- 页面级 CSS 可放布局与自写组件外观，但颜色/字号必须走令牌，不得写死。
+- 公共外观只有两个出口（见 2.1/2.2）：Naive 组件进 `theme/naive.ts`，自写 CSS 用 `App.vue` 注入的 `--*` 变量，不在多处重复定义。
 - 不再从 `design/toolkit/*.css` 直接复制外观样式到 `src/`；原型 CSS 只作视觉参照与令牌取值来源。
 
 ---
@@ -146,7 +74,7 @@ src/styles/
 | --- | --- |
 | 桌面容器 | Tauri 2（Rust 主进程 + WebView2），渲染进程无 Node/Rust 直连权限 |
 | UI | Vue 3 组合式 API + `<script setup lang="ts">` |
-| 组件库 | Naive UI（2.45.x），按需引入，禁止整包 `import * as naive` |
+| 组件库 | Naive UI（2.45.x）按需引入，禁止整包 `import * as naive`；自写组件不限制，复杂交互优先复用 |
 | 状态 | Pinia 薄层，只放 UI 态与视图缓存；**业务数据不进 Pinia 常驻** |
 | 数据库 | SQLite（rusqlite，bundled），**只在 Rust 侧访问** |
 | 通信 | 渲染进程只能通过 `window.api.<domain>.<method>()`（内部统一走 `api_call` 单命令），禁止页面直接 `invoke` 任意命令 |
@@ -294,12 +222,12 @@ child.kill()
 
 ## 七、反面清单（曾犯过，禁止重犯）
 
-1. ❌ 用自写 `.modal-mask` + `.modal` 做弹窗 —— 应用 `n-modal`。
-2. ❌ 用自写 `.drawer` 做抽屉 —— 应用 `n-drawer`。
-3. ❌ 用原生 `<select>` 做下拉 —— 应用 `n-select`。
+1. ❌ 自绘弹层不处理 Esc/遮罩关闭/焦点/层级 —— 自写可以，但这些底线必须有。
+2. ❌ 自绘抽屉在窄窗口溢出、不能关闭 —— 自写可以，但要处理宽度、滚动和关闭。
+3. ❌ 用原生 `<select>` 且不处理样式/键盘/移动端 —— 优先 `n-select`，自绘则要完整键盘与 ARIA。
 4. ❌ 绕开原型 CSS 另写一套布局，导致结构与原型不一致 —— 必须复用原型布局结构。
-5. ❌ 在组件 CSS 里写 `color` / `background` / `border-radius` —— 必须走主题变量（2.2.1 白名单里的原生滚动条、定位高亮除外，且要写注释）。
-6. ❌ 用 `:deep(.n-xxx)` 覆盖组件内部样式。
+5. ❌ 自写组件里写死十六进制或 px 字号 —— 必须走 `--*` 令牌（2.1）。
+6. ❌ 用 `:deep(.n-xxx)` 覆盖 Naive 组件内部样式。
 7. ❌ 单次写入超大文件导致内容被截断 —— 超过约 8KB 的内容分段追加写入，写完核对行数与末尾闭合标签。
 8. ❌ 未经类型检查与构建就声称功能完成。
 9. ❌ 跑自测时弹窗抢桌面、或为测试引入 playwright / puppeteer —— 一律走 6.1 的无头 CDP（`TK_DATA_DIR` 隔离数据）。
