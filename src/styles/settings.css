@@ -138,16 +138,20 @@ p.set-muted { margin: 12px 0 0; max-width: 52em; line-height: 1.65; }
 .ap-prev { position: relative; display: block; height: 74px; overflow: hidden; border: 1px solid var(--border); border-radius: var(--r-8); background: var(--surface); }
 .ap-theme.on .ap-prev { border-color: var(--primary); box-shadow: 0 0 0 2px var(--primary-soft); }
 .ap-theme:focus-visible .ap-prev { outline: 2px solid var(--primary); outline-offset: 2px; }
-.ap-prev.is-light { background: #fdf8f0; }
-.ap-prev.is-dark { background: #171410; border-color: #3a352d; }
-.ap-prev.is-auto { background: linear-gradient(100deg, #fdf8f0 0 52%, #171410 52% 100%); }
-.ap-prev-h { position: absolute; inset: 0 0 auto; height: 18px; background: rgba(196, 68, 29, 0.12); border-bottom: 1px solid rgba(196, 68, 29, 0.18); }
-.ap-prev.is-dark .ap-prev-h { background: rgba(245, 165, 36, 0.14); border-bottom-color: rgba(245, 165, 36, 0.18); }
-.ap-prev-l { position: absolute; left: 10px; top: 28px; width: 46px; height: 4px; border-radius: 2px; background: currentColor; opacity: 0.55; color: #1b1610; }
-.ap-prev.is-dark .ap-prev-l { color: #ece7dd; }
+.ap-prev.is-light { background: #f2f1ec; }
+.ap-prev.is-dark { background: #0b0c0d; border-color: #34373b; }
+.ap-prev.is-auto { background: linear-gradient(100deg, #f2f1ec 0 52%, #0b0c0d 52% 100%); }
+.ap-prev-h { position: absolute; inset: 0 0 auto; height: 18px; background: rgba(20, 20, 20, 0.06); border-bottom: 1px solid rgba(20, 20, 20, 0.1); }
+.ap-prev.is-dark .ap-prev-h { background: rgba(241, 240, 234, 0.08); border-bottom-color: rgba(241, 240, 234, 0.12); }
+.ap-prev-l { position: absolute; left: 10px; top: 28px; width: 46px; height: 4px; border-radius: 2px; background: currentColor; opacity: 0.55; color: #141414; }
+.ap-prev.is-dark .ap-prev-l { color: #f1f0ea; }
 .ap-prev-l.short { top: 37px; width: 30px; opacity: 0.32; }
-.ap-prev-card { position: absolute; right: 10px; bottom: 9px; width: 42px; height: 26px; border-radius: 5px; background: #fffaf3; border: 1px solid #e9ddcb; }
-.ap-prev.is-dark .ap-prev-card { background: #221d16; border-color: #3a352d; }
+.ap-prev-card { position: absolute; right: 10px; bottom: 9px; width: 42px; height: 26px; border-radius: 5px; background: #fbfaf7; border: 1px solid #dedcd4; }
+.ap-prev.is-dark .ap-prev-card { background: #141517; border-color: #26282b; }
 .ap-theme-label { color: var(--muted); font-size: var(--fs-12); }
 .ap-theme.on .ap-theme-label { color: var(--text); font-weight: 600; }
 @media (max-width: 720px) { .ap-themes { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } }
+
+/* 窗口与挂件合并到一个 tab：两段之间用发丝线分隔 */
+.set-merge { margin-top: 28px; padding-top: 24px; border-top: 1px solid var(--border); }
+

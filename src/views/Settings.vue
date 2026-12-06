@@ -22,10 +22,9 @@ import '@/styles/settings.css'
 const PANELS: Record<string, { label: string; comp: unknown }> = {
   appearance: { label: '外观', comp: AppearancePanel },
   notify: { label: '通知', comp: NotifyPanel },
-  window: { label: '窗口与启动', comp: WindowPanel },
-  network: { label: '网络', comp: NetworkPanel },
-  widgets: { label: '桌面挂件', comp: WidgetPanel },
-  data: { label: '数据与存储', comp: DataPanel },
+  window: { label: '窗口与挂件', comp: WindowPanel },
+  network: { label: '网络与同步', comp: NetworkPanel },
+  data: { label: '数据与备份', comp: DataPanel },
   shortcut: { label: '快捷键', comp: ShortcutPanel },
   mcp: { label: 'Agent 接入', comp: McpPanel },
   about: { label: '关于', comp: AboutPanel }
@@ -60,6 +59,7 @@ const currentLabel = computed(() => PANELS[active.value]?.label || '设置')
 function applyQuery() {
   const p = String(route.query.panel || '')
   if (!p) return
+  if (p === 'widgets') { active.value = 'window'; return }
   if (PANELS[p]) { active.value = p; return }
   if (LEGACY_ROUTES[p]) { void router.replace(LEGACY_ROUTES[p]); return }
   if (p.startsWith('mod:')) {
@@ -79,7 +79,7 @@ onMounted(async () => {
   <PageHead back large>
     <template #crumb><RouterLink to="/">首页</RouterLink><span class="sl">/</span><span>{{ $route.meta.title }}</span></template>
     <template #subtitle>
-      当前面板：{{ currentLabel }} · 配置只保存在本机
+      {{ currentLabel }} · 配置只保存在本机
     </template>
 
     <!-- 横向面板切换：n-tabs 在无侧栏页头下标签渲染为空，这里用同等的文本导航（保留全部面板） -->
@@ -99,9 +99,11 @@ onMounted(async () => {
       <section class="set-content">
         <AppearancePanel v-if="active === 'appearance'" />
         <NotifyPanel v-else-if="active === 'notify'" />
-        <WindowPanel v-else-if="active === 'window'" />
+        <template v-else-if="active === 'window'">
+          <WindowPanel />
+          <div class="set-merge"><WidgetPanel /></div>
+        </template>
         <NetworkPanel v-else-if="active === 'network'" />
-        <WidgetPanel v-else-if="active === 'widgets'" />
         <DataPanel v-else-if="active === 'data'" />
         <ShortcutPanel v-else-if="active === 'shortcut'" />
         <McpPanel v-else-if="active === 'mcp'" />
@@ -118,6 +120,8 @@ onMounted(async () => {
     </div>
   </PageHead>
 </template>
+
+
 
 
 
