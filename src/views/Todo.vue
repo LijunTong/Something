@@ -85,8 +85,7 @@ const remindOptions = [
 ]
 const listOptions = computed(() => store.todoLists.map((l) => ({ label: l.name, value: l.id })))
 const filters: Array<'全部' | '未完成' | '重要' | '紧急' | '有截止时间'> = ['全部', '未完成', '重要', '紧急', '有截止时间']
-const filterOptions = computed<DropdownOption[]>(() => filters.map((f) => ({ label: f, key: f })))
-function onFilter(key: string) { filter.value = key as (typeof filters)[number] }
+const filterOpen = ref(false)
 
 /** 快捷键：N 新建任务（组合键可在设置里改） */
 function onShortcut(e: KeyboardEvent) {
@@ -794,13 +793,20 @@ watch(activeListId, () => { void refreshPlanMeta() })
                 <button type="button" :class="{ on: view === 'list' }" @click="view = 'list'">列表</button>
                 <button type="button" :class="{ on: view === 'quad' }" @click="view = 'quad'">四象限</button>
               </div>
-              <n-dropdown trigger="click" :options="filterOptions" @select="onFilter">
-                <button class="td-tool" type="button" :class="{ on: filter !== '全部' }">
+              <div class="td-filter-wrap">
+                <button class="td-tool" type="button" :class="{ on: filter !== '全部' || filterOpen }" :aria-expanded="filterOpen" @click.stop="filterOpen = !filterOpen">
                   <svg viewBox="0 0 24 24"><use href="#i-filter" /></svg>
                   <span>{{ filter === '全部' ? '筛选' : filter }}</span>
                 </button>
-              </n-dropdown>
-              <button class="td-tool" type="button" :class="{ on: batchMode }" @click="toggleBatch">{{ batchMode ? '退出批量' : '批量' }}</button>
+                <div v-if="filterOpen" class="td-menu-mask" @click="filterOpen = false"></div>
+                <div v-if="filterOpen" class="td-filter-menu" role="menu" @keydown.esc="filterOpen = false">
+                  <button v-for="f in filters" :key="f" type="button" role="menuitemradio" :aria-checked="filter === f" :class="{ on: filter === f }" @click="filter = f; filterOpen = false">
+                    <span>{{ f }}</span>
+                    <svg v-if="filter === f" viewBox="0 0 24 24"><use href="#i-check" /></svg>
+                  </button>
+                </div>
+              </div>
+              <button v-if="view === 'list'" class="td-tool" type="button" :class="{ on: batchMode }" @click="toggleBatch">{{ batchMode ? '退出批量' : '批量' }}</button>
             </div>
           </div>
 

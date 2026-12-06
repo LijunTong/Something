@@ -284,3 +284,52 @@
 @media (max-width: 900px) {
   .td-tools { width: 100%; margin-left: 0; }
 }
+
+/* 自绘筛选菜单：避免 Naive 下拉在深色页里的点击/层级问题 */
+.td-tools { position: relative; }
+.td-menu-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background: transparent;
+}
+.td-filter-menu {
+  position: absolute;
+  top: 38px;
+  right: 0;
+  z-index: 91;
+  min-width: 132px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-2);
+}
+.td-filter-menu button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--text-2);
+  font-size: var(--fs-12);
+  text-align: left;
+  cursor: pointer;
+}
+.td-filter-menu button:hover { background: var(--surface-2); color: var(--text); }
+.td-filter-menu button.on { color: var(--primary); }
+.td-filter-menu button svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.td-filter-wrap { position: relative; display: inline-flex; }
