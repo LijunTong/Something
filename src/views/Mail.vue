@@ -532,6 +532,10 @@ onActivated(() => {
 })
 onDeactivated(() => {
   if (stopDataChanged) { stopDataChanged(); stopDataChanged = null }
+  // 抽屉 Teleport 到 body，KeepAlive 缓存后不会随页面隐藏，离开时必须显式收起。
+  showReader.value = false
+  showAccounts.value = false
+  showRules.value = false
 })
 // 同一页面里再从仪表盘点另一封时重新定位
 watch(focusKey, (v) => { void applyFocus(String(v || '')) })

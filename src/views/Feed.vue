@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, ref, computed, onMounted, watch } from 'vue'
+import { nextTick, ref, computed, onMounted, onDeactivated, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import {
   NButton, NCheckbox, NInput, NTag, NText,
@@ -189,6 +189,8 @@ watch([groupId, sourceId, kind], () => {
 })
 /** 抽屉关闭后清掉选中项，下次点开别的文章不会先闪一下上一篇 */
 watch(showReader, (v) => { if (!v) selectedId.value = '' })
+// KeepAlive 缓存页面时，抽屉是 Teleport 到 body 的；离开页面必须收起，否则会浮在别的模块上。
+onDeactivated(() => { showReader.value = false; showFeedPanel.value = false })
 
 function sourceName(it: FeedItem): string {
   return it.sourceTitle || sources.value.find((s) => s.id === it.sourceId)?.title || '未知来源'
