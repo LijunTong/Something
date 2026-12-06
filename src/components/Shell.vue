@@ -84,7 +84,7 @@ const nextTheme = computed<AppearanceSetting['theme']>(() => {
 /** 图标表示当前档位：浅色=月亮（可切到深色）、深色=太阳、跟随系统=显示器 */
 const themeIcon = computed(() => {
   if (store.themeMode === '跟随系统') return '#i-monitor'
-  return isDark.value ? '#i-sun' : '#i-moon'
+  return isDark.value ? '#i-moon' : '#i-sun'
 })
 const themeTitle = computed(() => '主题：' + store.themeMode + '（点击切换到' + nextTheme.value + '）')
 async function toggleTheme() {
