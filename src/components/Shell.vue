@@ -259,6 +259,13 @@ function badgeOf(item: { badge?: string }): number {
           <span class="top-brand-sub">本地数据</span>
         </a>
         <SayingBar v-else />
+        <nav v-if="bare" class="top-nav" aria-label="主导航">
+          <RouterLink to="/">工作台</RouterLink>
+          <RouterLink to="/schedule">日程</RouterLink>
+          <RouterLink to="/todo">待办</RouterLink>
+          <RouterLink to="/projects">项目</RouterLink>
+          <RouterLink to="/reports">周报</RouterLink>
+        </nav>
         <div class="top-actions">
           <n-button class="win-btn" size="tiny" quaternary aria-label="搜索" title="搜索（Ctrl K）" @click="showSearch = true">
             <template #icon><svg viewBox="0 0 24 24"><use href="#i-search" /></svg></template>
