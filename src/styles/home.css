@@ -339,3 +339,11 @@
     grid-template-rows: minmax(340px, 1.1fr) minmax(300px, 1fr) minmax(280px, .9fr);
   }
 }
+
+/* 卡片内容区限制在卡片内：列表自己滚动，不能画到页脚或下一张卡上 */
+.sec .n-spin-content { overflow: hidden; }
+.b-tl, .b-todo, .b-feed, .b-mail, .b-notice { flex: 1 1 auto; min-height: 0; }
+
+/* 卡片整体裁切：列表再多也不能画到卡片外；页脚压在最上层遮住滚动残影 */
+.home-editorial .sec { overflow: hidden; }
+.home-editorial .b-foot { position: relative; z-index: 1; background: var(--bg); }
