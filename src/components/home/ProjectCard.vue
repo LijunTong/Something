@@ -20,7 +20,7 @@ const ongoing = computed(() =>
     .slice()
     .sort((a, b) => b.progress - a.progress)
 )
-const list = computed(() => ongoing.value.slice(0, 2))
+const list = computed(() => ongoing.value.slice(0, 3))
 
 async function load() {
   if (!hasBridge()) return
@@ -137,4 +137,5 @@ watch(refreshTick, () => {
     </n-modal>
   </section>
 </template>
+
 

@@ -39,7 +39,7 @@ const todayList = computed(() => {
   return [...dueToday, ...late, ...noDue]
 })
 const todayPending = computed(() => todayList.value.length)
-const list = computed(() => todayList.value.slice(0, 5))
+const list = computed(() => todayList.value.slice(0, 7))
 
 function dueShort(t: TodoRow): string {
   if (!t.dueAt) return '今晚'
@@ -221,3 +221,4 @@ watch(refreshTick, () => { void load() })
     </template>
   </n-modal>
 </template>
+

@@ -347,3 +347,13 @@
 /* 卡片整体裁切：列表再多也不能画到卡片外；页脚压在最上层遮住滚动残影 */
 .home-editorial .sec { overflow: hidden; }
 .home-editorial .b-foot { position: relative; z-index: 1; background: var(--bg); }
+
+/* 卡片加高后让列表吃满剩余高度，而不是只显示固定几行 */
+.home-editorial .sec .n-spin { flex: 1 1 auto; min-height: 0; display: flex; }
+.home-editorial .sec .n-spin-content { flex: 1 1 auto; min-height: 0; height: 100%; }
+.home-editorial .b-tl, .home-editorial .b-todo, .home-editorial .b-feed, .home-editorial .b-mail, .home-editorial .b-notice { height: 100%; }
+
+/* 卡片改为三段网格：页头/内容/页脚，内容区真正吃满剩余高度 */
+.home-editorial .sec { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+.home-editorial .sec > .n-spin { min-height: 0; display: flex; }
+.home-editorial .sec > .n-spin > .n-spin-content { flex: 1 1 auto; min-height: 0; }

@@ -15,7 +15,7 @@ const sourceCount = ref(0)
 const loading = ref(false)
 
 // 卡片按行高只能放几条：这里给 5 条，超出部分在卡片内容区内部滚动（home.css 已放开 overflow）
-const CARD_ROWS = 3
+const CARD_ROWS = 4
 const list = computed(() => items.value.slice(0, CARD_ROWS))
 
 function ago(ts: number | null): string {
@@ -99,3 +99,4 @@ watch(refreshTick, () => { void load() })
     </div>
   </section>
 </template>
+

@@ -26,7 +26,7 @@ function hhmm(ts: number): string {
 function minutes(row: ScheduleRow): number {
   return Math.max(0, Math.round((row.endAt - row.startAt) / 60000))
 }
-const list = computed(() => rows.value.slice(0, 3))
+const list = computed(() => rows.value.slice(0, 4))
 const nextRow = computed(() => rows.value.filter((r) => r.startAt > Date.now()).sort((a, b) => a.startAt - b.startAt)[0] || null)
 const totalHours = computed(() => {
   const mins = rows.value.reduce((sum, r) => sum + minutes(r), 0)
@@ -161,3 +161,4 @@ watch(refreshTick, () => { void load() })
     </template>
   </n-modal>
 </template>
+

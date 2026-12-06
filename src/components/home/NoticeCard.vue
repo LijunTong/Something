@@ -22,7 +22,7 @@ const ICONS: Record<string, string> = {
 function asRows(v: unknown): NotificationItem[] {
   return Array.isArray(v) ? (v as NotificationItem[]) : []
 }
-const list = computed(() => asRows(items.value).slice(0, 3))
+const list = computed(() => asRows(items.value).slice(0, 5))
 const unread = computed(() => asRows(items.value).filter((i) => !i.read).length)
 
 function onMenu(key: string) {
@@ -117,3 +117,4 @@ function dotClass(moduleName: string): string {
     </div>
   </section>
 </template>
+
