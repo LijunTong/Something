@@ -324,5 +324,5 @@
 
 /* 全屏/高窗口：让三行随视口高度伸展，避免底部留下大片空白；矮窗口仍用固定行高保证信息密度 */
 @media (min-height: 1000px) {
-  .home-editorial .brief { height: calc(100vh - 300px); grid-template-rows: minmax(0, 1.05fr) minmax(0, .92fr) minmax(0, .83fr); }
+  .home-editorial .brief { height: calc(100vh - 260px); grid-template-rows: minmax(0, 1.05fr) minmax(0, .92fr) minmax(0, .83fr); }
 }

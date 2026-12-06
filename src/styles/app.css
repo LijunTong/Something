@@ -134,7 +134,7 @@ h1 { margin: 0; font-size: var(--fs-title); line-height: 1.3; font-weight: 650; 
 .app-shell.shell-bare { grid-template-columns: minmax(0, 1fr); }
 .app-shell.shell-dark-page { background: #0a0b0d; }
 .app-shell.shell-dark-page .content-inner { background: #0a0b0d; }
-.shell-bare .content-inner { width: 100%; max-width: none; margin: 0 auto; padding: 20px clamp(24px, 3vw, 56px) 28px; }
+.shell-bare .content-inner { width: 100%; max-width: 1920px; margin: 0 auto; padding: 20px clamp(24px, 3vw, 56px) 28px; }
 .top-brand { display: flex; align-items: center; gap: 9px; min-width: 0; }
 .top-brand .brand-mark { width: 28px; height: 28px; padding: 4px; border-radius: 8px; }
 .top-brand .brand-text { font-size: var(--fs-13); font-weight: 700; }
