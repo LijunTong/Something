@@ -206,7 +206,7 @@ function badgeOf(item: { badge?: string }): number {
   <Icons />
   <!-- 应用内通知浮层：订阅主进程 notify:event -->
   <NotifyHost />
-  <div class="app-shell" :class="{ 'shell-compact': !sidebarExpand, 'shell-immersive': immersive, 'shell-bare': bare, 'shell-dark-page': bare && (route.path === '/schedule' || route.path === '/todo') }">
+  <div class="app-shell" :class="{ 'shell-compact': !sidebarExpand, 'shell-immersive': immersive, 'shell-bare': bare, 'shell-dark-page': bare && (route.path === '/schedule' || route.path === '/todo' || route.path === '/projects') }">
     <aside v-if="!immersive && !bare" class="sidebar" aria-label="主导航">
       <div class="brand">
         <span class="brand-mark"><BrandMark /></span>
@@ -251,7 +251,7 @@ function badgeOf(item: { badge?: string }): number {
     <div class="workspace">
       <!-- data-tauri-drag-region：Tauri/WebView2 下靠该属性拖动无边框窗口；
            旧版下仍走 app.css 里的 -webkit-app-region，两套互不干扰 -->
-      <header v-if="!immersive" class="topbar" :class="{ 'topbar-dark': bare && (route.path === '/schedule' || route.path === '/todo') }" data-tauri-drag-region @mousedown="onTopbarDown">
+      <header v-if="!immersive" class="topbar" :class="{ 'topbar-dark': bare && (route.path === '/schedule' || route.path === '/todo' || route.path === '/projects') }" data-tauri-drag-region @mousedown="onTopbarDown">
         <!-- 每日一言：顶栏左侧，左键换一句 / 右键复制 / 悬停看出处与作者 -->
         <a v-if="bare" class="top-brand" href="#/" title="返回仪表盘" @click.prevent="router.push('/')">
           <span class="brand-mark"><BrandMark /></span>
