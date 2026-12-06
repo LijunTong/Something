@@ -132,6 +132,8 @@ h1 { margin: 0; font-size: var(--fs-title); line-height: 1.3; font-weight: 650; 
 .app-shell.shell-immersive { grid-template-columns: minmax(0, 1fr); }
 /* 模块页无侧栏：与全屏专注一样退回单列，顶栏左侧换成品牌 + 返回入口 */
 .app-shell.shell-bare { grid-template-columns: minmax(0, 1fr); }
+.app-shell.shell-dark-page { background: #0a0b0d; }
+.app-shell.shell-dark-page .content-inner { background: #0a0b0d; }
 .shell-bare .content-inner { max-width: 1280px; margin: 0 auto; padding: 20px 32px 28px; }
 .top-brand { display: flex; align-items: center; gap: 9px; min-width: 0; }
 .top-brand .brand-mark { width: 28px; height: 28px; padding: 4px; border-radius: 8px; }
@@ -164,4 +166,20 @@ h1 { margin: 0; font-size: var(--fs-title); line-height: 1.3; font-weight: 650; 
 .top-nav a { color: var(--muted); font-size: var(--fs-12); text-decoration: none; padding: 5px 0; border-bottom: 1px solid transparent; }
 .top-nav a:hover { color: var(--text); }
 .top-nav a.router-link-active { color: var(--text); border-bottom-color: var(--text); }
+
+/* 日程页是石墨控制台皮肤：顶栏同步切深，避免浅色顶栏与深色内容割裂 */
+.topbar.topbar-dark {
+  background: #0a0b0d;
+  border-bottom-color: #23272d;
+  color: #e9ebee;
+}
+.topbar.topbar-dark .top-brand .brand-text { color: #e9ebee; }
+.topbar.topbar-dark .top-brand-sub { color: #828a95; border-left-color: #23272d; }
+.topbar.topbar-dark .top-nav a { color: #a2a9b3; }
+.topbar.topbar-dark .top-nav a:hover { color: #e9ebee; }
+.topbar.topbar-dark .top-nav a.router-link-active { color: #c9f75a; border-bottom-color: #c9f75a; }
+.topbar.topbar-dark .top-actions .win-btn { color: #a2a9b3; }
+.topbar.topbar-dark .top-actions .win-btn:hover { color: #e9ebee; background: rgba(255, 255, 255, .06); }
+.topbar.topbar-dark .top-brand .brand-mark { background: #171a1f; }
+
 @media (max-width: 1120px) { .top-nav { display: none; } }

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue'
-import { useMessage, useDialog, NButton, NInput, NSelect, NModal, NForm, NFormItem, NDrawer, NDrawerContent, NSpace, NTag, NCheckbox, NEmpty, NDatePicker, NAlert, NRadioGroup, NRadioButton, NDropdown } from 'naive-ui'
+import { useMessage, useDialog, NButton, NInput, NSelect, NModal, NForm, NFormItem, NDrawer, NDrawerContent, NSpace, NTag, NCheckbox, NEmpty, NDatePicker, NAlert, NRadioGroup, NRadioButton, NDropdown, NConfigProvider, darkTheme } from 'naive-ui'
 import { useAppStore } from '@/stores/app'
 import PageHead from '@/components/PageHead.vue'
 import { call, bridge, plain } from '@/lib/ipc'
@@ -13,6 +13,41 @@ import '@/styles/schedule.css'
 const store = useAppStore()
 const message = useMessage()
 const dialog = useDialog()
+
+// 日程页采用「石墨控制台」深色皮肤：只改外观，不动任何数据与交互逻辑。
+// 通过局部 NConfigProvider 把 Naive 组件切到深色并换成荧光绿主色，
+// 页面自身的发丝线/卡片则用 .sc-graphite 下的作用域变量覆盖。
+const graphiteTheme = {
+  common: {
+    primaryColor: '#c9f75a',
+    primaryColorHover: '#d8ff7a',
+    primaryColorPressed: '#b6e34a',
+    primaryColorSuppl: '#c9f75a',
+    bodyColor: '#0a0b0d',
+    cardColor: '#121417',
+    modalColor: '#121417',
+    popoverColor: '#171a1f',
+    tableColor: '#121417',
+    inputColor: '#171a1f',
+    actionColor: '#171a1f',
+    borderColor: '#23272d',
+    dividerColor: '#23272d',
+    textColorBase: '#e9ebee',
+    textColor1: '#e9ebee',
+    textColor2: '#c2c8d0',
+    textColor3: '#828a95',
+    placeholderColor: '#828a95',
+    hoverColor: 'rgba(255,255,255,.06)'
+  },
+  Input: {
+    color: '#171a1f',
+    colorFocus: '#171a1f',
+    border: '1px solid #23272d',
+    borderHover: '1px solid #3a3f47',
+    borderFocus: '1px solid #c9f75a',
+    boxShadowFocus: '0 0 0 0 transparent'
+  }
+}
 
 // 深链定位：仪表盘点某条日程 → /schedule?focus=<id>&at=<startAt>，落地后切到那天、打开抽屉并高亮
 const {
@@ -482,6 +517,8 @@ const dayList = computed(() => eventsOfDay(new Date(calValue.value).getFullYear(
 
 /* —— 周视图：设计稿 page-schedule 的「周条 + 当日时间轴」—— */
 const viewMode = ref<'week' | 'month'>('week')
+// 切到月视图时收起详情抽屉：月网格需要整宽，否则列被 424px 抽屉压窄、事件条截断
+watch(viewMode, () => { showDrawer.value = false })
 const ROW_H = 46
 const WEEKDAY_FULL = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六']
 
@@ -610,7 +647,8 @@ useRefreshOnActivate(() => load())
 </script>
 
 <template>
-  <div class="sc-wrap" :class="{ 'drawer-open': showDrawer }">
+  <div class="sc-wrap sc-graphite" :class="{ 'drawer-open': showDrawer }">
+  <n-config-provider :theme="darkTheme" :theme-overrides="graphiteTheme">
   <PageHead back large title="日程">
     <template #crumb><RouterLink to="/">首页</RouterLink><span class="sl">/</span><span>{{ $route.meta.title }}</span></template>
     <template #subtitle>
@@ -771,7 +809,7 @@ useRefreshOnActivate(() => load())
       </aside>
     </div>
 
-    <n-drawer v-model:show="showDrawer" :width="424" :mask="false" placement="right" :style="{ top: '50px', height: 'calc(100vh - 50px)' }">
+    <n-drawer v-model:show="showDrawer" class="sc-drawer" :width="424" :mask="false" placement="right" :style="{ top: '50px', height: 'calc(100vh - 50px)' }">
       <n-drawer-content v-if="selected" :title="selected.title" closable :native-scrollbar="false">
         <div>
           <div class="field"><span class="k">时间</span><span class="v">{{ fmtDateFull(selected) }} {{ fmtRange(selected) }}</span></div>
@@ -797,8 +835,8 @@ useRefreshOnActivate(() => load())
 
     <n-modal v-model:show="showModal" preset="card" :title="editingId ? '编辑日程' : '新建日程'" style="width:520px">
       <div>
-        <n-form label-placement="left" label-width="56" size="small">
-          <n-form-item label="标题"><n-input v-model:value="form.title" placeholder="添加标题" /></n-form-item>
+        <n-form label-placement="left" label-width="56" size="medium">
+          <n-form-item label="标题"><n-input v-model:value="form.title" placeholder="添加标题" style="width:100%" /></n-form-item>
           <n-form-item label="开始">
             <n-date-picker v-model:value="form.startAt" type="datetime" clearable style="width:100%" placeholder="选择开始时间" @update:value="recheck" />
           </n-form-item>
@@ -857,5 +895,7 @@ useRefreshOnActivate(() => load())
       </div>
     </n-modal>
   </PageHead>
+  </n-config-provider>
   </div>
 </template>
+
