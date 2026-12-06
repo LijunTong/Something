@@ -34,6 +34,13 @@ export const graphiteTheme: GlobalThemeOverrides = {
     borderFocus: '1px solid #c9f75a',
     boxShadowFocus: '0 0 0 0 transparent'
   },
+  Progress: {
+    railColor: '#23272d',
+    fillColorInfo: '#c9f75a',
+    fillColorSuccess: '#c9f75a',
+    fillColorWarning: '#f5b544',
+    fillColorError: '#ff7a6b'
+  },
   Radio: {
     buttonColor: '#171a1f',
     buttonColorActive: '#1a2012',
