@@ -40,3 +40,8 @@
   .rp-main { min-height: 420px; }
   .rp-doc { max-height: 52vh; }
 }
+
+/* 石墨控制台下的人工补充输入：Naive 的 textarea 在页面里保持深底 */
+.rp-side .n-input { background: var(--surface-2); }
+.rp-side .n-input .n-input__textarea-el { background: transparent; color: var(--text); }
+.rp-side .n-input .n-input__placeholder { color: var(--muted); }

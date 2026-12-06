@@ -34,6 +34,18 @@ export const graphiteTheme: GlobalThemeOverrides = {
     borderFocus: '1px solid #c9f75a',
     boxShadowFocus: '0 0 0 0 transparent'
   },
+  Menu: {
+    itemColorActive: '#1a2012',
+    itemColorActiveHover: '#1a2012',
+    itemColorActiveCollapsed: '#1a2012',
+    itemTextColorActive: '#c9f75a',
+    itemTextColorActiveHover: '#c9f75a',
+    itemTextColorActiveHoverHorizontal: '#c9f75a',
+    itemIconColorActive: '#c9f75a',
+    itemIconColorActiveHover: '#c9f75a',
+    itemIconColorActiveHoverHorizontal: '#c9f75a',
+    arrowColorActive: '#c9f75a'
+  },
   Progress: {
     railColor: '#23272d',
     fillColorInfo: '#c9f75a',

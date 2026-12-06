@@ -93,3 +93,8 @@
 .fd-items { max-height: calc(100vh - 250px); }
 @media (max-width: 1180px) { .fd-layout { grid-template-columns: 220px minmax(0, 1fr); gap: 24px; } }
 @media (max-width: 900px) { .fd-layout { grid-template-columns: minmax(0, 1fr); } .fd-side { border-right: 0; padding-right: 0; min-height: 0; } }
+
+/* 石墨控制台：激活导航用低对比底，不用整块荧光绿 */
+.fd-nav.on { background: var(--surface-2); color: var(--text); }
+.fd-nav.on svg { color: var(--primary); }
+.fd-nav.on .fd-nav-count { color: var(--primary); }

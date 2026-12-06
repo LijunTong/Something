@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { NConfigProvider, NLoadingBarProvider, NDialogProvider, NNotificationProvider, NMessageProvider, darkTheme, zhCN, dateZhCN, NAlert } from 'naive-ui'
 import { useAppStore } from '@/stores/app'
 import UpdateCenter from '@/components/UpdateCenter.vue'
 import Shell from '@/components/Shell.vue'
 import AppToastHost from '@/components/ui/AppToastHost.vue'
 import { blendColor, buildOverrides, mixColor } from '@/theme/naive'
+import { graphiteTheme } from '@/theme/graphite'
 
 const store = useAppStore()
 
@@ -54,6 +56,11 @@ const accent = computed(() => {
   return a === '#c4441d' ? '#141414' : a
 })
 const overrides = computed(() => buildOverrides(store.themeMode, store.fontMode, isDark.value, accent.value))
+
+// 石墨控制台页面固定深色皮肤：顶栏、浮层、页面变量一起切，避免只黑一半
+const route = useRoute()
+const GRAPHITE_PATHS = ['/', '/schedule', '/todo', '/projects', '/pomodoro', '/reports', '/feed', '/mail', '/notice', '/weather', '/settings']
+const isGraphite = computed(() => GRAPHITE_PATHS.includes(route.path))
 
 // 把主题主色同步到 CSS 变量，供少量自写布局容器使用（AGENTS.md 2.3）
 // 字号三档：Naive 组件由 common.fontSize 控制，页面排版用的是 tokens.css 的 --fs-* 令牌，
@@ -190,6 +197,60 @@ function editorialPalette(dark: boolean, accent: string): Record<string, string>
  * 变量写到 <html>：n-modal / n-dropdown / n-message 等会传送到 body 下，
  * 只挂在内层容器上会导致这些浮层读不到深色/强调色变量（表现为弹窗里出现浅色块）。
  */
+/**
+ * 石墨控制台：固定深色皮肤。用于日程、待办、项目、番茄、周报、信息流、邮件、通知、天气、设置。
+ * 只给自写 CSS 用；Naive 组件由 graphiteTheme 同步，两者取值保持一致。
+ */
+function graphitePalette(): Record<string, string> {
+  return {
+    '--bg': '#0a0b0d',
+    '--surface': '#121417',
+    '--surface-2': '#171a1f',
+    '--surface-3': '#1c2026',
+    '--border': '#23272d',
+    '--border-soft': '#1e2228',
+    '--border-strong': '#343a43',
+    '--text': '#e9ebee',
+    '--text-2': '#c2c8d0',
+    '--muted': '#a2a9b3',
+    '--muted-2': '#828a95',
+    '--faint': '#6f7780',
+    '--primary': '#c9f75a',
+    '--primary-2': '#d8ff7a',
+    '--primary-hover': '#b6e34a',
+    '--primary-soft': 'rgba(201,247,90,.12)',
+    '--primary-softer': 'rgba(201,247,90,.06)',
+    '--on-primary': '#0b0d07',
+    '--hero-from': '#1a2012',
+    '--hero-to': '#10130c',
+    '--on-hero': '#ffffff',
+    '--accent': '#f5b544',
+    '--accent-soft': '#2a2010',
+    '--accent-border': '#5a421a',
+    '--danger': '#ff7a6b',
+    '--ok': '#8ee06a',
+    '--ok-soft': '#17240f',
+    '--chip': '#1c2026',
+    '--quad-1-bg': '#171a1f',
+    '--quad-2-bg': '#171a1f',
+    '--quad-3-bg': '#171a1f',
+    '--quad-4-bg': '#171a1f',
+    '--quad-1-card': '#121417',
+    '--quad-2-card': '#121417',
+    '--quad-3-card': '#121417',
+    '--quad-4-card': '#121417',
+    '--shadow-card': 'none',
+    '--shadow-hover': 'none',
+    '--overlay': 'rgba(0,0,0,.62)',
+    '--brand-plate': '#171a1f',
+    '--brand-shadow-1': '#1a2012',
+    '--brand-shadow-2': '#141a0d',
+    '--toast-bg': '#171a1f',
+    '--toast-text': '#e9ebee',
+    '--focus-bg': '#141a0d'
+  }
+}
+
 function applyRootVars(vars: Record<string, string>) {
   const el = document.documentElement
   Object.keys(vars).forEach((k) => el.style.setProperty(k, vars[k]))
@@ -198,9 +259,9 @@ function applyRootVars(vars: Record<string, string>) {
 const rootVars = computed(() => {
   const scale = FONT_SCALE[store.fontMode] ?? 1
   const vars: Record<string, string> = {
-    ...editorialPalette(isDark.value, accent.value),
-    '--app-primary': overrides.value.common?.primaryColor || accent.value,
-    '--app-primary-soft': overrides.value.common?.primaryColorHover || '#14b8a6'
+    ...(isGraphite.value ? graphitePalette() : editorialPalette(isDark.value, accent.value)),
+    '--app-primary': isGraphite.value ? '#c9f75a' : overrides.value.common?.primaryColor || accent.value,
+    '--app-primary-soft': isGraphite.value ? '#d8ff7a' : overrides.value.common?.primaryColorHover || '#14b8a6'
   }
   for (const key of Object.keys(BASE_TOKENS)) {
     vars[key] = (BASE_TOKENS[key] * scale).toFixed(1).replace(/\.0$/, '') + 'px'
@@ -233,7 +294,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div style="display:contents">
-  <n-config-provider :theme="isDark ? darkTheme : null" :theme-overrides="overrides" :locale="zhCN" :date-locale="dateZhCN">
+  <n-config-provider :theme="isGraphite || isDark ? darkTheme : null" :theme-overrides="isGraphite ? graphiteTheme : overrides" :locale="zhCN" :date-locale="dateZhCN">
     <n-loading-bar-provider>
       <n-dialog-provider>
         <n-notification-provider>

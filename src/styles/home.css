@@ -307,3 +307,17 @@
   letter-spacing: .08em;
 }
 
+
+/* 石墨控制台：刊头主按钮用荧光绿实心，避免默认按钮在深底上变白块 */
+.mh-actions .b-btn {
+  height: 30px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--r-full);
+  background: var(--primary);
+  color: var(--on-primary);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.mh-actions .b-btn:hover { background: var(--primary-hover); }
