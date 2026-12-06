@@ -1,8 +1,8 @@
 // 设置域 · 数据管理：本地存储统计、备份/恢复、导出与清理。
 //
-// 对照 electron/services/settings.cjs 的同名方法。两点差异：
+// 对照 旧版服务/settings.cjs 的同名方法。两点差异：
 // 1. 加密备份用本项目自己的信封格式（见 crate::crypto）：AES-256-GCM + PBKDF2-HMAC-SHA256，
-//    只认新格式；Electron 1.0.x 的旧加密包明确报错，不做半成品恢复。
+//    只认新格式；旧版 1.0.x 的旧加密包明确报错，不做半成品恢复。
 // 2. 备份必须保留原始 snake_case 列名：恢复时是按列名拼 INSERT 的，db::query 会把键
 //    转成驼峰，因此这里自己读 column_names()，不走 db::query。
 use crate::db::{self, ApiError};
@@ -13,7 +13,7 @@ use rusqlite::Connection;
 use serde_json::{json, Map, Value};
 use std::path::{Path, PathBuf};
 
-/// 备份魔数，与 Electron 版共用同一个值，两版之间可以互相恢复。
+/// 备份魔数，与 旧版共用同一个值，两版之间可以互相恢复。
 const MAGIC: &str = "EFFICIENCY-BACKUP-1";
 
 /// 备份包含的业务表（按外键顺序插入，删除时反向）。顺序不要改，否则恢复会踩外键。
@@ -80,7 +80,7 @@ fn read_raw(conn: &Connection, sql: &str) -> Result<Vec<Map<String, Value>>, Api
     Ok(out)
 }
 
-/// 读 app_setting 里的某个 JSON 段；解析失败时按原始字符串返回，与 Electron 版一致。
+/// 读 app_setting 里的某个 JSON 段；解析失败时按原始字符串返回，与 旧版一致。
 fn get_setting(conn: &Connection, key: &str) -> Value {
     let Ok(row) = db::query_one(conn, "SELECT value FROM app_setting WHERE key = ?", &[json!(key)]) else {
         return Value::Null;
@@ -122,7 +122,7 @@ fn local_offset_min(conn: &Connection) -> i64 {
     .unwrap_or(0)
 }
 
-/// 时间戳 → 本地 (年, 月, 日, 时, 分, 秒)，与 Electron 的 new Date() 取字段等价。
+/// 时间戳 → 本地 (年, 月, 日, 时, 分, 秒)，与 旧版的 new Date() 取字段等价。
 fn local_parts(ms: i64, off_min: i64) -> (i64, i64, i64, i64, i64, i64) {
     let local = ms + off_min * 60_000;
     let days = local.div_euclid(DAY_MS);
@@ -177,7 +177,7 @@ fn backup_dir(conn: &Connection, data_dir: &Path, p: Option<&Value>) -> PathBuf 
 // ---------- 存储统计 ----------
 
 /// 本地存储用量：库文件 + 附件，按五个业务分段估算。
-/// 公式照抄 Electron 版（行数×估算字节 + 正文字符数），目的是同一份数据在两版界面上
+/// 公式照抄 旧版（行数×估算字节 + 正文字符数），目的是同一份数据在两版界面上
 /// 显示的量级一致；它不是精确的页/索引占用，只用来给用户一个大概的分布。
 fn storage(conn: &Connection, data_dir: &Path, db_file: &Path) -> Result<Value, ApiError> {
     let schedule_rows = db::scalar_i64(conn, "SELECT COUNT(*) FROM schedule", &[])?
@@ -200,7 +200,7 @@ fn storage(conn: &Connection, data_dir: &Path, db_file: &Path) -> Result<Value, 
     let mail_rows = db::scalar_i64(conn, "SELECT COUNT(*) FROM mail", &[])?;
     let attach_rows = db::scalar_i64(conn, "SELECT COUNT(*) FROM mail_attachment", &[])?;
     // 附件只认 size 列：Rust 版不去 stat 磁盘上的 local_path，少一次 I/O，
-    // 代价是外部删过附件文件后这里的数偏大（Electron 会优先取磁盘实际大小）。
+    // 代价是外部删过附件文件后这里的数偏大（旧版 会优先取磁盘实际大小）。
     let attach_bytes =
         db::scalar_i64(conn, "SELECT COALESCE(SUM(COALESCE(size,0)),0) FROM mail_attachment", &[])?;
 
@@ -220,7 +220,7 @@ fn storage(conn: &Connection, data_dir: &Path, db_file: &Path) -> Result<Value, 
     }
     let attachment_bytes = seg_values[4].max(0);
     // 库文件里还有索引、页头与系统表。注意附件段在库外，不能从库大小里扣，
-    // 否则会被扣两次、各段之和也对不上 totalBytes（Electron 版同样只扣前四段）。
+    // 否则会被扣两次、各段之和也对不上 totalBytes（旧版同样只扣前四段）。
     let known_in_db = seg_values[0].max(0) + seg_values[1].max(0) + seg_values[2].max(0) + seg_values[3].max(0);
     let db_bytes = std::fs::metadata(db_file).map(|m| m.len() as i64).unwrap_or(0);
     segments.push(json!({
@@ -332,7 +332,7 @@ fn backups(conn: &Connection, data_dir: &Path) -> Result<Value, ApiError> {
         for entry in entries.flatten() {
             let name = entry.file_name().to_string_lossy().to_string();
             // 只认本程序生成的备份；backup/ 目录里还可能有迁移前的 toolkit-vN-*.db。
-            // 兼容老的 efficiency- 前缀，方便从 Electron 版一路升上来的用户。
+            // 兼容老的 efficiency- 前缀，方便从 旧版一路升上来的用户。
             let ours = name.starts_with("something-backup-") || name.starts_with("efficiency-backup-");
             if !ours || !name.ends_with(".json") {
                 continue;
@@ -397,7 +397,7 @@ fn restore(conn: &Connection, data_dir: &Path, p: &Value) -> Result<Value, ApiEr
         data = serde_json::from_str(&plain)
             .map_err(|_| ApiError::invalid("BACKUP_INVALID_JSON"))?;
     } else if crate::crypto::looks_encrypted(&data) {
-        // 旧版（Electron 1.0.x）的加密包：格式已不再支持，直接说清楚，别假装能恢复。
+        // 旧版（旧版 1.0.x）的加密包：格式已不再支持，直接说清楚，别假装能恢复。
         return Err(ApiError::new(
             "BACKUP_ENCRYPTED_OUTDATED",
             "这是旧版加密备份，已不再支持；请用旧版导出明文后再导入。".to_string(),
@@ -465,7 +465,7 @@ fn text_payload(v: &Value) -> String {
     }
 }
 
-/// 把 HTML 标签换成单个空格；没闭合的尖括号按原文保留，与 Electron 的 /<[^>]+>/g 同义。
+/// 把 HTML 标签换成单个空格；没闭合的尖括号按原文保留，与 旧版的 /<[^>]+>/g 同义。
 fn strip_tags(raw: &str) -> String {
     let bytes = raw.as_bytes();
     let mut out = String::with_capacity(raw.len());
@@ -486,7 +486,7 @@ fn strip_tags(raw: &str) -> String {
     out
 }
 
-/// mail 表 → mbox 文本，格式与 Electron 版逐字段对齐，导出的文件两版可互换。
+/// mail 表 → mbox 文本，格式与 旧版逐字段对齐，导出的文件两版可互换。
 fn mbox(conn: &Connection) -> Result<String, ApiError> {
     let rows = read_raw(conn, "SELECT * FROM mail ORDER BY sent_at ASC")?;
     let mut parts: Vec<String> = Vec::with_capacity(rows.len());
@@ -540,7 +540,7 @@ fn export_data(conn: &Connection, data_dir: &Path, p: &Value) -> Result<Value, A
             let v = crate::domains::feed::handle(conn, "exportOPML", &json!({}))?;
             (format!("feeds-{}.opml", tag), text_payload(&v))
         }
-        // 邮件没有独立导出分支，拼成 mbox；扩展名沿用 Electron 版的 .mbox
+        // 邮件没有独立导出分支，拼成 mbox；扩展名沿用 旧版的 .mbox
         "eml" => (format!("mail-{}.mbox", tag), mbox(conn)?),
         _ => return Err(ApiError::invalid("EXPORT_KIND_UNKNOWN")),
     };
@@ -607,7 +607,7 @@ fn reset_all(conn: &Connection) -> Result<Value, ApiError> {
     })?;
     // VACUUM 必须在事务提交后执行；只回收文件空间，失败不影响重置本身
     let _ = conn.execute_batch("VACUUM");
-    // WAL 模式下光 VACUUM 文件大小不会变，顺手把 WAL 截断（与 Electron 版一致）
+    // WAL 模式下光 VACUUM 文件大小不会变，顺手把 WAL 截断（与 旧版一致）
     let _ = conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE)");
     Ok(json!(ok))
 }
@@ -659,7 +659,7 @@ fn prune(dir: &Path, keep: i64, protect: Option<&Path>) -> Vec<String> {
 }
 
 /// 「每天 / 每周」按上次备份时间判断是否到期；「每次退出」只在退出时触发。
-/// 与 Electron 版一致：加密备份不做自动（后台拿不到密码），跳过并说明原因。
+/// 与 旧版一致：加密备份不做自动（后台拿不到密码），跳过并说明原因。
 pub fn auto_backup_if_due(conn: &Connection, data_dir: &Path, source: &str) -> Value {
     let cfg = get_setting(conn, "backup");
     let enabled = cfg.get("auto").and_then(|v| v.as_bool()).unwrap_or(true);

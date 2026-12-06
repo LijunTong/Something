@@ -1,9 +1,9 @@
 // SQLite 连接、迁移与行/参数转换。
 //
-// 与 Electron 版保持同一套约定：
+// 与 旧版保持同一套约定：
 // - 库文件仍是 %APPDATA%\Something\toolkit.db，schema 由 migrations/ 顺序决定（当前 18 个）；
 // - 列名统一转驼峰返回，名下划线在渲染层是 camelCase；
-// - 0/1 的布尔列按 Electron 版的字段表还原成 true/false。
+// - 0/1 的布尔列按 旧版的字段表还原成 true/false。
 use rusqlite::types::{Value as SqValue, ValueRef};
 use rusqlite::{params_from_iter, Connection};
 use serde_json::{json, Map, Value};
@@ -87,7 +87,7 @@ impl From<rusqlite::Error> for ApiError {
     }
 }
 
-/// 写事务：与 Electron 版 withTx 等价，失败回滚。
+/// 写事务：与 旧版 withTx 等价，失败回滚。
 pub fn with_tx<T>(conn: &Connection, f: impl FnOnce(&Connection) -> Result<T, ApiError>) -> Result<T, ApiError> {
     let tx = conn.unchecked_transaction()?;
     match f(&tx) {
@@ -102,7 +102,7 @@ pub fn with_tx<T>(conn: &Connection, f: impl FnOnce(&Connection) -> Result<T, Ap
     }
 }
 
-/// 打开库并按 schema_version 表补齐未执行的 migration（与 Electron 版同一套记账方式）。
+/// 打开库并按 schema_version 表补齐未执行的 migration（与 旧版同一套记账方式）。
 pub fn open(path: &Path) -> rusqlite::Result<(Connection, Vec<i64>)> {
     if let Some(dir) = path.parent() {
         let _ = std::fs::create_dir_all(dir);
@@ -171,7 +171,7 @@ pub fn now_ms() -> i64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0)
 }
 
-/// 与 Electron 版同形：prefix_ + 20 位十六进制。
+/// 与 旧版同形：prefix_ + 20 位十六进制。
 pub fn uid(prefix: &str) -> String {
     use std::sync::atomic::{AtomicU64, Ordering};
     static COUNTER: AtomicU64 = AtomicU64::new(0);

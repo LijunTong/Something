@@ -1,4 +1,4 @@
-//! 天气领域：城市管理与天气缓存读取（对齐 electron/services/weather.cjs）。
+//! 天气领域：城市管理与天气缓存读取（对齐 旧版服务/weather.cjs）。
 //! 在线取数依赖和风天气的 JWT/API Key 与 HTTP 客户端，尚未移植：
 //! 有缓存时按「上次成功的数据」返回并在 error 里说明，无缓存则返回结构化错误。
 use crate::db::{self, ApiError};

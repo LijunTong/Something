@@ -1,4 +1,4 @@
-//! 通知文案：与 electron/services/notifyText.cjs 同口径（时间在前、事项在后）。
+//! 通知文案：与 旧版服务/notifyText.cjs 同口径（时间在前、事项在后）。
 //! 时间格式化不引 chrono，用 civil-from-days 手算，`off` 为本地时区偏移毫秒。
 
 pub struct Copy {

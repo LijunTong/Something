@@ -53,7 +53,7 @@ fn dev_data_dir() -> Option<PathBuf> {
     Some(root.join(".data"))
 }
 
-/// 安装版与 Electron 版 app.getPath('userData') 一致：%APPDATA%\Something。
+/// 安装版与 旧版 app.getPath('userData') 一致：%APPDATA%\Something。
 /// 开发（debug）默认用仓库 `.data`：与安装版数据隔离，也避开受限沙箱对 %APPDATA% 的写限制
 /// （那种情况下 SQLite 读得开、一写就报 "attempt to write a readonly database"）。
 /// TK_DATA_DIR 仍然优先，可指向任意目录（自测用临时库）。
@@ -249,7 +249,7 @@ fn main() {
                 webview::disable_default_context_menu(&win);
             }
 
-            // 旧 Electron 版留下的开机启动项先迁到新值名（保住用户原本的意图）
+            // 旧 旧版留下的开机启动项先迁到新值名（保住用户原本的意图）
             autostart::migrate_legacy();
 
             // 托盘：菜单（各功能入口 + 数字角标）+ 角标图标 + 开机启动开关。

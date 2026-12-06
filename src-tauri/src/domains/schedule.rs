@@ -1,5 +1,5 @@
 // schedule 域：日程 CRUD、重复展开、冲突检测、ICS 导入导出。
-// 逐方法对齐 electron/services/schedule.cjs；错误码沿用 Electron 版字面量，
+// 逐方法对齐 旧版服务/schedule.cjs；错误码沿用 旧版字面量，
 // 因为 registry 直接把 err.message 当 code 返回给渲染层。
 use crate::db::{self, ApiError};
 use rusqlite::Connection;
@@ -518,7 +518,7 @@ fn ics_date(ts: i64) -> String {
     )
 }
 
-/// ICS 值里的换行会截断字段，按 Electron 版替换成空格。
+/// ICS 值里的换行会截断字段，按 旧版替换成空格。
 fn single_line(raw: &str) -> String {
     raw.replace('\r', " ").replace('\n', " ")
 }

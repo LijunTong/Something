@@ -1,7 +1,7 @@
 /**
  * Tauri 版 window.api 桥。
  *
- * 渲染层只认 `window.api.<domain>.<method>()`，返回值与 Electron 版同一套信封：
+ * 渲染层只认 `window.api.<domain>.<method>()`，返回值与 旧版同一套信封：
  *   { ok: true, data } | { ok: false, error: { code, message } }
  *
  * 这里用 Proxy 动态造出全部 domain/method，避免维护一份 115 个方法的清单；
@@ -13,7 +13,7 @@ type Envelope<T = unknown> = { ok: boolean; data?: T; error?: { code: string; me
 
 type Internals = { invoke: (cmd: string, args?: unknown) => Promise<unknown> }
 
-/** 订阅型方法（Electron 里靠 ipcRenderer.on），Tauri 版暂无事件推送，返回空取消函数。 */
+/** 订阅型方法（旧版里靠 ipcRenderer.on），Tauri 版暂无事件推送，返回空取消函数。 */
 const SUBSCRIPTION_PREFIX = /^(on|subscribe|watch|listen)/
 
 /** preload 顶层订阅名 → Tauri 事件名（其余造空函数，避免调用方报错）。 */

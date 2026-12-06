@@ -1,4 +1,4 @@
-//! 通知领域：对齐 electron/services/notification.cjs。
+//! 通知领域：对齐 旧版服务/notification.cjs。
 //! 真实通知行（notification 表）+ 由日程/待办/快递/邮件派生的今日提醒（纯规则）。
 use crate::db::{self, ApiError};
 use crate::domains::notify_text as nt;

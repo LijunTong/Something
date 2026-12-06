@@ -1,4 +1,4 @@
-// 开机启动：写 HKCU\...\CurrentVersion\Run，与 Electron 版
+// 开机启动：写 HKCU\...\CurrentVersion\Run，与 旧版
 // app.setLoginItemSettings 落的是同一处系统事实源（用户级，不需要管理员权限）。
 //
 // 不引入第三方 crate：windows-sys 已有，直接调 advapi32 的 RegGetValueW /
@@ -16,7 +16,7 @@ use windows_sys::Win32::System::Registry::{
 const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
 /// 我们自己的值名。
 const VALUE_NAME: &str = "Something";
-/// 旧 Electron 版用 appId 当值名（注册表里实测就是这一条）。
+/// 旧 旧版用 appId 当值名（注册表里实测就是这一条）。
 /// 升级后如果留着它，开机时会把旧 exe 拉起来，所以读的时候算「已启用」、写的时候顺手删掉。
 const LEGACY_NAME: &str = "com.something.jijianshi";
 
@@ -87,7 +87,7 @@ fn delete_value(name: &str) {
     }
 }
 
-/// 旧 Electron 版留下的启动项：迁移成新的值名，保住用户原本「开机启动」的意图。
+/// 旧 旧版留下的启动项：迁移成新的值名，保住用户原本「开机启动」的意图。
 pub fn migrate_legacy() {
     #[cfg(windows)]
     {
@@ -95,7 +95,7 @@ pub fn migrate_legacy() {
             let cmd = command_line();
             if set_value(&cmd).is_ok() {
                 delete_value(LEGACY_NAME);
-                eprintln!("[autostart] 已把旧 Electron 启动项迁移到 {}", cmd);
+                eprintln!("[autostart] 已把旧 旧版 启动项迁移到 {}", cmd);
             }
         }
     }
@@ -140,7 +140,7 @@ pub fn set_enabled(enabled: bool) -> Result<(), String> {
     } else {
         delete_value(VALUE_NAME);
     }
-    // 无论开还是关，都清掉旧 Electron 那条，避免开机时老版本被拉起来
+    // 无论开还是关，都清掉旧 旧版 那条，避免开机时老版本被拉起来
     delete_value(LEGACY_NAME);
     Ok(())
 }

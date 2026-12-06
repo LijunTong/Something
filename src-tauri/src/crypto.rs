@@ -1,7 +1,7 @@
 // 备份加密：AES-256-GCM + PBKDF2-HMAC-SHA256。
 //
 // 只服务「数据与存储」里的加密备份：把整份备份 JSON 当成一个字符串加密，再包一层信封。
-// 不兼容 Electron 版（1.0.x）的旧加密包格式——那个格式已经没人用了，遇到就直接报错，
+// 不兼容 旧版（1.0.x）的旧加密包格式——那个格式已经没人用了，遇到就直接报错，
 // 免得「看起来能恢复、其实只恢复了一半」。
 use crate::db::ApiError;
 use aes_gcm::aead::{Aead, Payload};
@@ -21,7 +21,7 @@ pub fn is_encrypted(v: &Value) -> bool {
     v.get("magic").and_then(|m| m.as_str()) == Some(MAGIC)
 }
 
-/// 是否是「加密备份」（含历史 Electron 的加密魔数），仅用于给出更准确的错误提示。
+/// 是否是「加密备份」（含历史 旧版的加密魔数），仅用于给出更准确的错误提示。
 pub fn looks_encrypted(v: &Value) -> bool {
     let magic = v.get("magic").and_then(|m| m.as_str()).unwrap_or_default();
     magic == MAGIC || magic.contains("-ENC-") || magic == "SOMETHING-BACKUP-ENC-1"

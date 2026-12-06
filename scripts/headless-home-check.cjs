@@ -1,6 +1,6 @@
-// 无头 UI 校验（Electron 隐藏窗口 + 桩 window.api）：仪表盘行级跳转 + 番茄钟系统全屏调用。
+// 无头 UI 校验（旧版 隐藏窗口 + 桩 window.api）：仪表盘行级跳转 + 番茄钟系统全屏调用。
 // 前提：先起 npx vite preview --port 4173（dist 已构建）；可用 HEADLESS_URL 覆盖。
-// 运行：unset ELECTRON_RUN_AS_NODE; npx electron scripts/headless-home-check.cjs
+// 运行：unset ELECTRON_RUN_AS_NODE; npx 旧版 scripts/headless-home-check.cjs
 const fs = require('node:fs')
 const path = require('node:path')
 const { app, BrowserWindow } = require('electron')

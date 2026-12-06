@@ -1,7 +1,7 @@
-// 无头 UI 校验（Electron 隐藏窗口 + 桩 window.api，不弹可见窗口）。
+// 无头 UI 校验（旧版 隐藏窗口 + 桩 window.api，不弹可见窗口）。
 // 用途：加载 dist 构建产物，点开信息流文章，截图并统计 iframe 内的段落数。
 // 前提：先起 npm run preview（默认 http://localhost:4173），可用 HEADLESS_URL 覆盖。
-// 运行：npx electron scripts/headless-feed-check.cjs
+// 运行：npx 旧版 scripts/headless-feed-check.cjs
 const fs = require('node:fs')
 const path = require('node:path')
 const { app, BrowserWindow } = require('electron')

@@ -1,4 +1,4 @@
-// 待办领域：SQL 与业务规则对齐 electron/services/todo.cjs。
+// 待办领域：SQL 与业务规则对齐 旧版服务/todo.cjs。
 use crate::db::{self, ApiError};
 use rusqlite::Connection;
 use serde_json::{json, Value};

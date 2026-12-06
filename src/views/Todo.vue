@@ -403,7 +403,7 @@ async function onToggleSubtaskInline(id: string) {
   }
 }
 
-// Electron 30+ 已移除 window.prompt，调用会抛 Illegal invocation，
+// Chromium 已移除 window.prompt，调用会抛 Illegal invocation，
 // 这里改用 Naive UI 的输入弹窗。
 const showSubtaskModal = ref(false)
 const subtaskTitle = ref('')

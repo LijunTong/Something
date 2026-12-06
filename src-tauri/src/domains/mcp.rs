@@ -8,7 +8,7 @@ use serde_json::{json, Value};
 /// 令牌存在应用设置里：只用于本机回环鉴权，不参与云同步。
 const TOKEN_KEY: &str = "mcpTokenTauri";
 
-/// 开发版与安装版用不同端口，避免同一台机器上两者抢端口（与 Electron 版一致）。
+/// 开发版与安装版用不同端口，避免同一台机器上两者抢端口（与 旧版一致）。
 pub fn default_port() -> u16 {
     if let Ok(raw) = std::env::var("SOMETHING_MCP_PORT") {
         if let Ok(p) = raw.trim().parse::<u16>() {

@@ -1,5 +1,5 @@
 // 单一 IPC 入口：渲染层只认 window.api.<domain>.<method>()，这里做白名单分派。
-// 与 Electron 版的 ipc/registry 等价：未知 domain/method 一律返回 NOT_MIGRATED，不静默放行。
+// 与 旧版的 ipc/registry 等价：未知 domain/method 一律返回 NOT_MIGRATED，不静默放行。
 use crate::db::ApiError;
 use tauri::Manager;
 use serde_json::{json, Value};

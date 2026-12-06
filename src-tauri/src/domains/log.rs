@@ -1,4 +1,4 @@
-// 日志域：写到 <userData>/logs/YYYY-MM-DD.log，字段与 Electron 版 logger 对齐。
+// 日志域：写到 <userData>/logs/YYYY-MM-DD.log，字段与 旧版 logger 对齐。
 use crate::db;
 use crate::db::ApiError;
 use serde_json::Value;

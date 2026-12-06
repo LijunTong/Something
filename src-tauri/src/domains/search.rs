@@ -1,4 +1,4 @@
-//! 全局搜索：跨模块 LIKE 查询（对齐 electron/services/search.cjs，只读不写库）。
+//! 全局搜索：跨模块 LIKE 查询（对齐 旧版服务/search.cjs，只读不写库）。
 use crate::db::{self, ApiError};
 use rusqlite::Connection;
 use serde_json::{json, Value};
@@ -26,7 +26,7 @@ fn int_of(row: &Value, key: &str) -> Option<i64> {
     row.get(key).and_then(|v| v.as_i64())
 }
 
-/// 用「 · 」拼接非空片段，与 Electron 版的 meta 拼接一致。
+/// 用「 · 」拼接非空片段，与 旧版的 meta 拼接一致。
 fn join_meta(parts: &[String]) -> String {
     parts.iter().filter(|s| !s.is_empty()).cloned().collect::<Vec<_>>().join(" · ")
 }

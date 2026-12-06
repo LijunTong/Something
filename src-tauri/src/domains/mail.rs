@@ -1,4 +1,4 @@
-//! 邮件领域：账户、文件夹、列表、详情、已读/星标/删除、规则（对齐 electron/services/mail.cjs 本地部分）。
+//! 邮件领域：账户、文件夹、列表、详情、已读/星标/删除、规则（对齐 旧版服务/mail.cjs 本地部分）。
 //! 同步（IMAP）、发信（SMTP）、连接测试、账户管理与草稿转发给 `crate::mail_net`（对齐 mailNet.cjs）。
 use crate::db::{self, ApiError};
 use rusqlite::Connection;

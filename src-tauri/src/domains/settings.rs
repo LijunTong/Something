@@ -1,4 +1,4 @@
-// 设置域：默认值与合并规则对齐 electron/services/settings.cjs 的 DEFAULTS / readAll / set。
+// 设置域：默认值与合并规则对齐 旧版服务/settings.cjs 的 DEFAULTS / readAll / set。
 // 凭据类内部键不进 all()；备份/恢复/导出等重型能力仍在迁移中。
 use crate::db::{self, ApiError};
 use rusqlite::Connection;

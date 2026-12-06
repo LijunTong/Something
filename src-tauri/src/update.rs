@@ -1,4 +1,4 @@
-// 版本检查与自动更新（对齐 electron/services/update.cjs）。
+// 版本检查与自动更新（对齐 旧版服务/update.cjs）。
 // 发布来源固定为 GitHub 的 latest release；下载走 https 白名单，安装器以 /S 静默启动。
 use serde_json::{json, Value};
 use std::io::{Read, Write};
@@ -14,7 +14,7 @@ const RELEASES_URL: &str = "https://github.com/LijunTong/Something/releases";
 const LATEST_API: &str = "https://api.github.com/repos/LijunTong/Something/releases/latest";
 const MIN_ASSET_BYTES: u64 = 1024 * 1024;
 
-/// 换代包提示：与 Electron 1.0.7 的守卫文案一致，避免静默跨代安装。
+/// 换代包提示：与 旧版 1.0.7 的守卫文案一致，避免静默跨代安装。
 const MIGRATION_NOTE: &str = "【需要手动安装】本版更换了桌面框架，安装包从约 83MB 降到约 10MB。为安全起见不再自动下载安装，请点\"在 GitHub 查看\"手动下载安装包；安装过程会自动卸载旧版，本地数据在 %APPDATA%\\Something，不会丢失。";
 
 #[derive(Clone)]
@@ -125,7 +125,7 @@ pub fn is_newer(latest: &str, current: &str) -> bool {
     lp.is_empty() && !cp.is_empty()
 }
 
-/// 换代包判定：当前仍是 1.x（Electron 时代）而目标已是 2.x（Tauri）。
+/// 换代包判定：当前仍是 1.x（旧版时代）而目标已是 2.x（Tauri）。
 /// 只看目标版本会把 2.0.0 → 2.0.1 这种同代小版本也判成换代，所以必须两边都比。
 pub fn is_generation_shift(current: &str, latest: &str) -> bool {
     let (Some((cur, _)), Some((lat, _))) = (parse_version(current), parse_version(latest)) else {
@@ -135,7 +135,7 @@ pub fn is_generation_shift(current: &str, latest: &str) -> bool {
 }
 
 /// 安装包命名打分。两代产物并存：
-/// - Electron 时代：`Something-Setup-1.2.3.exe`
+/// - 旧版时代：`Something-Setup-1.2.3.exe`
 /// - Tauri 时代：`Something_2.0.1_x64-setup.exe`
 fn asset_score(name: &str, version: &str) -> i64 {
     let lower = name.to_ascii_lowercase();
@@ -544,7 +544,7 @@ mod tests {
 
     #[test]
     fn generation_shift() {
-        // 1.x（Electron）→ 2.x（Tauri）：换代，只能手动装
+        // 1.x（旧版）→ 2.x（Tauri）：换代，只能手动装
         assert!(is_generation_shift("1.0.8", "2.0.0"));
         assert!(is_generation_shift("1.9.9", "v2.0.1"));
         // 2.x → 2.x：同代，正常下载安装

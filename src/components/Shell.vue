@@ -117,7 +117,7 @@ function closeWindow() {
   void call(() => bridge().window.close(), true)
 }
 
-// 无边框窗口的双击最大化：Electron 走 -webkit-app-region 由 Chromium 自带，WebView2 里
+// 无边框窗口的双击最大化：旧版走 -webkit-app-region 由 Chromium 自带，WebView2 里
 // 原生双击只会派发两组 mousedown/click（detail 恒为 1，不触发 dblclick），所以按间隔自己判定。
 let lastTopbarDown = 0
 function onTopbarDown(e: MouseEvent) {
@@ -250,7 +250,7 @@ function badgeOf(item: { badge?: string }): number {
     </aside>
     <div class="workspace">
       <!-- data-tauri-drag-region：Tauri/WebView2 下靠该属性拖动无边框窗口；
-           Electron 下仍走 app.css 里的 -webkit-app-region，两套互不干扰 -->
+           旧版下仍走 app.css 里的 -webkit-app-region，两套互不干扰 -->
       <header v-if="!immersive" class="topbar" data-tauri-drag-region @mousedown="onTopbarDown">
         <!-- 每日一言：顶栏左侧，左键换一句 / 右键复制 / 悬停看出处与作者 -->
         <a v-if="bare" class="top-brand" href="#/" title="返回仪表盘" @click.prevent="router.push('/')">

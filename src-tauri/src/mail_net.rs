@@ -1,8 +1,8 @@
-//! 邮件网络层：IMAP 收信、SMTP 发信、账户连通性测试（对齐 electron/services/mailNet.cjs）。
+//! 邮件网络层：IMAP 收信、SMTP 发信、账户连通性测试（对齐 旧版服务/mailNet.cjs）。
 //!
 //! 只用 native-tls + 标准库手写最小 IMAP4rev1 / SMTP 客户端，不引入第三方协议库：
 //! - 端口 993（IMAP）/ 465（SMTP）走隐式 TLS；143 / 其他端口先明文再 STARTTLS；
-//! - 网络阶段一律在事务外，落库阶段一次性 with_tx 提交（与 Electron 版一致）；
+//! - 网络阶段一律在事务外，落库阶段一次性 with_tx 提交（与 旧版一致）；
 //! - 失败返回结构化错误码：NETWORK / TLS_FAILED / IMAP_AUTH_FAILED / SMTP_AUTH_FAILED 等。
 //!
 //! SQL 只出现在本文件与 domains/mail.rs 两处；本文件只负责协议、报文解析与同步/发信落库。
@@ -104,7 +104,7 @@ fn is_2xx(line: &str) -> bool {
     b.len() >= 4 && b[0] == b'2' && b[1].is_ascii_digit() && b[2].is_ascii_digit() && b[3] == b' '
 }
 
-/// 凭据解包：新版是 `{"plain":"..."}`；旧版可能是 JSON 字符串或裸明文（对齐 electron/services/secret.cjs）。
+/// 凭据解包：新版是 `{"plain":"..."}`；旧版可能是 JSON 字符串或裸明文（对齐 旧版服务/secret.cjs）。
 pub fn unpack_secret(raw: &str) -> String {
     let s = raw.trim();
     if s.is_empty() {

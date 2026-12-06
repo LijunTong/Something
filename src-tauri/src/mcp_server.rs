@@ -1,4 +1,4 @@
-//! 最小 MCP Streamable HTTP 服务（对齐 electron/mcp/server.cjs）：
+//! 最小 MCP Streamable HTTP 服务（对齐 旧版/mcp/server.cjs）：
 //! 只监听 127.0.0.1，单端点 POST /mcp，JSON-RPC 2.0，只提供 tools 能力，不维护会话、不发 SSE。
 //! 手写 HTTP/1.1 是为了不引入 axum/hyper（体积与冷编译时间的取舍），请求体上限 1 MiB。
 use rusqlite::Connection;
@@ -50,7 +50,7 @@ fn now_ms() -> u64 {
         .unwrap_or(0)
 }
 
-/// 工具清单：与 Electron 版同名同义，schema 直接从 zod 定义翻成 JSON Schema。
+/// 工具清单：与 旧版同名同义，schema 直接从 zod 定义翻成 JSON Schema。
 fn tools() -> Value {
     let project_ref = json!({
         "type": "object",

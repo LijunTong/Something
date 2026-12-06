@@ -9,14 +9,14 @@ import { installTauriBridge } from './api/tauri'
 import './styles/index.css'
 import './styles/design-system.css'
 
-// Tauri 2 版：先把 window.api 装好，再挂载应用（Electron 里由 preload 注入，这里无需动作）。
+// Tauri 2 版：先把 window.api 装好，再挂载应用（旧版里由 preload 注入，这里无需动作）。
 installTauriBridge()
 
 const app = createApp(App)
 const pinia = createPinia()
 
 // 全局错误兜底：把未捕获异常打到控制台并落到页面角标，
-// 避免 Electron 把 'Illegal invocation' 之类直接弹成系统对话框。
+// 避免宿主把 'Illegal invocation' 之类直接弹成系统对话框。
 app.config.errorHandler = (err, _instance, info) => {
   const msg = err instanceof Error ? err.message : String(err)
   log.exception('vue', err, info)

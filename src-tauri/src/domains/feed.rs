@@ -1,4 +1,4 @@
-//! 信息流领域：分组、订阅源、文章列表与已读/星标（对齐 electron/services/feed.cjs 的本地部分）。
+//! 信息流领域：分组、订阅源、文章列表与已读/星标（对齐 旧版服务/feed.cjs 的本地部分）。
 //! 抓取刷新（RSS/Atom）已在 refresh 里实现；OPML 导出与导入（importOPML）都在本文件里做，不落盘。
 use crate::db::{self, ApiError};
 use rusqlite::Connection;
@@ -356,7 +356,7 @@ fn remove_items(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
 }
 
 
-/// 抓取订阅源并落库（对齐 electron/services/feed.cjs 的 refresh）。
+/// 抓取订阅源并落库（对齐 旧版服务/feed.cjs 的 refresh）。
 /// 单个源失败只记账，不影响其他源；guid 幂等、content_hash 变化才更新。
 ///
 /// 这个函数全程持有连接锁，只给「已经拿着锁」的调用方用；
@@ -617,7 +617,7 @@ fn xml_escape(text: &str) -> String {
     out
 }
 
-/// 单条订阅的 outline；标题为空时退回 URL，保证 text/title 总有值（同 Electron 的写法）。
+/// 单条订阅的 outline；标题为空时退回 URL，保证 text/title 总有值（同 旧版的写法）。
 fn source_outline(s: &Value, indent: &str) -> String {
     let url = s.get("url").and_then(|v| v.as_str()).unwrap_or("");
     let title = s
@@ -880,7 +880,7 @@ fn import_opml(conn: &Connection, text: &str) -> Result<Value, ApiError> {
     })
 }
 
-/// 导出 OPML 2.0 文本（对齐 Electron 的 exportOPML）。只返回字符串、不落盘：
+/// 导出 OPML 2.0 文本（对齐 旧版的 exportOPML）。只返回字符串、不落盘：
 /// 落盘由 settings 的 exportData 负责，渲染层拿到文本自己触发下载。
 /// 结构：非默认分组各套一层 outline，默认分组与失配分组摊平到 body 直接层。
 fn export_opml(conn: &Connection) -> Result<String, ApiError> {
@@ -985,7 +985,7 @@ pub fn handle_logged(
         "toggleStar" => toggle_flag(conn, p, "starred"),
         "toggleLater" => toggle_flag(conn, p, "read_later"),
         "refresh" => refresh(conn, data_dir, p),
-        // 与 Electron 一致：直接回 OPML 文本，渲染层拿它当 Blob 内容
+        // 与 旧版一致：直接回 OPML 文本，渲染层拿它当 Blob 内容
         "exportOPML" => Ok(json!(export_opml(conn)?)),
         // 导入要解析 XML 并按 guid 去重落库，尚未迁移
         "importOPML" => {

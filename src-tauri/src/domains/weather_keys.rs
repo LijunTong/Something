@@ -1,11 +1,11 @@
 //! 天气数据源凭据：API Key / JWT 的读写、明文按需回显与连通性自检。
 //!
-//! 对齐 electron/services/settings.cjs 里的天气凭据部分（readWeatherKey / readJwtCred /
+//! 对齐 旧版服务/settings.cjs 里的天气凭据部分（readWeatherKey / readJwtCred /
 //! weatherAuthMode / readJwtMeta / readApiKeyHint / setWeatherKey / setWeatherJwt /
 //! clearWeatherJwt / revealSecret / testWeather）。单独成文件是因为这五个方法只碰
 //! app_setting 的两行凭据，跟 settings 的「配置读写」不是一类事。
 //!
-//! 落库格式与 Electron 的 secret.pack 一致：值是 `{"plain":"..."}` 这层 JSON 字符串，
+//! 落库格式与 旧版的 secret.pack 一致：值是 `{"plain":"..."}` 这层 JSON 字符串，
 //! 内层才是明文（JWT 的明文本身又是一个 JSON 对象）。这里不另发明格式，否则两版来回
 //! 切换时凭据会互相读不出来。
 use crate::db::{self, ApiError};
@@ -34,7 +34,7 @@ fn raw_setting(conn: &Connection, key: &str) -> Result<Option<String>, ApiError>
     Ok(row.and_then(|r| r.get("value").and_then(|v| v.as_str()).map(|s| s.to_string())))
 }
 
-/// 写一行凭据：值按 Electron 的 secret.pack 包成 {"plain":...}，不写明文裸串。
+/// 写一行凭据：值按 旧版的 secret.pack 包成 {"plain":...}，不写明文裸串。
 fn put_secret(conn: &Connection, key: &str, plain: &str) -> Result<(), ApiError> {
     let packed = json!({ "plain": plain }).to_string();
     db::exec(
@@ -62,7 +62,7 @@ fn read_key(conn: &Connection) -> Result<String, ApiError> {
         .unwrap_or_default())
 }
 
-/// JWT 凭据明文对象；行不存在或解不出对象都返回 None（同 Electron 的 readJwtCred）。
+/// JWT 凭据明文对象；行不存在或解不出对象都返回 None（同 旧版的 readJwtCred）。
 fn read_jwt(conn: &Connection) -> Result<Option<Value>, ApiError> {
     let Some(raw) = raw_setting(conn, JWT_SETTING)? else {
         return Ok(None);
@@ -79,7 +79,7 @@ fn read_jwt(conn: &Connection) -> Result<Option<Value>, ApiError> {
 
 /// 当前认证方式：JWT 优先（和风官方推荐），其次非空 API Key，否则 none。
 /// 判「行在不在」而不是「解得出来」：私钥写坏了也该由 testWeather 报 JWT 错误，
-/// 而不是悄悄退化成 key 认证（与 Electron 的 hasWeatherJwt 一致）。
+/// 而不是悄悄退化成 key 认证（与 旧版的 hasWeatherJwt 一致）。
 fn auth_mode(conn: &Connection) -> Result<&'static str, ApiError> {
     if raw_setting(conn, JWT_SETTING)?.is_some() {
         return Ok("jwt");
@@ -119,7 +119,7 @@ fn set_weather_jwt(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
     let input_key = text(p, "privateKey");
     db::with_tx(conn, |c| {
         // 编辑已有凭据时私钥允许留空：私钥不回显，面板手里没有旧值，
-        // 留空就沿用库里那一个（等价于 Electron 的 '<keep>' 约定）；首次配置仍要求四项齐全。
+        // 留空就沿用库里那一个（等价于 旧版的 '<keep>' 约定）；首次配置仍要求四项齐全。
         let private_key = if input_key.is_empty() {
             match read_jwt(c)? {
                 Some(cred) => cred.get("privateKey").and_then(|v| v.as_str()).unwrap_or("").to_string(),

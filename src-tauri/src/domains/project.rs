@@ -1,5 +1,5 @@
 //! 项目计划：把 Agent 提交的计划幂等写进「清单 + 待办 + 子任务」
-//! （对齐 electron/services/project.cjs）。项目 = todo_list；计划条目 = todo(source_type='plan')。
+//! （对齐 旧版服务/project.cjs）。项目 = todo_list；计划条目 = todo(source_type='plan')。
 use crate::db::{self, ApiError};
 use crate::domains::schedule;
 use crate::domains::todo;
@@ -18,7 +18,7 @@ fn has(v: &Value, key: &str) -> bool {
     v.get(key).is_some()
 }
 
-/// 缺 key 时按标题派生稳定标识（与 Electron 版同一算法：sha1 前 10 位）。
+/// 缺 key 时按标题派生稳定标识（与 旧版同一算法：sha1 前 10 位）。
 fn stable_key(text: &str) -> String {
     let t = text.trim();
     if t.is_empty() {
@@ -98,7 +98,7 @@ fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
     era * 146097 + doe - 719468
 }
 
-/// 极简 SHA-1（十六进制小写），仅为复刻 Electron 版 stableKey 的取值。
+/// 极简 SHA-1（十六进制小写），仅为复刻 旧版 stableKey 的取值。
 fn sha1_hex(data: &[u8]) -> String {
     let mut h: [u32; 5] = [0x67452301, 0xEFCDAB89, 0x98BADCFE, 0x10325476, 0xC3D2E1F0];
     let bit_len = (data.len() as u64) * 8;

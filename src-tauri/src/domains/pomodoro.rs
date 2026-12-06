@@ -1,6 +1,6 @@
 // 番茄钟领域：状态机 + 会话记录 + 统计。
 //
-// 从 electron/services/pomodoro.cjs 移植。计时的权威来源是绝对时间戳 ends_at：
+// 从 旧版服务/pomodoro.cjs 移植。计时的权威来源是绝对时间戳 ends_at：
 // 运行中按 ends_at 反算剩余秒，进程重启也能接上；渲染层轮询 tick 把到期的
 // running 自动推进到 break、break 到期回到 idle。
 use crate::db::{self, ApiError};

@@ -1,4 +1,4 @@
-// 和风天气适配层（对齐 electron/services/qweather.cjs）：
+// 和风天气适配层（对齐 旧版服务/qweather.cjs）：
 // JWT(EdDSA) 或 API Key 认证 → GeoAPI 城市查询 → v7 天气 / 空气 / 指数 / 预警。
 // 只做网络与字段映射，不写库。
 use base64::Engine as _;
@@ -14,7 +14,7 @@ use crate::net;
 const TIMEOUT_MS: u64 = 8000;
 const LEGACY_HOSTS: [&str; 3] = ["api.qweather.com", "devapi.qweather.com", "geoapi.qweather.com"];
 
-/// 缓存 token：与 Electron 一致的 15 分钟有效期
+/// 缓存 token：与 旧版一致的 15 分钟有效期
 static TOKEN_CACHE: Mutex<(String, i64)> = Mutex::new((String::new(), 0));
 
 fn now_sec() -> i64 {

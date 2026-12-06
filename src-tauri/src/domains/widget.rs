@@ -1,5 +1,5 @@
 // 桌面挂件：多窗口 + 几何落库 + 拖出主窗口的监视。
-// 与 Electron 版 electron/widget.cjs 行为对齐：同一张卡片只存在一份、最多 6 张、
+// 与 旧版 旧版/widget.cjs 行为对齐：同一张卡片只存在一份、最多 6 张、
 // 几何一律夹进显示器工作区、锁定时系统层也不给拖/拉。
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;

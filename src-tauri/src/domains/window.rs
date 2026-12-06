@@ -1,4 +1,4 @@
-// 窗口控制：与 Electron 版 window:* 行为对齐（关闭走托盘隐藏，最小化/最大化直连）。
+// 窗口控制：与 旧版 window:* 行为对齐（关闭走托盘隐藏，最小化/最大化直连）。
 use crate::db::ApiError;
 use serde_json::{json, Value};
 use tauri::{AppHandle, Manager};

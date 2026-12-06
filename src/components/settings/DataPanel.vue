@@ -152,7 +152,7 @@ async function onPick(payload: { file: { file: File | null } }) {
     const encrypted = magic.startsWith('SOMETHING-BACKUP-ENC-')
     const outdated = !encrypted && magic.includes('-ENC-')
     if (magic !== 'EFFICIENCY-BACKUP-1' && !encrypted && !outdated) throw new Error('备份文件格式不匹配')
-    if (outdated) throw new Error('这是旧版（Electron）加密备份，已不再支持；请用旧版导出明文后再导入')
+    if (outdated) throw new Error('这是旧版加密备份，已不再支持；请用旧版导出明文后再导入')
     pendingRestore.value = { text, encrypted, at: data?.at ?? null, counts: data?.counts ?? {} }
     restorePassword.value = ''
     showRestore.value = true

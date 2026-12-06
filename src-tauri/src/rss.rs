@@ -1,4 +1,4 @@
-// RSS 2.0 / Atom 的最小解析器（对齐 electron/services/feed.cjs 的 parseFeedItems）。
+// RSS 2.0 / Atom 的最小解析器（对齐 旧版服务/feed.cjs 的 parseFeedItems）。
 // 只做字符串处理，不引 XML 库，保证二进制体积不动。
 use crate::net;
 
