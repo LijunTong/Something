@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue'
-import { useMessage, useDialog, NButton, NInput, NSelect, NModal, NForm, NFormItem, NDrawer, NDrawerContent, NSpace, NTag, NCheckbox, NEmpty, NDatePicker, NAlert, NRadioGroup, NRadioButton, NPopover } from 'naive-ui'
+import { useMessage, useDialog, NButton, NInput, NSelect, NModal, NForm, NFormItem, NDrawer, NDrawerContent, NSpace, NTag, NCheckbox, NEmpty, NDatePicker, NAlert, NRadioGroup, NRadioButton, NDropdown } from 'naive-ui'
 import { useAppStore } from '@/stores/app'
 import PageHead from '@/components/PageHead.vue'
 import { call, bridge, plain } from '@/lib/ipc'
@@ -421,6 +421,17 @@ async function exportICS() {
   message.success('已导出 ICS')
 }
 
+/** 页头只留高频操作，日历分组与导出收进「更多」 */
+const moreOptions = [
+  { label: '日历分组', key: 'calendars' },
+  { label: '导出 ICS', key: 'ics' }
+]
+
+function onMore(key: string) {
+  if (key === 'calendars') showCalManage.value = true
+  else if (key === 'ics') void exportICS()
+}
+
 /**
  * 日程 → 待办：同步标题、截止时间、清单、备注、关联日程 ID。
  * 截止时间取日程开始时间，这样待办列表里能按「今天/本周」正确归类。
@@ -600,11 +611,11 @@ useRefreshOnActivate(() => load())
 
 <template>
   <div class="sc-wrap" :class="{ 'drawer-open': showDrawer }">
-  <PageHead back large :title="dayTitle">
+  <PageHead back large title="日程">
     <template #crumb><RouterLink to="/">首页</RouterLink><span class="sl">/</span><span>{{ $route.meta.title }}</span></template>
     <template #subtitle>
-      <template v-if="viewMode === 'week'">{{ dayList.length }} 个日程 · {{ dayDurationText }} · {{ nextEventText }}</template>
-      <template v-else>本月 {{ monthEvents.length }} 个日程 · 点日期看当日安排</template>
+      <template v-if="viewMode === 'week'">{{ dayTitle }} · {{ dayList.length }} 个日程 · {{ nextEventText }}</template>
+      <template v-else>{{ dayTitle }} · 本月 {{ monthEvents.length }} 个日程 · 点日期看当日安排</template>
     </template>
     <template #actions>
       <n-button size="medium" @click="goToday">今天</n-button>
@@ -612,18 +623,9 @@ useRefreshOnActivate(() => load())
         <n-radio-button value="week">周</n-radio-button>
         <n-radio-button value="month">月</n-radio-button>
       </n-radio-group>
-      <n-popover trigger="click" placement="bottom-end">
-        <template #trigger><n-button size="medium">日历</n-button></template>
-        <div class="sc-cal-pop">
-          <label v-for="c in calendars" :key="c.id" class="cal-check">
-            <n-checkbox :checked="c.visible" @update:checked="toggleCal(c)" />
-            <span class="dotc" :style="{ background: c.color }"></span>
-            <span>{{ c.name }}</span>
-          </label>
-          <n-button text size="tiny" @click="showCalManage = true">分组管理</n-button>
-        </div>
-      </n-popover>
-      <n-button size="medium" @click="exportICS">导出 ICS</n-button>
+      <n-dropdown trigger="click" :options="moreOptions" placement="bottom-end" @select="onMore">
+        <n-button size="medium">更多</n-button>
+      </n-dropdown>
       <n-button size="medium" type="primary" @click="openCreate">新建日程</n-button>
     </template>
 

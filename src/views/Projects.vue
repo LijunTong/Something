@@ -71,7 +71,8 @@ const projectStats = computed(() => {
   const archived = projects.value.filter((p) => !!p.archivedAt)
   const left = ongoing.reduce((n, p) => n + Math.max(0, p.taskCount - p.doneCount - p.canceledCount), 0)
   const avg = ongoing.length ? Math.round(ongoing.reduce((n, p) => n + p.progress, 0) / ongoing.length) : 0
-  return { ongoing: ongoing.length, archived: archived.length, left, avg }
+  const weekDone = projects.value.filter((p) => !p.archivedAt).reduce((n, p) => n + (p.weekDone ?? 0), 0)
+  return { ongoing: ongoing.length, archived: archived.length, left, avg, weekDone }
 })
 function projectStyle(p: ProjectRow): Record<string, string> | undefined {
   return p.color ? { '--c': p.color } : undefined
@@ -79,6 +80,14 @@ function projectStyle(p: ProjectRow): Record<string, string> | undefined {
 function dueShort(p: ProjectRow): string {
   if (!p.dueDate) return '未设目标日'
   return '目标 ' + p.dueDate.replace(/-/g, '/').slice(5)
+}
+/** 卡片脚注：最近更新时间，超过一天只显示天数 */
+function updatedShort(p: ProjectRow): string {
+  if (!p.updatedAt) return ''
+  const diff = Math.max(0, Date.now() - p.updatedAt)
+  if (diff < 3_600_000) return '刚刚更新'
+  if (diff < 86_400_000) return Math.floor(diff / 3_600_000) + ' 小时前更新'
+  return Math.floor(diff / 86_400_000) + ' 天前更新'
 }
 function projectMenu(p: ProjectRow): DropdownOption[] {
   const items: DropdownOption[] = [{ label: '打开详情', key: 'open' }, { label: '编辑项目', key: 'edit' }]
@@ -677,6 +686,7 @@ const subtitle = computed(() => {
     <template v-if="tab === 'projects'">
       <div class="proj-summary">
         <div class="proj-sum"><b>{{ projectStats.ongoing }}</b><span>进行中项目</span></div>
+        <div class="proj-sum"><b>{{ projectStats.weekDone }}</b><span>本周完成</span></div>
         <div class="proj-sum"><b>{{ projectStats.left }}</b><span>剩余任务</span></div>
         <div class="proj-sum"><b>{{ projectStats.avg }}%</b><span>平均进度</span></div>
       </div>
@@ -712,7 +722,8 @@ const subtitle = computed(() => {
             <span class="proj-pct">{{ p.progress }}%</span>
           </div>
           <div class="proj-item-foot">
-            <span class="proj-tasks"><b>{{ p.doneCount }}</b> / {{ p.taskCount }} 个任务完成</span>
+            <span class="proj-tasks"><b>{{ p.doneCount }}</b> 个已完成 · {{ Math.max(0, p.taskCount - p.doneCount - p.canceledCount) }} 个待办</span>
+            <span class="proj-updated">{{ updatedShort(p) }}</span>
             <button type="button" class="proj-open" @click.stop="onSelect(p)">打开项目 <span aria-hidden="true">→</span></button>
           </div>
         </article>
@@ -722,6 +733,12 @@ const subtitle = computed(() => {
           <span>新建项目</span>
           <small>从名称、目标日期与进度方式开始</small>
         </button>
+      </div>
+
+      <div v-if="!filteredProjects.length" class="proj-empty">
+        <svg class="i" width="26" height="26"><use href="#i-folder" /></svg>
+        <p>{{ projFilter === 'archived' ? '归档里还没有项目' : '还没有项目，先建一个吧' }}</p>
+        <n-button v-if="projFilter !== 'archived'" size="small" @click="openProjectCreate">新建项目</n-button>
       </div>
     </template>
 

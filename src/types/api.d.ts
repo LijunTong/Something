@@ -216,6 +216,8 @@ export interface ProjectRow {
   doneCount: number; canceledCount: number; progress: number
   /** 逾期未完成的任务数（列表与详情都带） */
   overdueCount: number
+  /** 本周完成的任务数（列表聚合） */
+  weekDone?: number
   /** 详情接口才会带上任务列表与专注统计（分钟） */
   tasks?: ProjectTaskRow[]
   focusMinutes?: number

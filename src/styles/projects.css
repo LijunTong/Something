@@ -434,7 +434,7 @@
 .proj-item-foot {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: 10px;
   margin-top: auto;
   padding-top: 8px;
   border-top: 1px solid var(--border-soft);
@@ -445,12 +445,19 @@
   font-size: var(--fs-11);
 }
 
+.proj-updated {
+  color: var(--muted-2);
+  font-size: var(--fs-11);
+  white-space: nowrap;
+}
+
 .proj-tasks b {
   color: var(--text);
   font-weight: 600;
 }
 
 .proj-open {
+  margin-left: auto;
   padding: 2px 0;
   border: 0;
   background: transparent;
@@ -490,6 +497,24 @@
 .proj-new small {
   color: var(--muted-2);
   font-size: var(--fs-11);
+}
+
+.proj-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 200px;
+  margin-top: 16px;
+  border: 1px dashed var(--border);
+  border-radius: var(--r-10);
+  color: var(--muted);
+}
+
+.proj-empty p {
+  margin: 0;
+  font-size: var(--fs-12);
 }
 
 @media (max-width: 900px) {

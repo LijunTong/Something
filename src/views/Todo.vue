@@ -4,8 +4,9 @@ import {
   useMessage, useDialog,
   NButton, NInput, NSelect, NCheckbox, NEmpty, NSpin, NAlert,
   NModal, NForm, NFormItem, NTag, NDrawer, NDrawerContent, NSpace, NTooltip, NDatePicker, NText, NPopover,
-  NTab, NTabs, NSwitch
+  NRadioGroup, NRadioButton, NDropdown, NSwitch
 } from 'naive-ui'
+import type { DropdownOption } from 'naive-ui'
 import { useRouter } from 'vue-router'
 import { useAppStore } from '@/stores/app'
 import PageHead from '@/components/PageHead.vue'
@@ -122,6 +123,37 @@ const visible = computed<TodoRow[]>(() => {
   return rows
 })
 
+/* 智能清单分段：值仍用原来的语义，「全部」是 null，「即将到期」沿用「本周」 */
+const SMART_TABS = [
+  { label: '全部', value: '' },
+  { label: '今天', value: '今天' },
+  { label: '即将到期', value: '本周' },
+  { label: '已完成', value: '已完成' }
+]
+const smartTab = computed({
+  get: () => smart.value ?? '',
+  set: (v: string) => { smart.value = (v || null) as SmartFilter | null }
+})
+
+/** 列表分组：逾期 / 今天 / 以后；组内按截止时间排 */
+const groups = computed(() => {
+  const endToday = startOfToday() + 86_399_999
+  const overdue: TodoRow[] = []
+  const today: TodoRow[] = []
+  const later: TodoRow[] = []
+  for (const t of visible.value) {
+    if (t.status !== '已完成' && t.dueAt !== null && t.dueAt < now()) overdue.push(t)
+    else if (t.dueAt !== null && t.dueAt <= endToday) today.push(t)
+    else later.push(t)
+  }
+  const byDue = (a: TodoRow, b: TodoRow) => (a.dueAt ?? Infinity) - (b.dueAt ?? Infinity)
+  return [
+    { key: 'overdue', title: '逾期', items: overdue.sort(byDue) },
+    { key: 'today', title: '今天', items: today.sort(byDue) },
+    { key: 'later', title: '以后', items: later.sort(byDue) }
+  ].filter((g) => g.items.length > 0)
+})
+
 /* ---------- 四象限视图 ---------- */
 /** 每格只取当前筛选结果里落在该象限的条目 */
 // 四象限默认展示全部未完成待办（不受清单外的视图限制），但左侧「今天 / 本周」与筛选
@@ -168,6 +200,27 @@ async function onDrop(q: Priority, ev: DragEvent) {
   if (!t || quadrantOf(t.priority) === q) return
   try {
     await store.updateTodo({ id, priority: q })
+    message.success('已移到「' + q + '」')
+  } catch (e) {
+    log.exception('todo.moveQuadrant', e)
+    message.error('移动失败：' + ((e as Error).message || '未知错误'))
+  }
+}
+
+/** 卡片菜单：拖拽之外的键盘/触屏替代 */
+function quadMenu(t: TodoRow): DropdownOption[] {
+  return QUADRANTS.map((q) => ({
+    label: q,
+    key: q,
+    disabled: quadrantOf(t.priority) === q
+  }))
+}
+
+async function onQuadMenu(t: TodoRow, key: string | number) {
+  const q = quadrantOf(String(key))
+  if (quadrantOf(t.priority) === q) return
+  try {
+    await store.updateTodo({ id: t.id, priority: q })
     message.success('已移到「' + q + '」')
   } catch (e) {
     log.exception('todo.moveQuadrant', e)
@@ -271,6 +324,9 @@ function openTask(t: TodoRow) {
 /* ---------- 批量删除 ---------- */
 const batchMode = ref(false)
 const picked = ref<Set<string>>(new Set())
+watch(view, (v) => {
+  if (v === 'quad') { batchMode.value = false; picked.value = new Set() }
+})
 
 function toggleBatch() {
   batchMode.value = !batchMode.value
@@ -609,10 +665,7 @@ async function startFocus() {
   }
 }
 
-// 两种清单可同时选中、叠加筛选；再次点击同一项则取消选中。
-function pickSmart(v: SmartFilter) {
-  smart.value = smart.value === v ? null : v
-}
+// 清单可点击选中/再点取消，和智能清单分段叠加。
 function pickList(id: string) {
   activeListId.value = activeListId.value === id ? null : id
 }
@@ -677,25 +730,9 @@ watch(activeListId, () => { void refreshPlanMeta() })
     </n-alert>
 
     <n-spin :show="loading">
-      <!-- 视图切换：列表 = 原有页面结构；四象限 = 按「重要 × 紧急」分组，可拖拽换格 -->
-      <!-- 用 n-tab 而不是空的 n-tab-pane：pane 的默认槽会盖掉 tab 文案（Tabs.mjs 里 defaultSlot 优先于 tab） -->
-      <n-tabs v-model:value="view" type="line" animated class="td-tabs">
-        <n-tab name="list" tab="列表" />
-        <n-tab name="quad" tab="四象限" />
-      </n-tabs>
       <div class="td-layout">
         <!-- 左栏：智能清单 + 我的清单 -->
         <aside class="td-side">
-          <div class="td-group">智能清单</div>
-          <a class="td-nav" :class="{ on: smart === '今天' }" href="#" @click.prevent="pickSmart('今天')">
-            <svg><use href="#i-clock"/></svg><span>今天</span><span>{{ todayCount }}</span>
-          </a>
-          <a class="td-nav" :class="{ on: smart === '本周' }" href="#" @click.prevent="pickSmart('本周')">
-            <svg><use href="#i-cal"/></svg><span>本周</span><span>{{ weekCount }}</span>
-          </a>
-          <a class="td-nav" :class="{ on: smart === '已完成' }" href="#" @click.prevent="pickSmart('已完成')">
-            <svg><use href="#i-check"/></svg><span>已完成</span><span>{{ doneCount }}</span>
-          </a>
           <div class="td-group td-group-head">
             <span>我的清单</span>
             <n-button text size="tiny" @click="showListManage = true">清单管理</n-button>
@@ -727,6 +764,13 @@ watch(activeListId, () => { void refreshPlanMeta() })
 
         <!-- 中栏：快速添加 + 筛选 + 任务列表 -->
         <section class="td-mid">
+          <div class="td-viewbar">
+            <span class="td-view-label">视图</span>
+            <n-radio-group v-model:value="view" size="small" aria-label="任务视图">
+              <n-radio-button value="list">列表</n-radio-button>
+              <n-radio-button value="quad">四象限</n-radio-button>
+            </n-radio-group>
+          </div>
           <!-- Agent 计划条：只在当前清单有 project_plan 记录时出现，纯展示，不改写入逻辑 -->
           <div v-if="planMeta" class="td-plan">
             <div class="td-plan-head">
@@ -748,6 +792,13 @@ watch(activeListId, () => { void refreshPlanMeta() })
             <n-button type="primary" :disabled="!quickTitle.trim()" @click="quickAdd">添加</n-button>
           </div>
 
+          <div class="td-smart" role="tablist" aria-label="智能清单">
+            <n-radio-group v-model:value="smartTab" size="small">
+              <n-radio-button v-for="s in SMART_TABS" :key="s.value" :value="s.value">{{ s.label }}</n-radio-button>
+            </n-radio-group>
+            <span class="td-smart-count">{{ visible.length }} 项</span>
+          </div>
+
           <template v-if="view === 'list'">
           <div class="td-filters">
             <n-button v-for="f in filters" :key="f" size="tiny" round :type="filter === f ? 'primary' : 'default'" @click="filter = f">{{ f }}</n-button>
@@ -761,8 +812,13 @@ watch(activeListId, () => { void refreshPlanMeta() })
           </div>
 
           <div class="td-list">
+            <section v-for="g in groups" :key="g.key" class="td-group-block">
+            <div class="td-group-h">
+              <span>{{ g.title }}</span>
+              <b>{{ g.items.length }}</b>
+            </div>
             <div
-              v-for="t in visible"
+              v-for="t in g.items"
               :key="t.id"
               class="td-row"
               :class="{ done: t.status === '已完成', selected: t.id === selectedId, 'focus-flash': highlightId === t.id }"
@@ -796,6 +852,7 @@ watch(activeListId, () => { void refreshPlanMeta() })
                 </div>
               </div>
             </div>
+            </section>
             <n-empty v-if="!visible.length" class="td-empty" description="这里还没有任务" />
           </div>
           </template>
@@ -804,7 +861,7 @@ watch(activeListId, () => { void refreshPlanMeta() })
           <template v-else>
             <div class="td-filters">
               <n-button v-for="f in filters" :key="f" size="tiny" round :type="filter === f ? 'primary' : 'default'" @click="filter = f">{{ f }}</n-button>
-              <n-text v-if="smart !== '已完成'" depth="3" class="td-quad-note">四象限跟着左侧智能清单与筛选一起收窄；不选「今天 / 本周」就是全部未完成待办</n-text>
+              <n-text v-if="smart !== '已完成'" depth="3" class="td-quad-note">四象限跟着智能清单与筛选一起收窄；选「全部」就是全部未完成待办</n-text>
             </div>
             <div class="td-quad">
               <div
@@ -830,13 +887,17 @@ watch(activeListId, () => { void refreshPlanMeta() })
                     draggable="true"
                     @dragstart="onDragStart(t, $event)"
                     @dragend="onDragEnd"
+                    @click="openTask(t)"
                   >
                     <div class="td-qcard-top">
                       <span class="td-check-hit" @click.stop><n-checkbox :checked="t.status === '已完成'" @update:checked="onToggle(t)" /></span>
                       <!-- 卡片是拖拽元素，Naive 的 tooltip 在拖拽过程中不会自动收起，这里用原生 title 补全被省略的标题 -->
                       <span class="td-qcard-title" :title="t.title">{{ t.title }}</span>
-                      <!-- 详情按钮悬停才出现，默认把整行宽度让给标题 -->
-                      <span class="td-qcard-action"><n-button text size="tiny" @click.stop="openTask(t)">详情</n-button></span>
+                      <span class="td-qcard-action" @click.stop>
+                        <n-dropdown trigger="click" :options="quadMenu(t)" placement="bottom-end" @select="(k: string | number) => onQuadMenu(t, k)">
+                          <n-button text size="tiny">移到</n-button>
+                        </n-dropdown>
+                      </span>
                     </div>
                     <div v-if="t.listName || t.dueAt" class="td-qcard-meta">
                       <span v-if="t.listName" class="td-qcard-chip">{{ t.listName }}</span>
@@ -848,7 +909,7 @@ watch(activeListId, () => { void refreshPlanMeta() })
                       >{{ fmtDue(t.dueAt) }}</span>
                     </div>
                   </div>
-                  <n-empty v-if="!quadTodos(q).length" size="small" description="暂时没有" />
+                  <div v-if="!quadTodos(q).length" class="td-quad-empty">拖到这里</div>
                 </div>
               </div>
             </div>

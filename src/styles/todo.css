@@ -39,7 +39,15 @@
 
 /* 中栏 */
 .td-mid { padding: 0; min-width: 0; grid-column: 1; grid-row: 1; }
+.td-viewbar { display: flex; align-items: center; gap: 10px; padding: 0 0 12px; }
+.td-view-label { color: var(--muted); font-size: var(--fs-11); }
 .td-quick { display: flex; gap: 8px; padding: 0 0 12px; }
+.td-smart { display: flex; align-items: center; gap: 12px; padding: 0 0 10px; }
+.td-smart-count { margin-left: auto; color: var(--muted-2); font-size: var(--fs-11); }
+.td-group-block { margin-top: 4px; }
+.td-group-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 2px 4px; border-top: 1px solid var(--border-soft); color: var(--muted); font-size: var(--fs-11); }
+.td-group-block:first-child .td-group-h { border-top: 0; }
+.td-group-h b { color: var(--muted-2); font-weight: 500; }
 .td-filters { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 0 10px; }
 /* 批量条：全选 + 已选条数 + 删除所选，只做排布 */
 .td-batch { display: flex; align-items: center; gap: 12px; padding: 0 0 10px; }
@@ -80,19 +88,14 @@
 .td-plan-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .td-plan-sub { display: flex; align-items: center; gap: 12px; }
 .td-plan-repo { max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* 视图切换（列表 / 四象限）：只隔开内容，不参与卡片外观 */
-.td-tabs { margin-bottom: 10px; }
-
-/* 四象限：2×2 网格，每格自己滚动，整页高度不随条目增长 */
-/* 2×2 铺满中栏可视区：每格内部滚动，整页不再为了四格而出现滚动条 */
-.td-quad { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 10px; height: calc(100vh - 330px); min-height: 360px; padding: 0 14px 14px; }
-.td-quad-cell { display: flex; flex-direction: column; min-height: 0; padding: 10px; border-radius: 10px; }
-/* 底色取自 App.vue palette() 的 --quad-*-bg：自写结构的外观出口在主题层（AGENTS 2.3），
-   这里只按象限挑哪一个变量，不写字面色值 */
-.td-quad-cell.quad-1 { background: var(--quad-1-bg); }
-.td-quad-cell.quad-2 { background: var(--quad-2-bg); }
-.td-quad-cell.quad-3 { background: var(--quad-3-bg); }
-.td-quad-cell.quad-4 { background: var(--quad-4-bg); }
+/* 四象限：2×2 网格，格内自己滚动；色只用于左上色条，不再整格铺底 */
+.td-quad { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 12px; height: calc(100vh - 388px); min-height: 336px; padding: 0 0 16px; }
+.td-quad-cell { display: flex; flex-direction: column; min-height: 0; padding: 10px; border: 1px solid var(--border); border-left-width: 3px; border-radius: 10px; background: var(--surface); }
+/* 左边色条只做语义编码：橙=立刻、主色=规划、红=委派、灰=删减 */
+.td-quad-cell.quad-1 { border-left-color: var(--accent); }
+.td-quad-cell.quad-2 { border-left-color: var(--primary); }
+.td-quad-cell.quad-3 { border-left-color: var(--danger); }
+.td-quad-cell.quad-4 { border-left-color: var(--muted-2); }
 /* 拖拽经过时的高亮：换成主色系浅底，避免额外描边属性 */
 .td-quad-cell.is-over { background: var(--primary-soft); }
 .td-quad-head { display: flex; align-items: baseline; gap: 8px; padding: 0 2px 8px; }
@@ -106,13 +109,7 @@
 @media (min-width: 1500px) { .td-quad-body { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 /* 空态在区块内垂直居中，而不是贴在顶部 */
 .td-quad-body.is-empty { display: flex; align-items: center; justify-content: center; }
-.td-qcard { display: flex; flex-direction: column; gap: 3px; padding: 7px 8px; border-radius: 8px; background: var(--surface); cursor: grab; }
-/* 卡片只用于拖拽与勾选，点开详情走右侧「详情」按钮 */
-/* 卡片底色跟随所在象限的强调色（令牌在 App.vue 的 palette() 里生成），拖拽中显示抓取手势 */
-.td-quad-cell.quad-1 .td-qcard { background: var(--quad-1-card); }
-.td-quad-cell.quad-2 .td-qcard { background: var(--quad-2-card); }
-.td-quad-cell.quad-3 .td-qcard { background: var(--quad-3-card); }
-.td-quad-cell.quad-4 .td-qcard { background: var(--quad-4-card); }
+.td-qcard { display: flex; flex-direction: column; gap: 3px; padding: 7px 8px; border: 1px solid var(--border-soft); border-radius: 8px; background: var(--surface); cursor: grab; }
 .td-qcard:active { cursor: grabbing; }
 .td-qcard.is-dragging { opacity: .45; }
 .td-qcard-top { position: relative; display: flex; align-items: center; gap: 6px; min-width: 0; }
@@ -127,12 +124,9 @@
 /* 逾期用危险色：这里没有对应的 Naive 组件可挂主题键，沿用 palette() 注入的 --danger */
 .td-qcard-overdue { color: var(--danger); }
 .td-qcard-action { position: absolute; top: 0; right: 0; bottom: 0; display: flex; align-items: center; padding-left: 6px; visibility: hidden; }
-/* 悬停才出「详情」，默认不占标题宽度；底色与所在象限的卡片一致，盖住被省略的标题尾巴 */
-.td-quad-cell.quad-1 .td-qcard-action { background: var(--quad-1-card); }
-.td-quad-cell.quad-2 .td-qcard-action { background: var(--quad-2-card); }
-.td-quad-cell.quad-3 .td-qcard-action { background: var(--quad-3-card); }
-.td-quad-cell.quad-4 .td-qcard-action { background: var(--quad-4-card); }
-.td-qcard:hover .td-qcard-action { visibility: visible; }
+/* 悬停才出「移到」，默认不占标题宽度；底色盖住被省略的标题尾巴 */
+.td-qcard:hover .td-qcard-action { visibility: visible; background: var(--surface); }
+.td-quad-empty { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; min-height: 74px; border: 1px dashed var(--border-strong); border-radius: 8px; color: var(--muted-2); font-size: var(--fs-11); }
 
 /* 详情抽屉里的「重要 / 紧急」开关行 */
 .td-quad-flags { display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex-wrap: wrap; min-width: 0; }

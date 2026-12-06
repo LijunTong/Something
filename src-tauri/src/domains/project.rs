@@ -1027,12 +1027,30 @@ fn list_projects(conn: &Connection, include_archived: bool) -> Result<Value, Api
             ),
         );
     }
+    // 本周完成数：项目卡摘要用，按完成时间落在本周一之后统计
+    let week_done_rows = db::query(
+        conn,
+        "SELECT project_id, COUNT(*) AS n FROM project_task \
+         WHERE status = '已完成' AND completed_at IS NOT NULL AND completed_at >= ? \
+         GROUP BY project_id",
+        &[json!(week_start)],
+    )?;
+    let mut week_done: std::collections::HashMap<String, i64> = std::collections::HashMap::new();
+    for row in &week_done_rows {
+        let pid = s_of(row.get("pid"));
+        if !pid.is_empty() {
+            week_done.insert(pid, db::i64v(row, "n").unwrap_or(0));
+        }
+    }
     let zero = Counts::default();
     let items: Vec<Value> = rows
         .iter()
         .map(|row| {
             let id = row.get("id").and_then(|v| v.as_str()).unwrap_or("");
             let mut item = with_counts(row, counts.get(id).unwrap_or(&zero));
+            if let Some(obj) = item.as_object_mut() {
+                obj.insert("weekDone".to_string(), json!(week_done.get(id).copied().unwrap_or(0)));
+            }
             if let (Some((week, seven, total)), Some(obj)) = (focus.get(id), item.as_object_mut()) {
                 obj.insert("focusWeek".to_string(), json!(week));
                 obj.insert("focusMinutes".to_string(), json!(seven));
