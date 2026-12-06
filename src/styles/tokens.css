@@ -1,36 +1,36 @@
 :root {
-  --bg: #f2f1ec;
-  --surface: #fbfaf7;
-  --border: #dedcd4;
-  --text: #141414;
-  --muted: #6b6b66;
-  --primary: #141414;
-  --primary-2: #2b2b28;
-  --primary-hover: #000000;
-  --primary-soft: #e6e4dd;
-  --primary-softer: #efeee9;
-  --accent: #b45309;
-  --accent-soft: #fdf3e3;
-  --accent-border: #f0d9ae;
-  --danger: #b42318;
+  --bg: #f3f1ea;
+  --surface: #faf9f4;
+  --border: #dedbd2;
+  --text: #1a1a17;
+  --muted: #6d6d66;
+  --primary: #8a5a12;
+  --primary-2: #a06a18;
+  --primary-hover: #6f490e;
+  --primary-soft: #f1e8d8;
+  --primary-softer: #f6efe2;
+  --accent: #a86100;
+  --accent-soft: #f7eddc;
+  --accent-border: #e2c79a;
+  --danger: #a8342a;
   --danger-soft: #fdf0ee;
-  --ok: #1f7a3f;
-  --ok-soft: #e7f4ec;
-  --surface-2: #ebe9e2;
-  --text-2: #3d3d3a;
-  --muted-2: #9a9a93;
-  --border-soft: #e8e6df;
-  --border-strong: #c9c7bf;
-  --on-primary: #ffffff;
-  --on-hero: #f7f6f1;
+  --ok: #3f6b52;
+  --ok-soft: #e4f1e0;
+  --surface-2: #efede5;
+  --text-2: #4a4a44;
+  --muted-2: #93938a;
+  --border-soft: #e8e5dd;
+  --border-strong: #c6c2b7;
+  --on-primary: #fffaf1;
+  --on-hero: #1a1a17;
   --overlay: rgba(20, 20, 20, .38);
-  --chip: #e9e7e0;
-  --radius-card: 12px;
-  --radius-btn: 8px;
+  --chip: #ebe9e2;
+  --radius-card: 4px;
+  --radius-btn: 4px;
   --shadow-card: 0 1px 0 rgba(20,20,20,.04);
   --shadow-hover: 0 2px 0 rgba(20,20,20,.08);
   --sidebar-w: 210px;
-  --topbar-h: 60px;
+  --topbar-h: 42px;
 
   /* P0 基础组件：间距 / 圆角 / 阴影 / 控件高度 / 动效 / 层级 */
   --sp-1: 4px;
@@ -67,14 +67,16 @@
   --dur-slow: 240ms;
   /* Windows 优先：微软雅黑；非 Windows 回退到苹方与系统无衬线 */
   --font: "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Hiragino Sans GB", system-ui, -apple-system, sans-serif;
-  /* 字号令牌以「中」档为基准，App.vue 会按设置里的 小/中/大 等比缩放 */
+  /* 字号令牌以「中」档为基准，App.vue 会按设置里的 小/中/大 等比缩放
+     中档基准（2026-12-06 可读性调整）：正文 15、次要 14、元信息 13、控件 14 */
   --fs-11: 13px;
-  --fs-12: 13px;
-  --fs-13: 14px;
-  --fs-14: 15px;
-  --fs-title: 21px;
+  --fs-12: 14px;
+  --fs-13: 15px;
+  --fs-14: 16px;
+  --fs-control: 14px;
+  --fs-title: 24px;
   --fs-page: 30px;
-  --fs-hero: 46px;
+  --fs-hero: 48px;
   --tr: 150ms cubic-bezier(.2,.8,.2,1);
 }
 

@@ -18,7 +18,7 @@
 :root {
   --font-sans: 'Noto Sans SC', 'Microsoft YaHei UI', 'Microsoft YaHei', 'PingFang SC', system-ui, sans-serif;
   --font-display: 'Space Grotesk', 'Noto Sans SC', 'Microsoft YaHei UI', system-ui, sans-serif;
-  --font-mono: 'Space Grotesk', ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  --font-mono: 'Cascadia Mono', 'Consolas', ui-monospace, 'Microsoft YaHei UI', monospace;
   --tracking-caps: .08em;
   --tracking-tight: -.02em;
   --tracking-tighter: -.035em;

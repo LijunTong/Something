@@ -11,6 +11,8 @@ import {
   NColorPicker, useMessage, useDialog
 } from 'naive-ui'
 import PageHead from '@/components/PageHead.vue'
+import AppTabs from '@/components/ui/AppTabs.vue'
+import type { TabItem } from '@/components/ui/types'
 import TaskBoard from '@/components/project/TaskBoard.vue'
 import ProjectPanel from '@/components/project/ProjectPanel.vue'
 import ProjectTaskDrawer from '@/components/project/ProjectTaskDrawer.vue'
@@ -73,6 +75,25 @@ const projectStats = computed(() => {
   const avg = ongoing.length ? Math.round(ongoing.reduce((n, p) => n + p.progress, 0) / ongoing.length) : 0
   const weekDone = projects.value.filter((p) => !p.archivedAt).reduce((n, p) => n + (p.weekDone ?? 0), 0)
   return { ongoing: ongoing.length, archived: archived.length, left, avg, weekDone }
+})
+
+/* 项目页也走同一套切换规范：视图 = line tab，状态 = pill tab */
+const VIEW_TABS: TabItem[] = [
+  { key: 'projects', label: '项目' },
+  { key: 'board', label: '看板' }
+]
+const tabView = computed({
+  get: () => tab.value,
+  set: (v: string) => { tab.value = v === 'board' ? 'board' : 'projects' }
+})
+const statusItems = computed<TabItem[]>(() => [
+  { key: 'active', label: '进行中', count: projectStats.value.ongoing },
+  { key: 'all', label: '全部', count: projects.value.length - projectStats.value.archived },
+  { key: 'archived', label: '已归档', count: projectStats.value.archived }
+])
+const projFilterTab = computed({
+  get: () => projFilter.value,
+  set: (v: string) => { projFilter.value = v === 'all' ? 'all' : v === 'archived' ? 'archived' : 'active' }
 })
 function projectStyle(p: ProjectRow): Record<string, string> | undefined {
   return p.color ? { '--c': p.color } : undefined
@@ -671,27 +692,12 @@ const subtitle = computed(() => {
       <n-button size="medium" type="primary" @click="openProjectCreate">新建项目</n-button>
     </template>
 
-    <div class="proj-topbar">
-      <div class="proj-view-seg" role="tablist" aria-label="项目视图">
-        <button type="button" :class="{ on: tab === 'projects' }" @click="tab = 'projects'">项目</button>
-        <button type="button" :class="{ on: tab === 'board' }" @click="tab = 'board'">看板</button>
-      </div>
-      <div v-if="tab === 'projects'" class="proj-status-tabs" role="tablist" aria-label="项目状态">
-        <button type="button" :class="{ on: projFilter === 'active' }" @click="projFilter = 'active'">进行中 <b>{{ projectStats.ongoing }}</b></button>
-        <button type="button" :class="{ on: projFilter === 'all' }" @click="projFilter = 'all'">全部 <b>{{ projects.length - projectStats.archived }}</b></button>
-        <button type="button" :class="{ on: projFilter === 'archived' }" @click="projFilter = 'archived'">已归档 <b>{{ projectStats.archived }}</b></button>
-      </div>
-      <span v-if="tab === 'projects'" class="proj-sort-hint">按目标日期排序</span>
+    <div class="ui-toolbar proj-topbar">
+      <AppTabs v-model="tabView" variant="line" :items="VIEW_TABS" aria-label="项目视图" />
+      <AppTabs v-if="tab === 'projects'" v-model="projFilterTab" variant="pill" :items="statusItems" aria-label="项目状态" />
     </div>
 
     <template v-if="tab === 'projects'">
-      <div class="proj-summary">
-        <div class="proj-sum"><b>{{ projectStats.ongoing }}</b><span>进行中项目</span></div>
-        <div class="proj-sum"><b>{{ projectStats.weekDone }}</b><span>本周完成</span></div>
-        <div class="proj-sum"><b>{{ projectStats.left }}</b><span>剩余任务</span></div>
-        <div class="proj-sum"><b>{{ projectStats.avg }}%</b><span>平均进度</span></div>
-      </div>
-
       <div class="proj-page-grid">
         <article
           v-for="p in filteredProjects"
@@ -729,17 +735,12 @@ const subtitle = computed(() => {
           </div>
         </article>
 
-        <button v-if="projFilter !== 'archived'" type="button" class="proj-new" @click="openProjectCreate">
-          <svg class="i" width="18" height="18"><use href="#i-plus" /></svg>
-          <span>新建项目</span>
-          <small>从名称、目标日期与进度方式开始</small>
-        </button>
       </div>
 
-      <div v-if="!filteredProjects.length" class="proj-empty">
-        <svg class="i" width="26" height="26"><use href="#i-folder" /></svg>
-        <p>{{ projFilter === 'archived' ? '归档里还没有项目' : '还没有项目，先建一个吧' }}</p>
-        <n-button v-if="projFilter !== 'archived'" size="small" @click="openProjectCreate">新建项目</n-button>
+      <div v-if="!filteredProjects.length" class="ui-empty">
+        <n-empty :description="projFilter === 'archived' ? '归档里还没有项目' : '还没有项目，先建一个吧'">
+          <n-button v-if="projFilter !== 'archived'" size="small" @click="openProjectCreate">新建项目</n-button>
+        </n-empty>
       </div>
     </template>
 

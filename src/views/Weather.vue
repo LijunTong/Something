@@ -2,11 +2,14 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import {
-  NButton, NButtonGroup, NInput, NTag, NSpin, NSkeleton, NAlert, NCard,
-  NDrawer, NDrawerContent, NEmpty, NScrollbar, NSelect, NModal,
-  NDescriptions, NDescriptionsItem, NConfigProvider, useMessage
+  NButton, NInput, NTag, NSpin, NSkeleton, NAlert, NCard,
+  NDrawer, NDrawerContent, NEmpty, NScrollbar, NModal,
+  NDescriptions, NDescriptionsItem, NConfigProvider, NDropdown, useMessage
 } from 'naive-ui'
 import PageHead from '@/components/PageHead.vue'
+import AppTabs from '@/components/ui/AppTabs.vue'
+import AppSelect from '@/components/ui/AppSelect.vue'
+import type { TabItem } from '@/components/ui/types'
 import WeatherSourcePanel from '@/components/settings/WeatherSourcePanel.vue'
 import { call, bridge, plain, hasBridge } from '@/lib/ipc'
 import { log } from '@/lib/logger'
@@ -33,6 +36,14 @@ const searched = ref(false)
 const results = ref<WeatherCitySearchResult[]>([])
 const addingId = ref('')
 const unit = ref<'C' | 'F'>('C')
+const UNIT_TABS: TabItem[] = [
+  { key: 'C', label: '°C' },
+  { key: 'F', label: '°F' }
+]
+const unitTab = computed({
+  get: () => unit.value,
+  set: (v: string) => { void setUnit(v === 'F' ? 'F' : 'C') }
+})
 /** 自动刷新频率（分钟），来自设置，默认 5 */
 const refreshMin = ref(5)
 let refreshTimer: ReturnType<typeof setInterval> | null = null
@@ -354,6 +365,16 @@ async function setUnit(u: 'C' | 'F') {
   }
 }
 
+/** 低频入口收进「更多」，页头只留城市、单位与刷新 */
+const moreOptions = [
+  { label: '多城市管理', key: 'cities' },
+  { label: '数据源设置', key: 'source' }
+]
+function onMore(key: string | number) {
+  if (key === 'cities') openDrawer()
+  else if (key === 'source') openSourceSettings()
+}
+
 /** 数据源配置留在天气页：与邮件/信息流一致，用侧边抽屉，不再跳设置 */
 function openSourceSettings() { showSource.value = true }
 function openDrawer() { showDrawer.value = true; void loadCityTemps() }
@@ -378,20 +399,19 @@ onBeforeUnmount(() => { if (refreshTimer) { clearInterval(refreshTimer); refresh
     <template #actions>
       <div class="wx-head-actions">
         <span class="hc-status"><i class="hc-dot" :class="sourceTagType === 'warning' ? 'is-warn' : sourceTagType === 'success' ? 'is-ok' : 'is-info'" />{{ sourceLabel }}</span>
-        <n-select
+        <AppSelect
           class="wx-city-select"
-          size="medium"
-          :value="currentId"
+          size="md"
+          :model-value="currentId"
           :options="cityOptions"
-          @update:value="(v: string) => switchCity(v)"
+          aria-label="选择城市"
+          @change="(v: string | number | null) => v != null && switchCity(String(v))"
         />
-        <n-button size="medium" @click="openDrawer">多城市管理</n-button>
-        <n-button size="medium" :loading="loading" @click="loadWeather(true)">刷新</n-button>
-        <n-button size="medium" quaternary @click="openSourceSettings">数据源设置</n-button>
-        <n-button-group class="wx-unit-group">
-          <n-button size="medium" :type="unit === 'C' ? 'primary' : 'default'" @click="setUnit('C')">°C</n-button>
-          <n-button size="medium" :type="unit === 'F' ? 'primary' : 'default'" @click="setUnit('F')">°F</n-button>
-        </n-button-group>
+        <AppTabs v-model="unitTab" variant="pill" :items="UNIT_TABS" aria-label="温度单位" class="wx-unit-group" />
+        <n-button size="medium" type="primary" :loading="loading" @click="loadWeather(true)">刷新</n-button>
+        <n-dropdown trigger="click" :options="moreOptions" @select="onMore">
+          <n-button size="medium">更多</n-button>
+        </n-dropdown>
       </div>
     </template>
 

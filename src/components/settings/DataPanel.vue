@@ -34,7 +34,7 @@ const freqOptions = [
 const EXPORTS: Array<{ kind: 'json' | 'ics' | 'opml' | 'eml'; label: string }> = [
   { kind: 'json', label: '导出全部数据（JSON）' },
   { kind: 'ics', label: '导出日程（ICS）' },
-  { kind: 'opml', label: '导出订阅源（OPML）' },
+  { kind: 'opml', label: '导出订阅源' },
   { kind: 'eml', label: '导出邮件（EML/MBOX）' }
 ]
 

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { NButton, NSelect, NSwitch, NTag, NEmpty, NSpin, NDropdown, useMessage } from 'naive-ui'
+import { NButton, NSwitch, NTag, NEmpty, NSpin, NDropdown, useMessage } from 'naive-ui'
+import AppSelect from '@/components/ui/AppSelect.vue'
 import type { DropdownOption } from 'naive-ui'
 import type { ProjectBoardColumn, ProjectRow, ProjectTagRow, ProjectTaskRow } from '@/types/api'
 
@@ -111,32 +112,35 @@ function colTagType(status: string): 'default' | 'info' | 'error' | 'success' {
 
 <template>
   <div class="board-wrap">
-    <div class="board-bar">
-      <n-select
-        :value="filterProject"
+    <div class="board-bar ui-toolbar">
+      <AppSelect
+        :model-value="filterProject"
         :options="projectOptions"
         placeholder="全部项目"
         clearable
-        size="small"
+        size="sm"
         class="board-filter"
-        @update:value="(v: string | null) => emit('update:filterProject', v)"
+        aria-label="按项目筛选"
+        @change="(v: string | number | null) => emit('update:filterProject', v == null ? null : String(v))"
       />
-      <n-select
+      <AppSelect
         v-if="tagOptions.length"
-        :value="filterTag"
+        :model-value="filterTag"
         :options="tagOptions"
         placeholder="全部标签"
         clearable
-        size="small"
+        size="sm"
         class="board-filter-tag"
-        @update:value="(v: string | null) => emit('update:filterTag', v)"
+        aria-label="按标签筛选"
+        @change="(v: string | number | null) => emit('update:filterTag', v == null ? null : String(v))"
       />
       <label class="board-switch">
         <n-switch :value="onlyOverdue" size="small" @update:value="(v: boolean) => emit('update:onlyOverdue', v)" />只看逾期
       </label>
       <label class="board-switch">
         <n-switch :value="allDone" size="small" @update:value="(v: boolean) => emit('update:allDone', v)" />已完成列显示全部
-      </label>    </div>
+      </label>
+    </div>
 
     <n-spin :show="loading">
       <div class="board-cols">

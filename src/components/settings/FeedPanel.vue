@@ -344,9 +344,9 @@ onMounted(load)
 
     <div class="set-actions">
       <n-upload :show-file-list="false" :default-upload="false" accept=".opml,.xml" @change="importOPML">
-        <n-button size="small" :loading="busy === 'opml'">OPML 导入</n-button>
+        <n-button size="small" :loading="busy === 'opml'">导入订阅</n-button>
       </n-upload>
-      <n-button size="small" :loading="busy === 'export'" @click="exportOPML">OPML 导出</n-button>
+      <n-button size="small" :loading="busy === 'export'" @click="exportOPML">导出订阅</n-button>
       <n-button size="small" :loading="busy === 'refresh'" @click="refreshAll">立即抓取</n-button>
     </div>
 

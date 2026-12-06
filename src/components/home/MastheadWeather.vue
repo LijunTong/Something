@@ -22,6 +22,16 @@ const iconHref = computed(() => {
   if (cond.indexOf('阴') >= 0) return '#i-cloud'
   return '#i-partly'
 })
+const feelText = computed(() => {
+  const v = data.value?.now.feel
+  if (v == null || !Number.isFinite(v)) return '—'
+  return String(unit.value === 'F' ? Math.round(v * 9 / 5 + 32) : Math.round(v)) + '°'
+})
+const humidityText = computed(() => {
+  const v = data.value?.now.humidity
+  return v == null || !Number.isFinite(v) ? '—' : Math.round(v) + '%'
+})
+const windText = computed(() => data.value?.now.wind || '—')
 
 async function load() {
   if (!hasBridge()) return
@@ -42,13 +52,26 @@ onMounted(load)
 </script>
 
 <template>
-  <button class="mh-wx" type="button" @click="router.push('/weather')">
-    <svg class="i" viewBox="0 0 24 24"><use :href="iconHref" /></svg>
-    <template v-if="data">
-      <span>{{ data.name }}</span>
-      <b>{{ temp }}°</b>
-      <span>{{ data.now.cond }}</span>
-    </template>
-    <span v-else>天气</span>
+  <button class="wx-blocks" type="button" title="打开天气" @click="router.push('/weather')">
+    <span class="wx-b">
+      <span class="k">城市</span>
+      <span class="v">{{ data ? data.name : '—' }}</span>
+    </span>
+    <span class="wx-b">
+      <span class="k">当前</span>
+      <span class="v big"><svg class="i" viewBox="0 0 24 24"><use :href="iconHref" /></svg>{{ temp }}°<small v-if="data"> {{ data.now.cond }}</small></span>
+    </span>
+    <span class="wx-b">
+      <span class="k">体感</span>
+      <span class="v">{{ feelText }}</span>
+    </span>
+    <span class="wx-b">
+      <span class="k">湿度</span>
+      <span class="v">{{ humidityText }}</span>
+    </span>
+    <span class="wx-b">
+      <span class="k">风</span>
+      <span class="v">{{ windText }}</span>
+    </span>
   </button>
 </template>

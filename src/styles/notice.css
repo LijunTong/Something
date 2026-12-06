@@ -1,9 +1,9 @@
 /* 通知中心：只写布局与刻度，颜色/字号取自主题令牌 */
 .nt-card { min-height: 420px; }
-.nt-toolbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
+.nt-toolbar { margin-bottom: 8px; }
 .nt-toolbar-end { margin-left: auto; display: flex; align-items: center; gap: 10px; }
 .nt-module.nt-module { width: 148px; flex: 0 0 auto; }
-.nt-count { color: var(--muted); font-size: var(--fs-12); font-variant-numeric: tabular-nums; }
+.nt-count { color: var(--muted); font-family: var(--font-mono); font-size: var(--fs-12); font-variant-numeric: tabular-nums; }
 
 .nt-group { display: flex; flex-direction: column; }
 .nt-group + .nt-group { margin-top: 18px; }

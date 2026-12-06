@@ -2,7 +2,7 @@
 import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue'
 import {
   NButton, NCheckbox, NInput, NSelect, NTag, NText, NAvatar, NEmpty, NSpin, NScrollbar,
-  NModal, NForm, NFormItem, NInputNumber, NDrawer, NDrawerContent, NCard, NAlert,
+  NModal, NForm, NFormItem, NInputNumber, NDrawer, NDrawerContent, NCard, NAlert, NDropdown,
   useMessage, useDialog
 } from 'naive-ui'
 import PageHead from '@/components/PageHead.vue'
@@ -496,6 +496,15 @@ async function toggleRule(r: RuleRow) {
 /** 账户管理在本页抽屉里完成：面板组件与设置页共用同一套增删改逻辑 */
 const showAccounts = ref(false)
 function openAccounts() { showAccounts.value = true }
+/** 低频账户操作收进「更多」，页头只留同步与主操作 */
+const moreOptions = [
+  { label: '收件规则', key: 'rules' },
+  { label: '账户管理', key: 'accounts' }
+]
+function onMore(key: string | number) {
+  if (key === 'rules') openRules()
+  else if (key === 'accounts') openAccounts()
+}
 
 /** 切换自动同步频率：写设置后由主进程的轮询按新值生效 */
 async function changeAutoSync(v: number) {
@@ -563,8 +572,9 @@ async function reloadAll() {
         @update:value="changeAutoSync"
       />
       <n-button size="medium" :loading="loading" @click="syncAll">同步</n-button>
-      <n-button size="medium" @click="openRules">收件规则</n-button>
-      <n-button size="medium" @click="openAccounts">账户管理</n-button>
+      <n-dropdown trigger="click" :options="moreOptions" @select="onMore">
+        <n-button size="medium">更多</n-button>
+      </n-dropdown>
       <n-button size="medium" type="primary" @click="openWebmail()">网页邮箱</n-button>
     </template>
 
@@ -746,7 +756,7 @@ async function reloadAll() {
                   {{ showRemoteImages ? '隐藏图片' : '显示图片' }}
                 </n-button>
                 <n-button size="tiny" quaternary @click="showHtml = !showHtml">
-                  {{ showHtml ? '纯文本' : 'HTML 版' }}
+                  {{ showHtml ? '纯文本' : '网页版' }}
                 </n-button>
               </div>
 

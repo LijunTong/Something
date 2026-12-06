@@ -42,6 +42,13 @@ const pct = computed(() => {
 })
 const goal = computed(() => config.value?.goal ?? 4)
 const doneCount = computed(() => stats.value?.count ?? 0)
+const todayMinutes = computed(() => stats.value?.minutes ?? 0)
+const interrupted = computed(() => stats.value?.interrupted ?? 0)
+const recentSessions = computed(() => (stats.value?.sessions ?? []).slice(-3).reverse())
+function hhmm(ts: number): string {
+  const d = new Date(ts)
+  return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0')
+}
 
 async function load() {
   if (!hasBridge()) return
@@ -179,8 +186,11 @@ onBeforeUnmount(() => { if (timer) clearInterval(timer) })
         />
         <div class="txt">
           <b>{{ mmss(remain || plannedSec) }}</b>
-          <span>{{ doneCount }}/{{ goal }}</span>
+          <span>剩余 {{ doneCount }}/{{ goal }}</span>
         </div>
+      </div>
+      <div class="b-seg" aria-hidden="true">
+        <i v-for="i in goal" :key="i" :class="{ on: i <= doneCount }" />
       </div>
       <div class="task hc-row-link" role="button" tabindex="0" :title="'当前绑定任务：' + (boundTask?.title || '未绑定任务')" @click="router.push('/pomodoro')" @keydown.enter="router.push('/pomodoro')">
         当前任务 <b>{{ boundTask?.title || '未绑定任务' }}</b>
@@ -189,6 +199,19 @@ onBeforeUnmount(() => { if (timer) clearInterval(timer) })
         <svg class="i" viewBox="0 0 24 24"><use :href="state?.phase === 'running' ? '#i-pause' : '#i-play'" /></svg>
         {{ state?.phase === 'running' ? '暂停' : state?.phase === 'paused' ? '继续' : '开始专注' }}
       </button>
+      <div class="b-stats">
+        <div><b>{{ doneCount }}</b><span>番茄</span></div>
+        <div><b>{{ todayMinutes }}</b><span>分钟</span></div>
+        <div><b>{{ interrupted }}</b><span>中断</span></div>
+        <div><b>{{ goal }}</b><span>目标</span></div>
+      </div>
+      <div v-if="recentSessions.length" class="b-log">
+        <div v-for="s in recentSessions" :key="s.id">
+          <span>{{ hhmm(s.startedAt) }}</span>
+          <span>{{ s.actualMin }} 分钟</span>
+          <b>{{ boundTask && s.taskId === boundTask.id ? boundTask.title : (s.tag || '未绑定任务') }}</b>
+        </div>
+      </div>
     </div>
 
     <div class="b-foot">

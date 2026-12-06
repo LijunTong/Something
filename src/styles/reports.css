@@ -1,5 +1,5 @@
 /* 报告页：无卡片版式，正文在左、补充与历史在右 */
-.rp-toolbar { display: flex; align-items: center; gap: 14px; padding: 2px 0 14px; border-bottom: 1px solid var(--border); }
+.rp-toolbar { gap: 12px; }
 .rp-period { margin-left: 2px; color: var(--muted); font-size: var(--fs-12); }
 .rp-toolbar-right { margin-left: auto; display: flex; gap: 8px; }
 

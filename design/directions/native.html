@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>方向 A · 原生工具</title>
+<link rel="stylesheet" href="native.css">
+</head>
+<body>
+<svg style="display:none" aria-hidden="true">
+  <symbol id="i-search" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.2"/><path d="M10.3 10.3 14 14"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.9"/><path d="M8 1.6v1.5M8 12.9v1.5M1.6 8h1.5M12.9 8h1.5M3.5 3.5l1 1M11.5 11.5l1 1M12.5 3.5l-1 1M4.5 11.5l-1 1"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.2"/><path d="M8 1.8v1.4M8 12.8v1.4M1.8 8h1.4M12.8 8h1.4M3.6 3.6l1 1M11.4 11.4l1 1M12.4 3.6l-1 1M4.6 11.4l-1 1"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3.2v9.6M3.2 8h9.6"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 16 16"><path d="M6 3.5 10.5 8 6 12.5"/></symbol>
+</svg>
+
+<div class="app">
+  <header class="titlebar" data-tauri-drag-region>
+    <div class="brand"><span class="logo">几</span>几件事</div>
+    <nav class="nav">
+      <a class="on" href="#">工作台</a><a href="#">日程</a><a href="#">待办</a><a href="#">项目</a><a href="#">信息流</a><a href="#">更多</a>
+    </nav>
+    <div class="tb-right">
+      <div class="search"><svg class="i"><use href="#i-search"/></svg>搜索<kbd>Ctrl K</kbd></div>
+      <button class="iconbtn" title="外观"><svg class="i"><use href="#i-sun"/></svg></button>
+      <button class="iconbtn" title="设置"><svg class="i"><use href="#i-gear"/></svg></button>
+      <button class="add"><svg class="i" style="width:12px;height:12px"><use href="#i-plus"/></svg>新建</button>
+    </div>
+    <div class="win"><span>−</span><span>□</span><span class="close">✕</span></div>
+  </header>
+
+  <main class="content">
+    <div class="head">
+      <div>
+        <div class="eyebrow">2026 年 12 月 6 日 · 星期日</div>
+        <h1>下午好，君闻</h1>
+        <p>今天 3 个安排，7 项待办。下一个是 15:00 的需求评审。</p>
+      </div>
+      <div class="wx">
+        <div class="place">杭州 · 多云<br>体感 <b>6°</b></div>
+        <div class="deg num">8<small>°</small></div>
+        <div class="metrics">湿度 <b>62%</b><br>西北风 <b>2 级</b></div>
+      </div>
+    </div>
+
+    <section class="board">
+      <div class="row1">
+        <div class="pane">
+          <div class="ph"><h2>今日日程</h2><span class="cnt">3 个安排</span><a class="open" href="#">打开<svg class="i" style="width:11px;height:11px"><use href="#i-arrow"/></svg></a></div>
+          <div class="pb" style="padding:0">
+            <div class="tl">
+              <div class="hr" style="top:0"><span>08:00</span></div>
+              <div class="hr" style="top:15.38%"><span>10:00</span></div>
+              <div class="hr" style="top:30.77%"><span>12:00</span></div>
+              <div class="hr" style="top:46.15%"><span>14:00</span></div>
+              <div class="hr" style="top:61.54%"><span>16:00</span></div>
+              <div class="hr" style="top:76.92%"><span>18:00</span></div>
+              <div class="hr" style="top:92.31%"><span>20:00</span></div>
+              <div class="nowline" style="top:50.77%"></div>
+              <div class="ev2 past" style="top:11.54%;height:5.77%"><b>项目周会</b></div>
+              <div class="ev2 now" style="top:53.85%;height:7.69%"><b>需求评审</b><small>3F 会议室 · 与设计组</small></div>
+              <div class="ev2" style="top:88.46%;height:7.69%"><b>健身</b><small>滨江店 · 1 小时</small></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="pane">
+          <div class="ph"><h2>待办</h2><span class="cnt">7 项 · 2 逾期</span><a class="open" href="#">打开<svg class="i" style="width:11px;height:11px"><use href="#i-arrow"/></svg></a></div>
+          <div class="pb">
+            <div class="td"><span class="box"></span><span class="t">回复客户邮件</span><span class="due">16:00</span></div>
+            <div class="td hot"><span class="box"></span><span class="t">整理本周会议纪要</span><span class="due hot">逾期 2 天</span></div>
+            <div class="td"><span class="box"></span><span class="t">确认下周发布清单</span><span class="due soon">今天</span></div>
+            <div class="td"><span class="box"></span><span class="t">读完《深度工作》第三章</span><span class="due">今晚</span></div>
+            <div class="td"><span class="box"></span><span class="t">预约体检</span><span class="due">本周</span></div>
+            <div class="td done"><span class="box done"></span><span class="t">工作站移植 · 补迁移脚本</span><span class="due">09:10</span></div>
+          </div>
+        </div>
+
+        <div class="pane">
+          <div class="ph"><h2>专注</h2><span class="cnt">第 3 轮</span></div>
+          <div class="focus">
+            <div class="timer num">18:42<small>剩余</small></div>
+            <div class="bar"><i></i></div>
+            <div class="task">工作站移植<span>今日 4 个番茄 · 104 分钟</span></div>
+            <button class="go">继续专注</button>
+            <div class="sessions"><div><span>09:20</span><span>25 分钟</span><b>工作站移植</b></div><div><span>10:05</span><span>25 分钟</span><b>工作站移植</b></div><div><span>11:10</span><span>25 分钟</span><b>官网改版</b></div></div>
+            <div class="grow"></div>
+            <div class="meta"><span>短休 5 分钟</span><span>3 / 4</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="row2">
+        <div class="pane">
+          <div class="ph"><h2>项目</h2><span class="cnt">4 进行中</span><a class="open" href="#">打开<svg class="i" style="width:11px;height:11px"><use href="#i-arrow"/></svg></a></div>
+          <div class="pb">
+            <div class="pr"><div class="line"><span>工作站移植</span><span class="pct">82%</span></div><div class="bar"><i style="width:82%"></i></div><small>18 / 22 个任务 · 12 月 20 日</small></div>
+            <div class="pr"><div class="line"><span>官网改版</span><span class="pct">62%</span></div><div class="bar"><i style="width:62%"></i></div><small>13 / 21 个任务 · 12 月 28 日</small></div>
+            <div class="pr"><div class="line"><span>数据看板</span><span class="pct">35%</span></div><div class="bar"><i style="width:35%"></i></div><small>5 / 14 个任务 · 1 月 9 日</small></div>
+          </div>
+        </div>
+
+        <div class="pane">
+          <div class="ph"><h2>信息流</h2><span class="cnt">3 未读</span><a class="open" href="#">打开<svg class="i" style="width:11px;height:11px"><use href="#i-arrow"/></svg></a></div>
+          <div class="pb">
+            <a class="it" href="#"><div class="top"><i class="dot"></i><span class="title">写代码不是瓶颈，理解才是</span></div><div class="meta"><span>少数派</span><span>8 分钟</span></div></a>
+            <a class="it" href="#"><div class="top"><i class="dot"></i><span class="title">2026 年设计工具观察</span></div><div class="meta"><span>UX Collective</span><span>12 分钟</span></div></a>
+            <a class="it" href="#"><div class="top"><i class="dot"></i><span class="title">SQLite 的并发模型</span></div><div class="meta"><span>Hacker News</span><span>6 分钟</span></div></a>
+          </div>
+        </div>
+
+        <div class="pane">
+          <div class="ph"><h2>邮件</h2><span class="cnt">5 未读</span><a class="open" href="#">打开<svg class="i" style="width:11px;height:11px"><use href="#i-arrow"/></svg></a></div>
+          <div class="pb">
+            <a class="it mail unread" href="#"><div class="top"><span class="who">林一</span><span class="sub">项目评审会议纪要</span><span class="time">14:12</span></div><div class="meta"><span>收件箱</span><span>未读</span></div></a>
+            <a class="it mail unread" href="#"><div class="top"><span class="who">Stripe</span><span class="sub">12 月账单已生成</span><span class="time">11:40</span></div><div class="meta"><span>账单</span><span>未读</span></div></a>
+            <a class="it mail" href="#"><div class="top"><span class="who">HR</span><span class="sub">年度体检预约提醒</span><span class="time">昨天</span></div><div class="meta"><span>收件箱</span><span>已读</span></div></a>
+          </div>
+        </div>
+
+        <div class="pane">
+          <div class="ph"><h2>通知</h2><span class="cnt">2 条</span><a class="open" href="#">打开<svg class="i" style="width:11px;height:11px"><use href="#i-arrow"/></svg></a></div>
+          <div class="pb">
+            <div class="it ntc"><div class="top"><span class="tag">日程</span><span class="txt">需求评审还有 40 分钟开始</span></div><div class="meta"><span>刚刚</span><span>未读</span></div></div>
+            <div class="it ntc"><div class="top"><span class="tag">数据</span><span class="txt">今日备份已完成，共 42 MB</span></div><div class="meta"><span>09:10</span><span>已读</span></div></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="statusbar"><span><i class="sync"></i>本地 SQLite · 已同步 14:32</span><span>8 个模块 · 今天 6 条更新</span><span class="sp">几件事 2.1.4</span></div>
+  </main>
+</div>
+</body>
+</html>

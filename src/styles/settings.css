@@ -103,44 +103,7 @@ p.set-muted { margin: 12px 0 0; max-width: 52em; line-height: 1.65; }
 .mcp-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .mcp-alert { margin-top: 12px; }
 
-
-/* 设置页顶部横向面板导航（无侧栏版式） */
-.set-nav {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 24px;
-  margin: 2px 0 24px;
-  padding-bottom: 10px;
-  border-bottom: 1px solid var(--border);
-}
-
-.set-nav button {
-  position: relative;
-  padding: 6px 0;
-  border: 0;
-  background: transparent;
-  color: var(--muted);
-  font-size: var(--fs-13);
-  cursor: pointer;
-}
-
-.set-nav button:hover { color: var(--text); }
-
-.set-nav button.on {
-  color: var(--text);
-  font-weight: 600;
-}
-
-.set-nav button.on::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: -11px;
-  height: 2px;
-  background: var(--primary);
-}
+/* 设置页顶部横向面板导航走 AppTabs + .ui-toolbar，页面不再自定义 */
 
 /* 外观面板：无卡片，主题用三张可视化缩略卡 */
 .ap-panel { padding: 2px 0 12px; max-width: 760px; }
@@ -151,16 +114,16 @@ p.set-muted { margin: 12px 0 0; max-width: 52em; line-height: 1.65; }
 .ap-prev { position: relative; display: block; height: 74px; overflow: hidden; border: 1px solid var(--border); border-radius: var(--r-8); background: var(--surface); }
 .ap-theme.on .ap-prev { border-color: var(--primary); box-shadow: 0 0 0 2px var(--primary-soft); }
 .ap-theme:focus-visible .ap-prev { outline: 2px solid var(--primary); outline-offset: 2px; }
-.ap-prev.is-light { background: #f2f1ec; }
-.ap-prev.is-dark { background: #0b0c0d; border-color: #34373b; }
-.ap-prev.is-auto { background: linear-gradient(100deg, #f2f1ec 0 52%, #0b0c0d 52% 100%); }
+.ap-prev.is-light { background: #f3f1ea; }
+.ap-prev.is-dark { background: #111317; border-color: #363b43; }
+.ap-prev.is-auto { background: linear-gradient(100deg, #f3f1ea 0 52%, #111317 52% 100%); }
 .ap-prev-h { position: absolute; inset: 0 0 auto; height: 18px; background: rgba(20, 20, 20, 0.06); border-bottom: 1px solid rgba(20, 20, 20, 0.1); }
 .ap-prev.is-dark .ap-prev-h { background: rgba(241, 240, 234, 0.08); border-bottom-color: rgba(241, 240, 234, 0.12); }
-.ap-prev-l { position: absolute; left: 10px; top: 28px; width: 46px; height: 4px; border-radius: 2px; background: currentColor; opacity: 0.55; color: #141414; }
-.ap-prev.is-dark .ap-prev-l { color: #f1f0ea; }
+.ap-prev-l { position: absolute; left: 10px; top: 28px; width: 46px; height: 4px; border-radius: 2px; background: currentColor; opacity: 0.55; color: #1a1a17; }
+.ap-prev.is-dark .ap-prev-l { color: #e6e3dc; }
 .ap-prev-l.short { top: 37px; width: 30px; opacity: 0.32; }
-.ap-prev-card { position: absolute; right: 10px; bottom: 9px; width: 42px; height: 26px; border-radius: 5px; background: #fbfaf7; border: 1px solid #dedcd4; }
-.ap-prev.is-dark .ap-prev-card { background: #141517; border-color: #26282b; }
+.ap-prev-card { position: absolute; right: 10px; bottom: 9px; width: 42px; height: 26px; border-radius: 5px; background: #faf9f4; border: 1px solid #dedbd2; }
+.ap-prev.is-dark .ap-prev-card { background: #1c2026; border-color: #22262c; }
 .ap-theme-label { color: var(--muted); font-size: var(--fs-12); }
 .ap-theme.on .ap-theme-label { color: var(--text); font-weight: 600; }
 @media (max-width: 720px) { .ap-themes { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } }

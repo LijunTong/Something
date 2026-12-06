@@ -103,7 +103,7 @@ fn startup_theme_is_dark(conn: &Connection) -> bool {
                 .and_then(|t| t.as_str())
                 .map(|s| s.to_string())
         })
-        .unwrap_or_else(|| "浅色".to_string());
+        .unwrap_or_else(|| "深色".to_string());
     match mode.as_str() {
         "深色" => true,
         "跟随系统" => system_prefers_dark(),
@@ -239,9 +239,9 @@ fn main() {
             // 不设时深色系统下是一层黑底、浅色系统白闪；设好后 index.html 的首帧骨架直接接上。
             if let Some(win) = app.get_webview_window("main") {
                 let bg = if boot_dark {
-                    tauri::window::Color(15, 23, 42, 255) // #0f172a 深色 --bg
+                    tauri::window::Color(17, 19, 23, 255) // #111317 深色 --bg（方向 C）
                 } else {
-                    tauri::window::Color(245, 247, 250, 255) // #f5f7fa 浅色 --bg
+                    tauri::window::Color(243, 241, 234, 255) // #f3f1ea 浅色 --bg（方向 C）
                 };
                 let _ = win.set_background_color(Some(bg));
                 // 原生右键菜单由 WebView2 宿主绘制，页面 preventDefault 关不掉；

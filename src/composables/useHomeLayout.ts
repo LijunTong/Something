@@ -4,7 +4,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useSettings } from '@/composables/useSettings'
 import { log } from '@/lib/logger'
-import { CARD_KEYS, type CardKey } from '@/composables/useHomeCards'
+import { type CardKey } from '@/composables/useHomeCards'
 import type { HomeCardLayout, HomeSetting } from '@/types/api'
 import type { LayoutItem } from 'grid-layout-plus'
 
@@ -14,12 +14,16 @@ export const GAP_PX = 16
 /** 卡片高度上限（网格行数） */
 export const MAX_H = 12
 /** 规范布局的列数（窗口变窄只收窄显示宽度，不改规范布局） */
-export const MAX_COLS = 3
+export const MAX_COLS = 4
 /** 断点：≤1180px 两列，≤860px 单列 */
 const COL_BREAK_2 = 1180
 const COL_BREAK_1 = 860
 /** 装箱搜索的最大行数，防止坏数据把循环拖死 */
 const PACK_MAX_Y = 200
+
+/** 首页网格里的卡片：天气固定在内嵌刊头，不参与拖拽，其余七张可拖可缩放 */
+export const GRID_KEYS = ['schedule', 'todo', 'pomodoro', 'project', 'feed', 'mail', 'notice'] as const
+export type GridCardKey = (typeof GRID_KEYS)[number]
 
 interface SizeSpec { w: number; h: number; minH: number }
 
@@ -31,11 +35,11 @@ export const CARD_SIZE: Record<CardKey, SizeSpec> = {
   weather: { w: 1, h: 6, minH: 5 },
   schedule: { w: 2, h: 6, minH: 5 },
   todo: { w: 1, h: 6, minH: 5 },
-  project: { w: 1, h: 6, minH: 5 },
+  project: { w: 1, h: 5, minH: 4 },
   // 番茄钟与其余卡片统一：默认 6 行，最小 5 行（内容已压到 5 行内装得下，不会再出滚动条）
   pomodoro: { w: 1, h: 6, minH: 5 },
-  feed: { w: 1, h: 6, minH: 4 },
-  mail: { w: 2, h: 6, minH: 5 },
+  feed: { w: 1, h: 5, minH: 4 },
+  mail: { w: 1, h: 5, minH: 4 },
   notice: { w: 1, h: 5, minH: 4 }
 }
 
@@ -48,9 +52,9 @@ function clamp(v: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, v))
 }
 
-/** 默认布局顺序（坐标由 packLayout 生成） */
+/** 默认布局顺序（坐标由 packLayout 生成；天气不参与网格） */
 export function defaultOrder(): { key: CardKey; w: number; h: number }[] {
-  return CARD_KEYS.map((key) => ({ key, w: CARD_SIZE[key].w, h: CARD_SIZE[key].h }))
+  return GRID_KEYS.map((key) => ({ key, w: CARD_SIZE[key].w, h: CARD_SIZE[key].h }))
 }
 
 interface Box { key: CardKey; w: number; h: number; x?: number; y?: number }
@@ -110,19 +114,24 @@ export function defaultLayout(): HomeCardLayout[] {
  * 旧版本数据只有 {key,w,h}，这里会补出坐标；越界或重叠的坐标交给 packLayout 重新落位。
  */
 export function normalizeLayout(raw: unknown): HomeCardLayout[] {
+  // 旧布局（含天气卡、3 列坐标）与新的 4 列网格不兼容：直接回到默认排版，
+  // 用户接下来的拖拽/缩放会重新落库。
+  if (Array.isArray(raw) && raw.some((it) => it && typeof it === 'object' && (it as HomeCardLayout).key === 'weather')) {
+    return defaultLayout()
+  }
   const seen = new Set<string>()
   const boxes: Box[] = []
   if (Array.isArray(raw)) {
     for (const item of raw) {
       if (!item || typeof item !== 'object') continue
       const key = (item as HomeCardLayout).key
-      if (typeof key !== 'string' || (CARD_KEYS as readonly string[]).indexOf(key) < 0) continue
+      if (typeof key !== 'string' || (GRID_KEYS as readonly string[]).indexOf(key) < 0) continue
       if (seen.has(key)) continue
       seen.add(key)
       const k = key as CardKey
       boxes.push({
         key: k,
-        // 落库的 w 上限固定 3：窗口变窄只影响显示宽度，不回写设置
+        // 落库的 w 上限固定 MAX_COLS：窗口变窄只影响显示宽度，不回写设置
         w: clamp(intOr((item as HomeCardLayout).w, CARD_SIZE[k].w), 1, MAX_COLS),
         h: clamp(intOr((item as HomeCardLayout).h, CARD_SIZE[k].h), CARD_SIZE[k].minH, MAX_H),
         x: typeof (item as HomeCardLayout).x === 'number' ? (item as HomeCardLayout).x : undefined,
@@ -130,7 +139,7 @@ export function normalizeLayout(raw: unknown): HomeCardLayout[] {
       })
     }
   }
-  for (const key of CARD_KEYS) if (!seen.has(key)) boxes.push({ key, w: CARD_SIZE[key].w, h: CARD_SIZE[key].h })
+  for (const key of GRID_KEYS) if (!seen.has(key)) boxes.push({ key, w: CARD_SIZE[key].w, h: CARD_SIZE[key].h })
   return packLayout(boxes, MAX_COLS)
 }
 

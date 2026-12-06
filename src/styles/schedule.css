@@ -111,9 +111,9 @@
 
 /* ── 石墨控制台皮肤（只覆盖外观，不动布局与交互） ───────────────────── */
 .sc-graphite {
-  min-height: calc(100vh - 50px);
-  margin: -20px -32px -28px;
-  padding: 20px 32px 28px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
   background: var(--bg);
   color: var(--text);
 }
@@ -142,7 +142,7 @@
 .sc-graphite .sc-wk { border: 0; border-left: 1px solid var(--border); border-radius: 0; background: transparent; padding: 9px 14px; }
 .sc-graphite .sc-wk:first-child { border-left: 0; }
 .sc-graphite .sc-wk:hover { background: var(--surface-2); }
-.sc-graphite .sc-wk .wd { color: var(--muted-2); font-family: var(--font-mono, ui-monospace, monospace); font-size: 11px; }
+.sc-graphite .sc-wk .wd { color: var(--muted-2); font-family: var(--font-mono, ui-monospace, monospace); font-size: var(--fs-11); }
 .sc-graphite .sc-wk b { color: var(--text); font-family: var(--font-mono, ui-monospace, monospace); font-size: 17px; }
 .sc-graphite .sc-wk .marks i { background: var(--border-strong); }
 .sc-graphite .sc-wk .marks i.on { background: var(--primary); }
@@ -163,7 +163,7 @@
 }
 .sc-graphite .sc-tl-inner { grid-template-columns: 54px minmax(0, 1fr); }
 .sc-graphite .sc-tl-labels { border-right: 1px solid var(--border); }
-.sc-graphite .sc-tl-labels time { color: var(--muted-2); font-family: var(--font-mono, ui-monospace, monospace); font-size: 11px; }
+.sc-graphite .sc-tl-labels time { color: var(--muted-2); font-family: var(--font-mono, ui-monospace, monospace); font-size: var(--fs-11); }
 .sc-graphite .sc-tl-track { background: repeating-linear-gradient(to bottom, var(--border-soft) 0 1px, transparent 1px 46px); }
 .sc-graphite .sc-tl-track::after { border-bottom: 0; }
 
@@ -178,10 +178,10 @@
   box-shadow: none;
 }
 .sc-graphite .sc-ev:hover { border-color: var(--primary); }
-.sc-graphite .sc-ev .t { width: 44px; color: var(--muted); font-size: 11px; }
-.sc-graphite .sc-ev h3 { color: var(--text); font-size: 13px; }
-.sc-graphite .sc-ev p { color: var(--muted); font-size: 12px; }
-.sc-graphite .sc-ev .st { color: var(--muted); font-size: 11px; }
+.sc-graphite .sc-ev .t { width: 44px; color: var(--muted); font-size: var(--fs-11); }
+.sc-graphite .sc-ev h3 { color: var(--text); font-size: var(--fs-12); }
+.sc-graphite .sc-ev p { color: var(--muted); font-size: var(--fs-11); }
+.sc-graphite .sc-ev .st { color: var(--muted); font-size: var(--fs-11); }
 .sc-graphite .sc-ev.next { border-left-color: var(--primary); }
 .sc-graphite .sc-ev.next .st { color: var(--primary); }
 .sc-graphite .sc-ev.on { border-color: var(--primary); border-left-color: var(--primary); background: var(--primary-soft); box-shadow: none; }
@@ -226,7 +226,7 @@
 }
 
 @media (max-width: 1100px) {
-  .sc-graphite { margin: -16px -20px -20px; padding: 16px 20px 20px; }
+  .sc-graphite { margin: 0; padding: 0; }
   .sc-graphite.drawer-open .page-head,
   .sc-graphite.drawer-open .sc-week-wrap,
   .sc-graphite.drawer-open .sc-month-layout { padding-right: 0; }
@@ -236,7 +236,7 @@
 .sc-drawer .field {
   min-height: 42px;
   border-bottom: 1px solid var(--border);
-  font-size: 12px;
+  font-size: var(--fs-11);
 }
 .sc-drawer .field .k { color: var(--muted-2); }
 .sc-drawer .field .v { color: var(--text); }

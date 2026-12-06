@@ -6,6 +6,7 @@ import { useRouter } from 'vue-router'
 import { NEmpty, NModal, NForm, NFormItem, NInput, NSpin, useMessage } from 'naive-ui'
 import { bridge, call, hasBridge } from '@/lib/ipc'
 import { log } from '@/lib/logger'
+import { useAutoRows } from '@/composables/useAutoRows'
 import type { ProjectRow } from '@/types/api'
 
 const router = useRouter()
@@ -13,14 +14,17 @@ const message = useMessage()
 const rows = ref<ProjectRow[]>([])
 const loading = ref(false)
 
-/** 已归档的不参与首页展示；按「未完成 → 进度高的优先」排，最多显示 3 条 */
+const root = ref<HTMLElement | null>(null)
+
+/** 已归档的不参与首页展示；按「未完成 → 进度高的优先」排 */
 const ongoing = computed(() =>
   rows.value
     .filter((p) => p.status !== '已完成')
     .slice()
     .sort((a, b) => b.progress - a.progress)
 )
-const list = computed(() => ongoing.value.slice(0, 3))
+const visibleRows = useAutoRows(root, { rowPx: 52, chromePx: 54, fallback: 3 })
+const list = computed(() => ongoing.value.slice(0, visibleRows.value))
 
 async function load() {
   if (!hasBridge()) return
@@ -90,7 +94,7 @@ watch(refreshTick, () => {
 </script>
 
 <template>
-  <section class="sec hc-card-project">
+  <section ref="root" class="sec hc-card-project">
     <header class="sec-h">
       <h2><svg class="i" viewBox="0 0 24 24"><use href="#i-project"/></svg>项目 <span>{{ ongoing.length }}</span></h2>
       <div class="sec-actions">

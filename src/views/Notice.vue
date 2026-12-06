@@ -5,10 +5,13 @@
 import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import {
-  NBadge, NButton, NCard, NEmpty, NPopconfirm, NRadioButton, NRadioGroup,
-  NSelect, NSpin, NTag, NText, NAlert, useMessage
+  NBadge, NButton, NCard, NEmpty, NPopconfirm,
+  NSpin, NTag, NText, NAlert, useMessage
 } from 'naive-ui'
 import PageHead from '@/components/PageHead.vue'
+import AppTabs from '@/components/ui/AppTabs.vue'
+import AppSelect from '@/components/ui/AppSelect.vue'
+import type { TabItem } from '@/components/ui/types'
 import { bridge, call, hasBridge } from '@/lib/ipc'
 import { log } from '@/lib/logger'
 import { useFocusQuery } from '@/composables/useFocusQuery'
@@ -49,6 +52,17 @@ const loading = ref(false)
 const busy = ref('')
 const onlyUnread = ref(false)
 const moduleFilter = ref('')
+const readItems = computed<TabItem[]>(() => [
+  { key: 'all', label: '全部', count: counts.value.total },
+  { key: 'unread', label: '未读', count: counts.value.unread }
+])
+const readTab = computed({
+  get: () => onlyUnread.value ? 'unread' : 'all',
+  set: (v: string) => { onlyUnread.value = v === 'unread' }
+})
+function onModuleChange(v: string | number | null) {
+  moduleFilter.value = v == null ? '' : String(v)
+}
 const hasMore = ref(false)
 let offNotify: (() => void) | null = null
 // 深链定位：仪表盘点某条提醒 → /notice?focus=<id>，落地后把该条滚到中间并临时高亮
@@ -266,13 +280,17 @@ onBeforeUnmount(() => {
     </n-alert>
 
     <section class="nt-page">
-      <div class="nt-toolbar">
-        <n-radio-group v-model:value="onlyUnread" size="small">
-          <n-radio-button :value="false">全部</n-radio-button>
-          <n-radio-button :value="true">未读</n-radio-button>
-        </n-radio-group>
-        <n-select class="nt-module" size="small" v-model:value="moduleFilter" :options="MODULE_OPTIONS" />
-        <div class="nt-toolbar-end">
+      <div class="ui-toolbar nt-toolbar">
+        <AppTabs v-model="readTab" variant="pill" :items="readItems" aria-label="通知状态" />
+        <AppSelect
+          class="nt-module"
+          size="sm"
+          :model-value="moduleFilter"
+          :options="MODULE_OPTIONS"
+          aria-label="模块筛选"
+          @change="onModuleChange"
+        />
+        <div class="ui-toolbar-end">
           <span class="nt-count">{{ items.length }} / {{ counts.total }} 条</span>
         </div>
       </div>

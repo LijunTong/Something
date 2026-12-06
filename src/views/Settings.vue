@@ -11,6 +11,8 @@ import DataPanel from '@/components/settings/DataPanel.vue'
 import ShortcutPanel from '@/components/settings/ShortcutPanel.vue'
 import AboutPanel from '@/components/settings/AboutPanel.vue'
 import McpPanel from '@/components/settings/McpPanel.vue'
+import AppTabs from '@/components/ui/AppTabs.vue'
+import type { TabItem } from '@/components/ui/types'
 import { useSettings } from '@/composables/useSettings'
 import '@/styles/settings.css'
 
@@ -26,7 +28,7 @@ const PANELS: Record<string, { label: string; comp: unknown }> = {
   network: { label: '网络与同步', comp: NetworkPanel },
   data: { label: '数据与备份', comp: DataPanel },
   shortcut: { label: '快捷键', comp: ShortcutPanel },
-  mcp: { label: 'Agent 接入', comp: McpPanel },
+  mcp: { label: '智能体接入', comp: McpPanel },
   about: { label: '关于', comp: AboutPanel }
 }
 
@@ -49,6 +51,7 @@ const MODULE_ROUTES: Record<string, string> = {
 const route = useRoute()
 const router = useRouter()
 const { load, settings } = useSettings()
+const panelTabs: TabItem[] = Object.entries(PANELS).map(([key, p]) => ({ key, label: p.label }))
 // 默认落在「外观」：设置页最常改的是主题与侧边栏
 const active = ref<string>('appearance')
 
@@ -88,18 +91,10 @@ onMounted(async () => {
       {{ currentLabel }} · 配置只保存在本机
     </template>
 
-    <!-- 横向面板切换：n-tabs 在无侧栏页头下标签渲染为空，这里用同等的文本导航（保留全部面板） -->
-    <nav class="set-nav" role="tablist" aria-label="设置面板">
-      <button
-        v-for="(p, key) in PANELS"
-        :key="key"
-        type="button"
-        role="tab"
-        :aria-selected="active === key"
-        :class="{ on: active === key }"
-        @click="active = String(key)"
-      >{{ p.label }}</button>
-    </nav>
+    <!-- 横向面板切换：与全站 views 同一套 line tab 规范 -->
+    <div class="ui-toolbar set-tabs">
+      <AppTabs v-model="active" variant="line" :items="panelTabs" aria-label="设置面板" />
+    </div>
 
     <div class="set-layout">
       <section class="set-content">
@@ -135,7 +130,7 @@ onMounted(async () => {
         </section>
         <section class="set-side-block">
           <h3>数据</h3>
-          <p class="set-side-note">配置与业务数据都保存在本机 SQLite，不经过云端。修改会即时写入，无需手动保存。</p>
+          <p class="set-side-note">配置与业务数据都保存在本机数据库，不经过云端。修改会即时写入，无需手动保存。</p>
         </section>
         <p class="set-side-foot">设置只影响当前设备。</p>
       </aside>

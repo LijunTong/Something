@@ -6,12 +6,14 @@ import { NEmpty, NSpin, useMessage } from 'naive-ui'
 import { useRouter } from 'vue-router'
 import { call, bridge, hasBridge } from '@/lib/ipc'
 import { log } from '@/lib/logger'
+import { useAutoRows } from '@/composables/useAutoRows'
 import type { NotificationItem } from '@/types/api'
 
 const message = useMessage()
 const router = useRouter()
 const items = ref<NotificationItem[]>([])
 const loading = ref(false)
+const root = ref<HTMLElement | null>(null)
 const marking = ref(false)
 
 const ICONS: Record<string, string> = {
@@ -22,7 +24,8 @@ const ICONS: Record<string, string> = {
 function asRows(v: unknown): NotificationItem[] {
   return Array.isArray(v) ? (v as NotificationItem[]) : []
 }
-const list = computed(() => asRows(items.value).slice(0, 5))
+const visibleRows = useAutoRows(root, { rowPx: 38, chromePx: 54, fallback: 5 })
+const list = computed(() => asRows(items.value).slice(0, visibleRows.value))
 const unread = computed(() => asRows(items.value).filter((i) => !i.read).length)
 
 function onMenu(key: string) {
@@ -81,7 +84,7 @@ function dotClass(moduleName: string): string {
 </script>
 
 <template>
-  <section class="sec hc-card-notice">
+  <section ref="root" class="sec hc-card-notice">
     <header class="sec-h">
       <h2><svg class="i" viewBox="0 0 24 24"><use href="#i-bell"/></svg>通知 <span>{{ unread }}</span></h2>
       <div class="sec-actions">

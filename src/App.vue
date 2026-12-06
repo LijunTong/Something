@@ -6,7 +6,7 @@ import { useAppStore } from '@/stores/app'
 import UpdateCenter from '@/components/UpdateCenter.vue'
 import Shell from '@/components/Shell.vue'
 import AppToastHost from '@/components/ui/AppToastHost.vue'
-import { blendColor, buildOverrides, mixColor } from '@/theme/naive'
+import { blendColor, buildOverrides, fontSizes, mixColor } from '@/theme/naive'
 import { graphiteLightTheme, graphiteTheme } from '@/theme/graphite'
 
 const store = useAppStore()
@@ -51,11 +51,28 @@ function systemPrefersDark(): boolean {
 }
 const isDark = computed(() => store.themeMode === '深色' || (store.themeMode === '跟随系统' && systemPrefersDark()))
 const accent = computed(() => {
-  const a = store.settings?.appearance?.accent || '#141414'
-  // 旧默认铁锈红迁移到设计系统墨黑；用户显式选过的其他颜色保持。
-  return a === '#c4441d' ? '#141414' : a
+  const a = store.settings?.appearance?.accent || '#d2a24c'
+  // 旧默认（铁锈红 / 墨黑）迁移到方向 C 的琥珀；用户显式选过的其他颜色保持。
+  return a === '#c4441d' || a === '#141414' ? '#d2a24c' : a
 })
 const overrides = computed(() => buildOverrides(store.themeMode, store.fontMode, isDark.value, accent.value))
+
+/** 石墨页固定皮肤不经过 buildOverrides，但字号档位仍要作用到 Naive 控件 */
+const graphiteOverrides = computed(() => {
+  const base = isDark.value ? graphiteTheme : graphiteLightTheme
+  const fs = fontSizes[store.fontMode] ?? '15px'
+  const n = Number.parseFloat(fs) || 15
+  return {
+    ...base,
+    common: {
+      ...base.common,
+      fontSize: fs,
+      fontSizeSmall: Math.max(12, n - 1) + 'px',
+      fontSizeMedium: fs,
+      fontSizeLarge: (n + 1) + 'px'
+    }
+  }
+})
 
 // 石墨控制台页面固定深色皮肤：顶栏、浮层、页面变量一起切，避免只黑一半
 const route = useRoute()
@@ -66,9 +83,10 @@ const isGraphite = computed(() => GRAPHITE_PATHS.includes(route.path))
 // 字号三档：Naive 组件由 common.fontSize 控制，页面排版用的是 tokens.css 的 --fs-* 令牌，
 // 这里把令牌按比例同步缩放，保证「小/中/大」对整页正文同样生效（令牌值仍由主题层给出）。
 // 「中」为默认档：正文 14px。小/大按同一比例缩放，保证任何页面都不会出现局部字号不跟手
-const FONT_SCALE: Record<'小' | '中' | '大', number> = { 小: 0.93, 中: 1, 大: 1.07 }
+const FONT_SCALE: Record<'小' | '中' | '大', number> = { 小: 0.92, 中: 1, 大: 1.1 }
 const BASE_TOKENS: Record<string, number> = {
-  '--fs-11': 13, '--fs-12': 13, '--fs-13': 14, '--fs-14': 15, '--fs-title': 21, '--fs-page': 30, '--fs-hero': 46
+  '--fs-11': 13, '--fs-12': 14, '--fs-13': 15, '--fs-14': 16, '--fs-control': 14,
+  '--fs-title': 24, '--fs-page': 30, '--fs-hero': 48
 }
 
 /**
@@ -204,99 +222,99 @@ function editorialPalette(dark: boolean, accent: string): Record<string, string>
 function graphitePalette(dark: boolean): Record<string, string> {
   if (!dark) {
     return {
-      '--bg': '#f2f1ec',
-      '--surface': '#fbfaf7',
-      '--surface-2': '#eae8e1',
-      '--surface-3': '#e0ddd4',
-      '--border': '#d9d6cc',
-      '--border-soft': '#e6e3da',
-      '--border-strong': '#c2beb2',
-      '--text': '#17181a',
-      '--text-2': '#4a4c4f',
-      '--muted': '#6e7176',
-      '--muted-2': '#94969a',
-      '--faint': '#a9aba9',
-      '--primary': '#4d6b00',
-      '--primary-2': '#65850a',
-      '--primary-hover': '#3f5900',
-      '--primary-soft': 'rgba(77,107,0,.12)',
-      '--primary-softer': 'rgba(77,107,0,.06)',
-      '--on-primary': '#f7ffe6',
-      '--hero-from': '#dfe8c4',
-      '--hero-to': '#cdd9a6',
-      '--on-hero': '#17181a',
-      '--accent': '#a35f00',
-      '--accent-soft': '#f8eeda',
+      '--bg': '#f3f1ea',
+      '--surface': '#faf9f4',
+      '--surface-2': '#efede5',
+      '--surface-3': '#e6e3da',
+      '--border': '#dedbd2',
+      '--border-soft': '#e8e5dd',
+      '--border-strong': '#c6c2b7',
+      '--text': '#1a1a17',
+      '--text-2': '#4a4a44',
+      '--muted': '#6d6d66',
+      '--muted-2': '#93938a',
+      '--faint': '#a5a59b',
+      '--primary': '#8a5a12',
+      '--primary-2': '#a06a18',
+      '--primary-hover': '#6f490e',
+      '--primary-soft': 'rgba(138,90,18,.13)',
+      '--primary-softer': 'rgba(138,90,18,.06)',
+      '--on-primary': '#fffaf1',
+      '--hero-from': '#efe3ce',
+      '--hero-to': '#e3d2b4',
+      '--on-hero': '#1a1a17',
+      '--accent': '#a86100',
+      '--accent-soft': '#f7eddc',
       '--accent-border': '#e2c79a',
-      '--danger': '#b42318',
-      '--ok': '#2f7a2f',
+      '--danger': '#a8342a',
+      '--ok': '#3f6b52',
       '--ok-soft': '#e4f1e0',
       '--chip': '#ebe9e2',
-      '--quad-1-bg': '#f6f5f0',
-      '--quad-2-bg': '#f6f5f0',
-      '--quad-3-bg': '#f6f5f0',
-      '--quad-4-bg': '#f6f5f0',
-      '--quad-1-card': '#fbfaf7',
-      '--quad-2-card': '#fbfaf7',
-      '--quad-3-card': '#fbfaf7',
-      '--quad-4-card': '#fbfaf7',
+      '--quad-1-bg': '#f6f4ee',
+      '--quad-2-bg': '#f6f4ee',
+      '--quad-3-bg': '#f6f4ee',
+      '--quad-4-bg': '#f6f4ee',
+      '--quad-1-card': '#faf9f4',
+      '--quad-2-card': '#faf9f4',
+      '--quad-3-card': '#faf9f4',
+      '--quad-4-card': '#faf9f4',
       '--shadow-card': '0 1px 2px rgba(0,0,0,.05)',
       '--shadow-hover': '0 2px 8px rgba(0,0,0,.08)',
       '--overlay': 'rgba(23,24,26,.35)',
       '--brand-plate': '#ffffff',
-      '--brand-shadow-1': '#dfe8c4',
-      '--brand-shadow-2': '#d2dfb8',
+      '--brand-shadow-1': '#efe3ce',
+      '--brand-shadow-2': '#e3d2b4',
       '--toast-bg': '#1c1e1c',
       '--toast-text': '#f4f4ee',
-      '--focus-bg': '#f4f8e8'
+      '--focus-bg': '#f8f2e6'
     }
   }
   return {
-    '--bg': '#0a0b0d',
-    '--surface': '#121417',
-    '--surface-2': '#171a1f',
-    '--surface-3': '#1c2026',
-    '--border': '#23272d',
-    '--border-soft': '#1e2228',
-    '--border-strong': '#343a43',
-    '--text': '#e9ebee',
-    '--text-2': '#c2c8d0',
-    '--muted': '#a2a9b3',
-    '--muted-2': '#828a95',
-    '--faint': '#6f7780',
-    '--primary': '#c9f75a',
-    '--primary-2': '#d8ff7a',
-    '--primary-hover': '#b6e34a',
-    '--primary-soft': 'rgba(201,247,90,.12)',
-    '--primary-softer': 'rgba(201,247,90,.06)',
-    '--on-primary': '#0b0d07',
-    '--hero-from': '#1a2012',
-    '--hero-to': '#10130c',
-    '--on-hero': '#ffffff',
-    '--accent': '#f5b544',
-    '--accent-soft': '#2a2010',
-    '--accent-border': '#5a421a',
-    '--danger': '#ff7a6b',
-    '--ok': '#8ee06a',
-    '--ok-soft': '#17240f',
+    '--bg': '#111317',
+    '--surface': '#171a1f',
+    '--surface-2': '#1c2026',
+    '--surface-3': '#22262c',
+    '--border': '#22262c',
+    '--border-soft': '#1e2127',
+    '--border-strong': '#363b43',
+    '--text': '#e6e3dc',
+    '--text-2': '#c9c6bf',
+    '--muted': '#9a9b95',
+    '--muted-2': '#7f827d',
+    '--faint': '#6d706b',
+    '--primary': '#d2a24c',
+    '--primary-2': '#e0b45f',
+    '--primary-hover': '#b8873b',
+    '--primary-soft': 'rgba(210,162,76,.14)',
+    '--primary-softer': 'rgba(210,162,76,.07)',
+    '--on-primary': '#171410',
+    '--hero-from': '#241f16',
+    '--hero-to': '#15130f',
+    '--on-hero': '#efe6d4',
+    '--accent': '#d2a24c',
+    '--accent-soft': '#2a2317',
+    '--accent-border': '#5a4620',
+    '--danger': '#d47a6b',
+    '--ok': '#7fa98b',
+    '--ok-soft': '#1a241e',
     '--chip': '#1c2026',
     '--quad-1-bg': '#171a1f',
     '--quad-2-bg': '#171a1f',
     '--quad-3-bg': '#171a1f',
     '--quad-4-bg': '#171a1f',
-    '--quad-1-card': '#121417',
-    '--quad-2-card': '#121417',
-    '--quad-3-card': '#121417',
-    '--quad-4-card': '#121417',
+    '--quad-1-card': '#171a1f',
+    '--quad-2-card': '#171a1f',
+    '--quad-3-card': '#171a1f',
+    '--quad-4-card': '#171a1f',
     '--shadow-card': 'none',
     '--shadow-hover': 'none',
-    '--overlay': 'rgba(0,0,0,.62)',
-    '--brand-plate': '#171a1f',
-    '--brand-shadow-1': '#1a2012',
-    '--brand-shadow-2': '#141a0d',
-    '--toast-bg': '#171a1f',
-    '--toast-text': '#e9ebee',
-    '--focus-bg': '#141a0d'
+    '--overlay': 'rgba(5,6,8,.62)',
+    '--brand-plate': '#1c2026',
+    '--brand-shadow-1': '#241f16',
+    '--brand-shadow-2': '#1a1610',
+    '--toast-bg': '#1c2026',
+    '--toast-text': '#e6e3dc',
+    '--focus-bg': '#1b1710'
   }
 }
 
@@ -310,8 +328,8 @@ const rootVars = computed(() => {
   const scale = FONT_SCALE[store.fontMode] ?? 1
   const vars: Record<string, string> = {
     ...(isGraphite.value ? graphitePalette(isDark.value) : editorialPalette(isDark.value, accent.value)),
-    '--app-primary': isGraphite.value ? (isDark.value ? '#c9f75a' : '#4d6b00') : overrides.value.common?.primaryColor || accent.value,
-    '--app-primary-soft': isGraphite.value ? (isDark.value ? '#d8ff7a' : '#65850a') : overrides.value.common?.primaryColorHover || '#14b8a6'
+    '--app-primary': isGraphite.value ? (isDark.value ? '#d2a24c' : '#8a5a12') : overrides.value.common?.primaryColor || accent.value,
+    '--app-primary-soft': isGraphite.value ? (isDark.value ? '#e0b45f' : '#a06a18') : overrides.value.common?.primaryColorHover || '#14b8a6'
   }
   for (const key of Object.keys(BASE_TOKENS)) {
     vars[key] = (BASE_TOKENS[key] * scale).toFixed(1).replace(/\.0$/, '') + 'px'
@@ -344,7 +362,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div style="display:contents">
-  <n-config-provider :theme="isDark ? darkTheme : null" :theme-overrides="isGraphite ? (isDark ? graphiteTheme : graphiteLightTheme) : overrides" :locale="zhCN" :date-locale="dateZhCN">
+  <n-config-provider :theme="isDark ? darkTheme : null" :theme-overrides="isGraphite ? graphiteOverrides : overrides" :locale="zhCN" :date-locale="dateZhCN">
     <n-loading-bar-provider>
       <n-dialog-provider>
         <n-notification-provider>

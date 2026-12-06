@@ -70,15 +70,15 @@ function onKeydown(event: KeyboardEvent, index: number) {
   align-items: center;
   gap: 6px;
   flex: 0 0 auto;
-  min-height: 32px;
-  padding: 0 10px;
+  min-height: 34px;
+  padding: 0 12px;
   border: 0;
   border-bottom: 2px solid transparent;
   border-radius: 0;
   background: transparent;
   color: var(--muted);
   font: inherit;
-  font-size: var(--fs-12);
+  font-size: var(--fs-control, 14px);
   font-weight: 500;
   cursor: pointer;
   transition: color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease);
@@ -86,21 +86,33 @@ function onKeydown(event: KeyboardEvent, index: number) {
 .ui-tab:hover:not(:disabled) { color: var(--text); }
 .ui-tab.is-active { color: var(--primary); border-bottom-color: var(--primary); font-weight: 600; }
 .ui-tab:disabled { cursor: not-allowed; opacity: .45; }
-.ui-tab:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; border-radius: var(--r-sm); }
+.ui-tab:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; border-radius: 2px; }
 .ui-tab-count {
   display: inline-grid;
   place-items: center;
-  min-width: 17px;
-  height: 17px;
+  min-width: 18px;
+  height: 18px;
   padding: 0 4px;
-  border-radius: var(--r-full);
+  border-radius: 2px;
   background: var(--surface-2);
   color: var(--muted);
-  font-size: var(--fs-11);
-  line-height: 17px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-11, 13px);
+  line-height: 18px;
 }
-.ui-tab.is-active .ui-tab-count { background: var(--primary-soft); color: var(--primary-hover); }
-.ui-tabs.is-pill { gap: 4px; padding: 3px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface-2); }
-.ui-tabs.is-pill .ui-tab { min-height: 26px; padding: 0 10px; border: 0; border-radius: var(--r-sm); }
-.ui-tabs.is-pill .ui-tab.is-active { background: var(--surface); color: var(--primary); box-shadow: var(--shadow-1); }
+.ui-tab.is-active .ui-tab-count { background: var(--primary-soft); color: var(--primary); }
+
+/* 状态 / 筛选：紧凑方角，选中用主色浅底，不抢视图 tab 的主次 */
+.ui-tabs.is-pill { gap: 2px; padding: 0; border: 0; background: transparent; }
+.ui-tabs.is-pill .ui-tab {
+  min-height: 30px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 2px;
+  font-size: var(--fs-11, 13px);
+}
+.ui-tabs.is-pill .ui-tab:hover:not(:disabled) { background: var(--surface-2); }
+.ui-tabs.is-pill .ui-tab.is-active { background: var(--primary-soft); color: var(--primary); box-shadow: none; }
+.ui-tabs.is-pill .ui-tab-count { background: transparent; }
+.ui-tabs.is-pill .ui-tab.is-active .ui-tab-count { background: transparent; color: var(--primary); }
 </style>

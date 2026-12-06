@@ -51,3 +51,4 @@ release/
 src-tauri/target/
 
 .probe/
+.superpowers/

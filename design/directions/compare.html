@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>Something · 三套 UI 方向</title>
+<style>
+  :root{--ink:#ece9e2;--muted:#9b988f;--line:#33322e;--bg:#161615;}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--ink);font-family:"Noto Sans SC","Microsoft YaHei UI",sans-serif;-webkit-font-smoothing:antialiased;padding:34px 30px 50px}
+  header{display:flex;align-items:flex-end;gap:18px;border-bottom:1px solid var(--line);padding-bottom:18px;margin-bottom:26px}
+  h1{font-size:22px;font-weight:600;letter-spacing:-.02em}
+  header p{margin-left:auto;font-size:11px;color:var(--muted);line-height:1.7;text-align:right}
+  figure{margin-bottom:34px}
+  .cap{display:flex;align-items:baseline;gap:12px;margin-bottom:8px}
+  .no{font:10px "Cascadia Mono",monospace;letter-spacing:.16em;color:var(--muted)}
+  .cap h2{font-size:15px;font-weight:600}
+  .cap .tag{font:9.5px "Cascadia Mono",monospace;letter-spacing:.08em;color:var(--muted);border:1px solid var(--line);padding:2px 6px}
+  .cap p{margin-left:auto;font-size:11.5px;color:var(--muted)}
+  .chips{display:flex;gap:5px;margin-left:14px}
+  .chips i{width:12px;height:12px;border-radius:2px;display:block;border:1px solid rgba(255,255,255,.14)}
+  img{display:block;width:1180px;height:737.5px;border:1px solid var(--line);background:#000}
+  footer{font:10px "Cascadia Mono",monospace;letter-spacing:.08em;color:var(--muted);border-top:1px solid var(--line);padding-top:12px;display:flex}
+  footer span:last-child{margin-left:auto}
+</style>
+</head>
+<body>
+<header>
+  <h1>Something · 三套界面方向</h1>
+  <p>同一份数据 · 1440×900 · 首页工作台<br>先选气质，再谈逐页落地</p>
+</header>
+
+<figure>
+  <div class="cap"><span class="no">A</span><h2>原生工具</h2><span class="tag">NATIVE / LIGHT</span>
+    <div class="chips"><i style="background:#f2f2ef"></i><i style="background:#2f5d50"></i><i style="background:#a8342a"></i></div>
+    <p>像 Windows 自带软件：单一面板、细分割线、没有悬浮卡片</p></div>
+  <img src="shots/native.png" alt="原生工具方向">
+</figure>
+
+<figure>
+  <div class="cap"><span class="no">B</span><h2>纸页手帐</h2><span class="tag">PAPER / LIGHT</span>
+    <div class="chips"><i style="background:#f6f2e8"></i><i style="background:#31544a"></i><i style="background:#a9772e"></i></div>
+    <p>暖纸、宋体标题、衬线数字；靠留白和细线分区，不用卡片盒子</p></div>
+  <img src="shots/paper.png" alt="纸页手帐方向">
+</figure>
+
+<figure>
+  <div class="cap"><span class="no">C</span><h2>深色仪表</h2><span class="tag">INSTRUMENT / DARK</span>
+    <div class="chips"><i style="background:#171a1f"></i><i style="background:#d2a24c"></i><i style="background:#d47a6b"></i></div>
+    <p>低饱和石墨 + 琥珀；共享边框的仪表格、等宽数字，不用霓虹和渐变</p></div>
+  <img src="shots/dark.png" alt="深色仪表方向">
+</figure>
+
+<footer><span>SOMETHING · UI DIRECTIONS · 2026.12.06</span><span>全尺寸原图见 design/directions/shots/</span></footer>
+</body>
+</html>

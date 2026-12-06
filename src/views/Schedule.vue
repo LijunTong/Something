@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue'
-import { useMessage, useDialog, NButton, NInput, NSelect, NModal, NForm, NFormItem, NDrawer, NDrawerContent, NSpace, NTag, NCheckbox, NEmpty, NDatePicker, NAlert, NRadioGroup, NRadioButton, NDropdown } from 'naive-ui'
+import { useMessage, useDialog, NButton, NInput, NSelect, NModal, NForm, NFormItem, NDrawer, NDrawerContent, NSpace, NTag, NCheckbox, NEmpty, NDatePicker, NAlert, NDropdown } from 'naive-ui'
 import { useAppStore } from '@/stores/app'
 import PageHead from '@/components/PageHead.vue'
+import AppTabs from '@/components/ui/AppTabs.vue'
+import type { TabItem } from '@/components/ui/types'
 import { call, bridge, plain } from '@/lib/ipc'
 import { log } from '@/lib/logger'
 import { useFocusQuery } from '@/composables/useFocusQuery'
@@ -485,6 +487,14 @@ const dayList = computed(() => eventsOfDay(new Date(calValue.value).getFullYear(
 
 /* —— 周视图：设计稿 page-schedule 的「周条 + 当日时间轴」—— */
 const viewMode = ref<'week' | 'month'>('week')
+const VIEW_MODE_TABS: TabItem[] = [
+  { key: 'week', label: '周' },
+  { key: 'month', label: '月' }
+]
+const viewModeTab = computed({
+  get: () => viewMode.value,
+  set: (v: string) => { viewMode.value = v === 'month' ? 'month' : 'week' }
+})
 // 切到月视图时收起详情抽屉：月网格需要整宽，否则列被 424px 抽屉压窄、事件条截断
 watch(viewMode, () => { showDrawer.value = false })
 const ROW_H = 46
@@ -624,10 +634,7 @@ useRefreshOnActivate(() => load())
     </template>
     <template #actions>
       <n-button size="medium" @click="goToday">今天</n-button>
-      <n-radio-group v-model:value="viewMode" size="medium">
-        <n-radio-button value="week">周</n-radio-button>
-        <n-radio-button value="month">月</n-radio-button>
-      </n-radio-group>
+      <AppTabs v-model="viewModeTab" variant="line" :items="VIEW_MODE_TABS" aria-label="日程视图" />
       <n-dropdown trigger="click" :options="moreOptions" placement="bottom-end" @select="onMore">
         <n-button size="medium">更多</n-button>
       </n-dropdown>
@@ -776,7 +783,7 @@ useRefreshOnActivate(() => load())
       </aside>
     </div>
 
-    <n-drawer v-model:show="showDrawer" class="sc-drawer" :width="424" :mask="false" placement="right" :style="{ top: '50px', height: 'calc(100vh - 50px)' }">
+    <n-drawer v-model:show="showDrawer" class="sc-drawer" :width="424" :mask="false" placement="right" :style="{ top: 'var(--topbar-h)', height: 'calc(100vh - var(--topbar-h))' }">
       <n-drawer-content v-if="selected" :title="selected.title" closable :native-scrollbar="false">
         <div>
           <div class="field"><span class="k">时间</span><span class="v">{{ fmtDateFull(selected) }} {{ fmtRange(selected) }}</span></div>

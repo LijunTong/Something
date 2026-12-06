@@ -6,11 +6,13 @@ import HomeCardMenu from '@/components/home/HomeCardMenu.vue'
 import { NEmpty, NSpin, NButton, useMessage } from 'naive-ui'
 import { call, bridge, hasBridge } from '@/lib/ipc'
 import { log } from '@/lib/logger'
+import { useAutoRows } from '@/composables/useAutoRows'
 import type { MailAccount, MailRow } from '@/types/api'
 
 const router = useRouter()
 const message = useMessage()
 const rows = ref<MailRow[]>([])
+const root = ref<HTMLElement | null>(null)
 const accounts = ref<MailAccount[]>([])
 /** 与邮件页口径一致：只统计已启用的账户（停用账户不该算进「N 个账户」）。 */
 const enabledCount = computed(() => accounts.value.filter((a) => a.enabled !== false).length)
@@ -36,9 +38,10 @@ function initial(m: MailRow): string {
   return s.slice(0, 1).toUpperCase()
 }
 
+const visibleRows = useAutoRows(root, { rowPx: 38, chromePx: 54, fallback: 3 })
 const list = computed(() => {
   const sorted = [...rows.value].sort((a, b) => Number(b.important) - Number(a.important) || (b.sentAt || 0) - (a.sentAt || 0))
-  return sorted.slice(0, 3)
+  return sorted.slice(0, visibleRows.value)
 })
 // 未读口径与邮件页左栏完全一致：只数收件箱（kind = 'inbox'）里本机库里 read = 0 的邮件，
 // 既不放草稿箱/垃圾箱的未读，也不看服务器的 FLAGS —— 本地读过的就在这里少一封。
@@ -103,7 +106,7 @@ watch(refreshTick, () => { void load() })
 </script>
 
 <template>
-  <section class="sec hc-card-mail">
+  <section ref="root" class="sec hc-card-mail">
     <header class="sec-h">
       <h2><svg class="i" viewBox="0 0 24 24"><use href="#i-mail"/></svg>邮件 <span>{{ unread }}</span></h2>
       <div class="sec-actions">

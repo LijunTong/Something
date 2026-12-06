@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>方向 C · 深色仪表</title>
+<link rel="stylesheet" href="dark.css">
+</head>
+<body>
+<svg style="display:none" aria-hidden="true">
+  <symbol id="i-search" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.2"/><path d="M10.3 10.3 14 14"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.9"/><path d="M8 1.6v1.5M8 12.9v1.5M1.6 8h1.5M12.9 8h1.5M3.5 3.5l1 1M11.5 11.5l1 1M12.5 3.5l-1 1M4.5 11.5l-1 1"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.2"/><path d="M8 1.8v1.4M8 12.8v1.4M1.8 8h1.4M12.8 8h1.4M3.6 3.6l1 1M11.4 11.4l1 1M12.4 3.6l-1 1M4.6 11.4l-1 1"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3.2v9.6M3.2 8h9.6"/></symbol>
+</svg>
+
+<div class="app">
+  <header class="titlebar">
+    <div class="brand"><span class="logo">几</span>几件事<span class="local">LOCAL</span></div>
+    <nav class="nav"><a class="on" href="#">工作台</a><a href="#">日程</a><a href="#">待办</a><a href="#">项目</a><a href="#">信息流</a><a href="#">更多</a></nav>
+    <div class="top-r">
+      <div class="sync"><i></i>SYNC 14:32</div>
+      <button class="iconbtn" title="搜索"><svg class="i"><use href="#i-search"/></svg></button>
+      <button class="iconbtn" title="外观"><svg class="i"><use href="#i-sun"/></svg></button>
+      <button class="iconbtn" title="设置"><svg class="i"><use href="#i-gear"/></svg></button>
+      <button class="add"><svg class="i" style="width:10px;height:10px"><use href="#i-plus"/></svg>NEW</button>
+    </div>
+    <div class="win"><span>−</span><span>□</span><span class="close">✕</span></div>
+  </header>
+
+  <section class="hd">
+    <div class="clock">14:36</div>
+    <div class="meta">
+      <div class="date">2026.12.06 · Sunday</div>
+      <h1>下午好，君闻</h1>
+      <p><b>3</b> 个日程 · <b>7</b> 项待办 · 下一个 <b>15:00</b> 需求评审</p>
+    </div>
+    <div class="wx">
+      <div class="b"><div class="k">CITY</div><div class="v">杭州</div></div>
+      <div class="b"><div class="k">NOW</div><div class="v big">8°<small> 多云</small></div></div>
+      <div class="b"><div class="k">FEELS</div><div class="v">6°</div></div>
+      <div class="b"><div class="k">HUMIDITY</div><div class="v">62%</div></div>
+      <div class="b"><div class="k">WIND</div><div class="v">NW 2</div></div>
+    </div>
+  </section>
+
+  <main class="wrap">
+    <section class="board">
+      <div class="row1">
+        <div class="cell">
+          <div class="ch"><h2>今日日程</h2><span class="n">03</span><a class="more" href="#">OPEN →</a></div>
+          <div class="cb" style="padding:0">
+            <div class="tl">
+              <div class="hr" style="top:0"><span>08</span></div>
+              <div class="hr" style="top:15.38%"><span>10</span></div>
+              <div class="hr" style="top:30.77%"><span>12</span></div>
+              <div class="hr" style="top:46.15%"><span>14</span></div>
+              <div class="hr" style="top:61.54%"><span>16</span></div>
+              <div class="hr" style="top:76.92%"><span>18</span></div>
+              <div class="hr" style="top:92.31%"><span>20</span></div>
+              <div class="now" style="top:50.77%"></div>
+              <div class="ev past" style="top:11.54%;height:5.77%"><b>项目周会</b></div>
+              <div class="ev now" style="top:53.85%;height:7.69%"><b>需求评审</b><small>3F · 与设计组</small></div>
+              <div class="ev" style="top:88.46%;height:7.69%"><b>健身</b><small>滨江店 · 1h</small></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="cell">
+          <div class="ch"><h2>待办</h2><span class="n">07 · 2 OVERDUE</span><a class="more" href="#">OPEN →</a></div>
+          <div class="cb">
+            <div class="td"><span class="box"></span><span class="t">回复客户邮件</span><span class="due">16:00</span></div>
+            <div class="td hot"><span class="box"></span><span class="t">整理本周会议纪要</span><span class="due hot">D-2</span></div>
+            <div class="td"><span class="box"></span><span class="t">确认下周发布清单</span><span class="due soon">TODAY</span></div>
+            <div class="td"><span class="box"></span><span class="t">读完《深度工作》第三章</span><span class="due">TONIGHT</span></div>
+            <div class="td"><span class="box"></span><span class="t">预约体检</span><span class="due">THIS WEEK</span></div>
+            <div class="td"><span class="box"></span><span class="t">给设计组发评审材料</span><span class="due soon">TODAY</span></div>
+            <div class="td done"><span class="box done"></span><span class="t">工作站移植 · 补迁移脚本</span><span class="due">09:10</span></div>
+            <div class="td more-row"><span></span><span>另有 3 项已完成</span><span>→</span></div>
+          </div>
+        </div>
+
+        <div class="cell">
+          <div class="ch"><h2>专注</h2><span class="n">03 / 04</span></div>
+          <div class="focus">
+            <div class="timer">18:42<span>REMAIN</span></div>
+            <div class="seg"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+            <div class="task">工作站移植<span>TODAY 4 POMODORO · 104 MIN</span></div>
+            <div class="btns"><button class="btn pri">CONTINUE</button><button class="btn">PAUSE</button></div>
+            <div class="stats"><div><b>4</b><span>番茄</span></div><div><b>104</b><span>分钟</span></div><div><b>3</b><span>完成</span></div><div><b>0</b><span>中断</span></div></div>
+            <div class="log">
+              <div><span>09:20</span><span>25 MIN</span><b>工作站移植</b></div>
+              <div><span>10:05</span><span>25 MIN</span><b>工作站移植</b></div>
+              <div><span>11:10</span><span>25 MIN</span><b>官网改版</b></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="row2">
+        <div class="cell">
+          <div class="ch"><h2>项目</h2><span class="n">04 ACTIVE</span><a class="more" href="#">OPEN →</a></div>
+          <div class="cb">
+            <div class="pr"><div class="line"><span>工作站移植</span><span class="pct">82%</span></div><div class="seg5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i></div><small>18 / 22 · DUE 12.20</small></div>
+            <div class="pr"><div class="line"><span>官网改版</span><span class="pct">62%</span></div><div class="seg5"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i></div><small>13 / 21 · DUE 12.28</small></div>
+            <div class="pr"><div class="line"><span>数据看板</span><span class="pct">35%</span></div><div class="seg5"><i class="on"></i><i class="on"></i><i></i><i></i><i></i></div><small>5 / 14 · DUE 01.09</small></div>
+          </div>
+        </div>
+
+        <div class="cell">
+          <div class="ch"><h2>信息流</h2><span class="n">3 UNREAD</span><a class="more" href="#">OPEN →</a></div>
+          <div class="cb">
+            <a class="it" href="#"><div class="top"><i class="dot"></i><span class="t">写代码不是瓶颈，理解才是</span></div><div class="m"><span>少数派</span><span>8 MIN</span></div></a>
+            <a class="it" href="#"><div class="top"><i class="dot"></i><span class="t">2026 年设计工具观察</span></div><div class="m"><span>UX COLLECTIVE</span><span>12 MIN</span></div></a>
+            <a class="it" href="#"><div class="top"><i class="dot"></i><span class="t">SQLite 的并发模型</span></div><div class="m"><span>HACKER NEWS</span><span>6 MIN</span></div></a>
+          </div>
+        </div>
+
+        <div class="cell">
+          <div class="ch"><h2>邮件</h2><span class="n">5 UNREAD</span><a class="more" href="#">OPEN →</a></div>
+          <div class="cb">
+            <a class="it mail unread" href="#"><div class="top"><span class="who">林一</span><span class="sub">项目评审会议纪要</span><span class="time">14:12</span></div><div class="m"><span>INBOX</span><span>UNREAD</span></div></a>
+            <a class="it mail unread" href="#"><div class="top"><span class="who">Stripe</span><span class="sub">12 月账单已生成</span><span class="time">11:40</span></div><div class="m"><span>BILLING</span><span>UNREAD</span></div></a>
+            <a class="it mail" href="#"><div class="top"><span class="who">HR</span><span class="sub">年度体检预约提醒</span><span class="time">昨天</span></div><div class="m"><span>INBOX</span><span>READ</span></div></a>
+          </div>
+        </div>
+
+        <div class="cell">
+          <div class="ch"><h2>通知</h2><span class="n">2 TODAY</span><a class="more" href="#">OPEN →</a></div>
+          <div class="cb">
+            <div class="it ntc"><div class="top"><span class="tag">日程</span><span class="txt">需求评审还有 40 分钟开始</span></div><div class="m"><span>JUST NOW</span><span>UNREAD</span></div></div>
+            <div class="it ntc"><div class="top"><span class="tag">数据</span><span class="txt">今日备份已完成，共 42 MB</span></div><div class="m"><span>09:10</span><span>READ</span></div></div>
+            <div class="it ntc"><div class="top"><span class="tag">待办</span><span class="txt">「整理本周会议纪要」已逾期 2 天</span></div><div class="m"><span>08:00</span><span>UNREAD</span></div></div>
+          </div>
+        </div>
+      </div>
+    </section>
+    <div class="status"><span><b>SQLITE</b> · LOCAL ONLY</span><span>SYNC 14:32</span><span>8 MODULES · 6 UPDATES</span><span class="sp">SOMETHING 2.1.4</span></div>
+  </main>
+</div>
+</body>
+</html>

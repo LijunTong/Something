@@ -4,18 +4,21 @@ import {
   useMessage, useDialog,
   NButton, NInput, NSelect, NCheckbox, NEmpty, NSpin, NAlert,
   NModal, NForm, NFormItem, NTag, NDrawer, NDrawerContent, NSpace, NTooltip, NDatePicker, NText, NPopover,
-  NRadioGroup, NRadioButton, NDropdown, NSwitch
+  NDropdown, NSwitch
 } from 'naive-ui'
 import type { DropdownOption } from 'naive-ui'
 import { useRouter } from 'vue-router'
 import { useAppStore } from '@/stores/app'
 import PageHead from '@/components/PageHead.vue'
+import AppTabs from '@/components/ui/AppTabs.vue'
+import type { TabItem } from '@/components/ui/types'
 import type { TodoRow, TodoListRow, ScheduleRow, PlanMeta, Priority } from '@/types/api'
 import { QUADRANTS, QUADRANT_HINT, DEFAULT_QUADRANT, quadrantOf, quadrantFrom, isImportant, isUrgent, quadrantOptions } from '@/lib/priority'
 import { call, bridge, plain, hasBridge } from '@/lib/ipc'
 import { isTypingTarget, matchesCombo } from '@/lib/shortcut'
 import { log } from '@/lib/logger'
 import { useFocusQuery } from '@/composables/useFocusQuery'
+import '@/styles/side-nav.css'
 import '@/styles/todo.css'
 
 const store = useAppStore()
@@ -124,16 +127,18 @@ const visible = computed<TodoRow[]>(() => {
   return rows
 })
 
-/* 智能清单分段：值仍用原来的语义，「全部」是 null，「即将到期」沿用「本周」 */
-const SMART_TABS = [
-  { label: '全部', value: '' },
-  { label: '今天', value: '今天' },
-  { label: '即将到期', value: '本周' },
-  { label: '已完成', value: '已完成' }
-]
+/* 智能清单：视图（列表/四象限）用 line tab，状态用 pill tab，两页同一规范 */
 const smartTab = computed({
-  get: () => smart.value ?? '',
-  set: (v: string) => { smart.value = (v || null) as SmartFilter | null }
+  get: () => smart.value ?? '全部',
+  set: (v: string) => { smart.value = v === '全部' ? null : (v as SmartFilter) }
+})
+const VIEW_TABS: TabItem[] = [
+  { key: 'list', label: '列表' },
+  { key: 'quad', label: '四象限' }
+]
+const viewTab = computed({
+  get: () => view.value,
+  set: (v: string) => { view.value = v === 'quad' ? 'quad' : 'list' }
 })
 
 /** 列表分组：逾期 / 今天 / 以后；组内按截止时间排 */
@@ -244,9 +249,16 @@ async function setQuadrantFlag(t: TodoRow, which: 'important' | 'urgent', on: bo
 
 const selected = computed(() => store.todos.find((t) => t.id === selectedId.value) ?? null)
 const todayCount = computed(() => store.todos.filter((t) => t.status !== '已完成' && t.dueAt !== null && t.dueAt < startOfToday() + 86400000).length)
-const weekCount = computed(() => store.todos.filter((t) => t.status !== '已完成' && t.dueAt !== null && t.dueAt <= endOfWeek()).length)
 const doneCount = computed(() => store.todos.filter((t) => t.status === '已完成').length)
 const overdueCount = computed(() => store.todos.filter((t) => t.status !== '已完成' && t.dueAt !== null && t.dueAt < now()).length)
+const allCount = computed(() => store.todos.length)
+const weekCount = computed(() => store.todos.filter((t) => t.status !== '已完成' && t.dueAt !== null && t.dueAt <= endOfWeek()).length)
+const smartItems = computed<TabItem[]>(() => [
+  { key: '全部', label: '全部', count: allCount.value },
+  { key: '今天', label: '今天', count: todayCount.value },
+  { key: '本周', label: '即将到期', count: weekCount.value },
+  { key: '已完成', label: '已完成', count: doneCount.value }
+])
 function listCount(id: string) {
   return store.todos.filter((t) => t.listId === id && t.status !== '已完成').length
 }
@@ -735,26 +747,11 @@ watch(activeListId, () => { void refreshPlanMeta() })
       <div class="td-layout">
         <!-- 左栏：智能清单 + 我的清单 -->
         <aside class="td-side">
-          <div class="td-group td-group-head">
-            <span>我的清单</span>
-            <n-button text size="tiny" @click="showListManage = true">清单管理</n-button>
-          </div>
-          <a v-for="l in store.todoLists" :key="l.id" class="td-nav" :class="{ on: activeListId === l.id }" href="#" @click.prevent="pickList(l.id)">
-            <span class="dotc" :style="{ background: l.color || 'var(--muted-2)' }"></span><span class="td-name">{{ l.name }}</span>
-            <span class="td-count">{{ listCount(l.id) }}</span>
+          <div class="side-nav-group">我的清单</div>
+          <a v-for="l in store.todoLists" :key="l.id" class="side-nav" :class="{ on: activeListId === l.id }" href="#" @click.prevent="pickList(l.id)">
+            <span class="side-nav-dot" :style="{ background: l.color || 'var(--muted-2)' }"></span><span class="side-nav-label">{{ l.name }}</span>
+            <span class="side-nav-count">{{ listCount(l.id) }}</span>
           </a>
-
-          <div class="td-rail-block">
-            <div class="td-rail-h"><span>今日摘要</span><span class="td-rail-sub">本周 {{ weekCount }}</span></div>
-            <div class="td-sum">
-              <div class="td-sum-item"><b>{{ todayCount }}</b><span>未完成</span></div>
-              <div class="td-sum-item"><b>{{ doneCount }}</b><span>已完成</span></div>
-              <div class="td-sum-item"><b>{{ overdueCount }}</b><span>逾期</span></div>
-              <div class="td-sum-item"><b>{{ weekCount }}</b><span>本周到期</span></div>
-            </div>
-          </div>
-
-
         </aside>
 
         <!-- 中栏：快速添加 + 筛选 + 任务列表 -->
@@ -763,7 +760,7 @@ watch(activeListId, () => { void refreshPlanMeta() })
           <!-- Agent 计划条：只在当前清单有 project_plan 记录时出现，纯展示，不改写入逻辑 -->
           <div v-if="planMeta" class="td-plan">
             <div class="td-plan-head">
-              <n-tag size="tiny" type="success">Agent 计划</n-tag>
+              <n-tag size="tiny" type="success">智能体计划</n-tag>
               <span class="td-plan-title">{{ planMeta.title || '未命名计划' }}</span>
               <n-text depth="3" class="td-plan-meta">第 {{ planMeta.revision }} 次写入 · {{ fmtPlanAt(planMeta.updatedAt) }}</n-text>
               <n-popover v-if="planMeta.summary" trigger="hover" placement="bottom-end">
@@ -781,20 +778,14 @@ watch(activeListId, () => { void refreshPlanMeta() })
             <n-button type="primary" :disabled="!quickTitle.trim()" @click="quickAdd">添加</n-button>
           </div>
 
-          <div class="td-smart">
-            <n-radio-group v-model:value="smartTab" size="small" role="tablist" aria-label="智能清单">
-              <n-radio-button v-for="s in SMART_TABS" :key="s.value" :value="s.value">{{ s.label }}</n-radio-button>
-            </n-radio-group>
-            <span class="td-smart-count">{{ visible.length }} 项</span>
-            <div class="td-tools">
-              <div class="td-view-seg" role="tablist" aria-label="视图">
-                <button type="button" :class="{ on: view === 'list' }" @click="view = 'list'">列表</button>
-                <button type="button" :class="{ on: view === 'quad' }" @click="view = 'quad'">四象限</button>
-              </div>
+          <div class="ui-toolbar td-smart">
+            <AppTabs v-model="viewTab" variant="line" :items="VIEW_TABS" aria-label="视图" />
+            <AppTabs v-model="smartTab" variant="pill" :items="smartItems" aria-label="智能清单" />
+            <div class="ui-toolbar-end">
               <div class="td-filter-wrap">
-                <button class="td-tool" type="button" :class="{ on: filter !== '全部' || filterOpen }" :aria-expanded="filterOpen" @click.stop="filterOpen = !filterOpen">
+                <button class="ui-tool" type="button" title="筛选" :class="{ on: filter !== '全部' || filterOpen }" :aria-expanded="filterOpen" :aria-label="filter === '全部' ? '筛选' : '筛选：' + filter" @click.stop="filterOpen = !filterOpen">
                   <svg viewBox="0 0 24 24"><use href="#i-filter" /></svg>
-                  <span>{{ filter === '全部' ? '筛选' : filter }}</span>
+                  <span v-if="filter !== '全部'">{{ filter }}</span>
                 </button>
                 <div v-if="filterOpen" class="td-menu-mask" @click="filterOpen = false"></div>
                 <div v-if="filterOpen" class="td-filter-menu" role="menu" @keydown.esc="filterOpen = false">
@@ -804,7 +795,7 @@ watch(activeListId, () => { void refreshPlanMeta() })
                   </button>
                 </div>
               </div>
-              <button v-if="view === 'list'" class="td-tool" type="button" :class="{ on: batchMode }" @click="toggleBatch">{{ batchMode ? '退出批量' : '批量' }}</button>
+              <button v-if="view === 'list'" class="ui-tool" type="button" :class="{ on: batchMode }" @click="toggleBatch">{{ batchMode ? '退出批量' : '批量' }}</button>
             </div>
           </div>
 
@@ -864,7 +855,9 @@ watch(activeListId, () => { void refreshPlanMeta() })
               </div>
             </div>
             </section>
-            <n-empty v-if="!visible.length" class="td-empty" description="这里还没有任务" />
+            <div v-if="!visible.length" class="ui-empty">
+              <n-empty description="这里还没有任务" />
+            </div>
           </div>
           </template>
 

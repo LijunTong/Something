@@ -6,17 +6,19 @@ import HomeCardMenu from '@/components/home/HomeCardMenu.vue'
 import { NEmpty, NSpin, useMessage } from 'naive-ui'
 import { call, bridge, hasBridge } from '@/lib/ipc'
 import { log } from '@/lib/logger'
+import { useAutoRows } from '@/composables/useAutoRows'
 import type { FeedItem, FeedSource } from '@/types/api'
 
 const router = useRouter()
 const message = useMessage()
+const root = ref<HTMLElement | null>(null)
 const items = ref<FeedItem[]>([])
 const sourceCount = ref(0)
 const loading = ref(false)
 
-// 卡片按行高只能放几条：这里给 5 条，超出部分在卡片内容区内部滚动（home.css 已放开 overflow）
-const CARD_ROWS = 4
-const list = computed(() => items.value.slice(0, CARD_ROWS))
+// 条数跟着卡片高度走：放大显示更多，缩小自动收少，剩余靠内部滚动。
+const visibleRows = useAutoRows(root, { rowPx: 38, chromePx: 54, fallback: 4 })
+const list = computed(() => items.value.slice(0, visibleRows.value))
 
 function ago(ts: number | null): string {
   if (!ts) return '时间未知'
@@ -63,7 +65,7 @@ watch(refreshTick, () => { void load() })
 </script>
 
 <template>
-  <section class="sec hc-card-feed">
+  <section ref="root" class="sec hc-card-feed">
     <header class="sec-h">
       <h2><svg class="i" viewBox="0 0 24 24"><use href="#i-feed"/></svg>信息流 <span>{{ items.length }}</span></h2>
       <div class="sec-actions">

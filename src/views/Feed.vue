@@ -16,6 +16,7 @@ import { log } from '@/lib/logger'
 import { useAppStore } from '@/stores/app'
 import { useFocusQuery } from '@/composables/useFocusQuery'
 import type { FeedApi, FeedGroupRow, FeedItem, FeedSource } from '@/types/api'
+import '@/styles/side-nav.css'
 import '@/styles/feed.css'
 
 type FeedKind = 'unread' | 'all' | 'starred' | 'later'
@@ -576,9 +577,9 @@ async function onImportOpml(options: UploadCustomRequestOptions): Promise<void> 
     // 不要把「当前版本不支持」说成「导入失败」，否则用户会一直换文件重试
     const err = e as { code?: string; message?: string }
     if (err && err.code === 'NOT_MIGRATED') {
-      message.warning('当前版本暂不支持导入 OPML，订阅源请用「管理订阅」逐个添加')
+      message.warning('当前版本暂不支持导入订阅文件，订阅源请用「管理订阅」逐个添加')
     } else {
-      message.error('导入 OPML 失败：' + (err?.message || '未知错误'))
+      message.error('导入订阅失败：' + (err?.message || '未知错误'))
     }
   }
 }
@@ -592,7 +593,7 @@ async function exportOpml(): Promise<void> {
     a.download = 'feeds.opml'
     a.click()
     URL.revokeObjectURL(a.href)
-    message.success('已导出 OPML')
+    message.success('已导出订阅')
   } catch (e) {
     log.exception('feed.exportOPML', e)
     message.error('导出失败')
@@ -689,9 +690,9 @@ watch(unreadCount, (n) => store.setFeedUnread(n), { immediate: true })
     <template #subtitle>{{ unreadCount }} 篇未读 · 共 {{ sources.length }} 个订阅源 · 最后抓取 {{ lastFetchText }}</template>
     <template #actions>
       <n-button size="medium" type="primary" @click="openManagePanel">管理订阅</n-button>
-      <n-button size="medium" quaternary @click="exportOpml">导出 OPML</n-button>
+      <n-button size="medium" quaternary @click="exportOpml">导出订阅</n-button>
       <n-upload :custom-request="onImportOpml" :show-file-list="false" :multiple="false">
-        <n-button size="medium" quaternary>导入 OPML</n-button>
+        <n-button size="medium" quaternary>导入订阅</n-button>
       </n-upload>
     </template>
 
@@ -705,33 +706,33 @@ watch(unreadCount, (n) => store.setFeedUnread(n), { immediate: true })
 
     <div class="fd-layout">
         <aside class="fd-side">
-          <div class="fd-group">智能分类</div>
-          <a v-for="nav in smartNav" :key="nav.kind" class="fd-nav" :class="{ on: smartActive(nav.kind) }" href="#" @click.prevent="toggleSmart(nav.kind)">
-            <svg><use :href="'#' + nav.icon" /></svg><span class="fd-nav-label">{{ nav.label }}</span><span class="fd-nav-count">{{ smartCount(nav.kind) }}</span>
+          <div class="side-nav-group">智能分类</div>
+          <a v-for="nav in smartNav" :key="nav.kind" class="side-nav" :class="{ on: smartActive(nav.kind) }" href="#" @click.prevent="toggleSmart(nav.kind)">
+            <svg><use :href="'#' + nav.icon" /></svg><span class="side-nav-label">{{ nav.label }}</span><span class="side-nav-count">{{ smartCount(nav.kind) }}</span>
           </a>
 
           <!-- 我的分类：与待办页「我的清单」同构，管理入口在标题右侧；每个分类下挂该分类的订阅 -->
-          <div class="fd-group fd-group-head">
+          <div class="side-nav-group fd-group-head">
             <span>我的分类</span>
             <n-button text size="tiny" @click="openCatManage">分类管理</n-button>
           </div>
           <n-scrollbar v-if="groups.length" class="fd-cats">
             <template v-for="g in groups" :key="g.id">
-              <a class="fd-nav" :class="{ on: groupId === g.id }" href="#" @click.prevent="toggleGroup(g)">
-                <span class="dotc" :style="{ background: g.color || 'var(--muted-2)' }"></span><span class="fd-nav-label">{{ g.name }}</span><span class="fd-nav-count">{{ groupCount(g.id) }}</span>
+              <a class="side-nav" :class="{ on: groupId === g.id }" href="#" @click.prevent="toggleGroup(g)">
+                <span class="side-nav-dot" :style="{ background: g.color || 'var(--muted-2)' }"></span><span class="side-nav-label">{{ g.name }}</span><span class="side-nav-count">{{ groupCount(g.id) }}</span>
               </a>
-              <a v-for="s in sourcesOf(g.id)" :key="s.id" class="fd-nav fd-nav-sub" :class="{ on: sourceId === s.id }" href="#" @click.prevent="toggleSource(s)">
+              <a v-for="s in sourcesOf(g.id)" :key="s.id" class="side-nav side-nav-indent" :class="{ on: sourceId === s.id }" href="#" @click.prevent="toggleSource(s)">
                 <!-- 订阅图标默认取源站 favicon，取不到时 NAvatar 回退到首字 -->
                 <n-avatar class="fd-sub-icon" round :size="16" :src="siteIconUrl(s.url)">
                   <template #fallback>
                     <span class="fd-sub-icon-inner">{{ siteInitial(s.title, s.url) }}</span>
                   </template>
                 </n-avatar>
-                <span class="fd-nav-label">{{ s.title || s.url }}</span><span class="fd-nav-count">{{ sourceCount(s) }}</span>
+                <span class="side-nav-label">{{ s.title || s.url }}</span><span class="side-nav-count">{{ sourceCount(s) }}</span>
               </a>
             </template>
           </n-scrollbar>
-          <div v-else class="fd-group">还没有分类，点「分类管理」新增</div>
+          <div v-else class="side-nav-group">还没有分类，点「分类管理」新增</div>
         </aside>
 
         <section class="fd-list">
@@ -847,7 +848,7 @@ watch(unreadCount, (n) => store.setFeedUnread(n), { immediate: true })
               <n-button quaternary @click="fontScale = Math.min(1.6, fontScale + 0.1)">A+</n-button>
             </n-button-group>
             <n-button v-if="selectedHtml" size="tiny" quaternary :type="showHtml ? 'primary' : 'default'" title="切换正文格式" @click="showHtml = !showHtml">
-              {{ showHtml ? 'HTML' : '纯文本' }}
+              {{ showHtml ? '网页格式' : '纯文本' }}
             </n-button>
             <n-button v-if="showHtml && selectedHtml" size="tiny" quaternary :type="showRemoteImages ? 'primary' : 'default'" title="远程图片默认显示" @click="showRemoteImages = !showRemoteImages">
               {{ showRemoteImages ? '隐藏图片' : '显示图片' }}

@@ -7,11 +7,13 @@ import { NCheckbox, NEmpty, NSpin, NButton, NModal, NForm, NFormItem, NInput, NS
 import { call, bridge, hasBridge } from '@/lib/ipc'
 import { log } from '@/lib/logger'
 import { triggerHomeRefresh } from '@/composables/useHomeRefresh'
+import { useAutoRows } from '@/composables/useAutoRows'
 import type { TodoRow, TodoStats, TodoListRow, Priority } from '@/types/api'
 import { DEFAULT_QUADRANT, quadrantOptions, isUrgent } from '@/lib/priority'
 
 const router = useRouter()
 const message = useMessage()
+const root = ref<HTMLElement | null>(null)
 const rows = ref<TodoRow[]>([])
 const stats = ref<TodoStats | null>(null)
 const loading = ref(false)
@@ -39,7 +41,8 @@ const todayList = computed(() => {
   return [...dueToday, ...late, ...noDue]
 })
 const todayPending = computed(() => todayList.value.length)
-const list = computed(() => todayList.value.slice(0, 7))
+const visibleRows = useAutoRows(root, { rowPx: 38, chromePx: 54, fallback: 7 })
+const list = computed(() => todayList.value.slice(0, visibleRows.value))
 
 function dueShort(t: TodoRow): string {
   if (!t.dueAt) return '今晚'
@@ -160,7 +163,7 @@ watch(refreshTick, () => { void load() })
 </script>
 
 <template>
-  <section class="sec hc-card-todo">
+  <section ref="root" class="sec hc-card-todo">
     <header class="sec-h">
       <h2><svg class="i" viewBox="0 0 24 24"><use href="#i-check"/></svg>今日待办 <span>{{ todayPending }}</span></h2>
       <div class="sec-actions">

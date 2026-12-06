@@ -67,7 +67,7 @@
 .hc-dial-ring { display: block; flex: none; }
 .hc-dial-text { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; text-align: center; }
 .hc-dial-text strong { font-size: 20px; line-height: 1; font-variant-numeric: tabular-nums; }
-.hc-dial-sub { font-size: 10px; line-height: 1; text-align: center; }
+.hc-dial-sub { font-size: 12px; line-height: 1; text-align: center; }
 /* 绑定任务与圆环之间留 10px：之前紧贴圆底，看着像压在环上 */
 .hc-bound { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 100%; margin-top: 6px; padding: 0 10px; text-align: center; }
 /* 绑定任务名可能很长（信息流文章标题），必须单行省略：

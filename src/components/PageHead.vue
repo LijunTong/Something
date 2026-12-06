@@ -34,7 +34,7 @@ function goBack() {
       <div class="page-head-text">
         <div v-if="$slots.crumb" class="page-crumb"><slot name="crumb" /></div>
         <h1>{{ title }}</h1>
-        <p class="page-sub"><slot name="subtitle">数据保存在本机 SQLite 数据库</slot></p>
+        <p class="page-sub"><slot name="subtitle">数据保存在本机数据库</slot></p>
       </div>
     </div>
     <div v-if="$slots.actions" class="head-actions"><slot name="actions" /></div>

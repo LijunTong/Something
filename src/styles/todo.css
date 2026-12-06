@@ -10,25 +10,10 @@
 .td-rail-sub { color: var(--faint); font-size: var(--fs-11); }
 .td-sum { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .td-sum-item { display: flex; flex-direction: column; gap: 2px; }
-.td-sum-item b { font-size: var(--fs-title); font-weight: 700; line-height: 1.4; }
+.td-sum-item b { font-family: var(--font-mono); font-size: var(--fs-title); font-weight: 400; line-height: 1.4; }
 .td-sum-item span { color: var(--muted); font-size: var(--fs-11); }
 .td-rail-btn { padding: 2px 0; }
 .td-rail-note { margin-top: 8px; color: var(--muted); font-size: var(--fs-11); line-height: 1.65; }
-.td-group { padding: 6px 8px; font-size: var(--fs-11); }`n.td-group-head .n-button { height: 24px !important; min-height: 24px !important; padding: 0 2px; }
-/* 分组标题右侧放「清单管理」入口 */
-.td-group-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.td-nav { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 9px; border-radius: 8px; font-size: var(--fs-12); }
-.td-nav svg { width: 15px; height: 15px; flex: 0 0 auto; }
-.td-nav > span:nth-last-child(1) { margin-left: auto; }
-/* 选中态：颜色取自 Naive UI 主题变量，避免硬编码（AGENTS.md 2.2） */
-.td-nav.on { background: var(--app-primary, #c4441d); color: var(--on-primary); font-weight: 600; }
-.td-nav.on svg { color: inherit; }
-.td-nav.on > span:nth-last-child(1) { color: inherit; }
-/* 悬停反馈（纯布局/交互态，不改外观色值） */
-.td-nav:hover { opacity: .85; }
-/* 清单行：名称占剩余宽度，计数贴右；增删改统一收到「清单管理」弹窗里 */
-.td-nav .td-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.td-nav .td-count { margin-left: auto; }
 
 /* 清单管理弹窗：行布局（仅布局，外观交给 Naive UI） */
 .lm-rows { display: flex; flex-direction: column; gap: 4px; max-height: 320px; overflow-y: auto; }
@@ -161,11 +146,8 @@
 .td-modal {
   color: var(--text);
 }
-.td-graphite { background: var(--bg); padding: 20px 32px 28px; margin: -20px -32px -28px; min-height: calc(100vh - 50px); }
+.td-graphite { background: var(--bg); padding: 0; margin: 0; min-height: 0; }
 .td-graphite .page-head { border-bottom-color: var(--border); }
-.td-graphite .td-nav { color: var(--text-2); }
-.td-graphite .td-nav:hover { background: var(--surface-2); opacity: 1; }
-.td-graphite .td-nav.on { background: var(--primary); color: var(--on-primary); }
 .td-graphite .td-row { border-bottom: 1px solid var(--border-soft); }
 .td-graphite .td-row:hover { background: var(--surface-2); }
 .td-graphite .td-row:last-child { border-bottom: 0; }
@@ -174,7 +156,6 @@
 .td-graphite .td-qcard:hover .td-qcard-action { background: var(--surface-2); }
 .td-graphite .td-qcard-chip { background: var(--surface-3); color: var(--text-2); }
 .td-graphite .td-quick .n-input { background: transparent; }
-.td-graphite .td-smart-count,
 .td-graphite .td-group-h,
 .td-graphite .td-rail-h { color: var(--muted); }
 .td-graphite .td-group-h b { color: var(--muted-2); }
@@ -194,76 +175,7 @@
 .td-drawer .td-flag { gap: 3px; }
 .td-drawer .td-flag .n-tag { padding: 0 6px; }
 
-/* 工具栏收拢：智能清单 + 计数 + 视图/筛选/批量 */
-.td-smart {
-  flex-wrap: wrap;
-  gap: 10px;
-}
-.td-tools {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-left: auto;
-}
-.td-view-seg {
-  display: inline-flex;
-  gap: 2px;
-  padding: 3px;
-  border: 1px solid var(--border);
-  border-radius: var(--r-full);
-  background: var(--surface-2);
-}
-.td-view-seg button {
-  padding: 4px 12px;
-  border: 0;
-  border-radius: var(--r-full);
-  background: transparent;
-  color: var(--muted);
-  font-size: var(--fs-11);
-  cursor: pointer;
-}
-.td-view-seg button.on {
-  background: var(--surface);
-  color: var(--text);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, .25);
-}
-.td-tool {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 30px;
-  padding: 0 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--r-full);
-  background: transparent;
-  color: var(--muted);
-  font-size: var(--fs-11);
-  cursor: pointer;
-}
-.td-tool svg {
-  width: 14px;
-  height: 14px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.7;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.td-tool:hover {
-  border-color: var(--border-strong);
-  color: var(--text);
-}
-.td-tool.on {
-  border-color: var(--primary);
-  background: var(--primary-soft);
-  color: var(--primary);
-}
-@media (max-width: 900px) {
-  .td-tools { width: 100%; margin-left: 0; }
-}
-
-/* 自绘筛选菜单：避免 Naive 下拉在深色页里的点击/层级问题 */
-.td-tools { position: relative; }
+/* 筛选菜单：避免 Naive 下拉在深色页里的点击/层级问题 */
 .td-menu-mask {
   position: fixed;
   inset: 0;
@@ -310,3 +222,6 @@
   stroke-linejoin: round;
 }
 .td-filter-wrap { position: relative; display: inline-flex; }
+.td-filter-menu { top: 32px; }
+.td-filter-menu button { font-size: var(--fs-11); }
+.td-quad-cell { border-radius: 2px; }

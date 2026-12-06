@@ -1,24 +1,9 @@
 /* 信息流页样式：只写布局；阅读器正文排版属产品独占视觉，字号统一走变量 */
 .fd-layout { display: grid; grid-template-columns: 288px minmax(0,1fr); gap: 16px; align-items: start; }
 .fd-side { display: flex; flex-direction: column; padding: 12px; }
-/* 分组标题字号与 todo.css 的 .td-group 同步（11px），左右两栏清单保持一致 */
-.fd-group { padding: 6px 8px; font-size: var(--fs-11); }
-/* 我的分类标题右侧放「分类管理」入口，与待办页「我的清单」一致 */
+/* 左栏导航统一走 side-nav.css（与待办/邮件同形），这里只留「分类管理」入口的排布 */
 .fd-group-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-/* 左栏清单：结构与 todo.css 的 .td-nav 对齐（同一套清单外形：选中反白、悬停轻微减弱、数字贴右） */
-.fd-nav { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; min-height: 32px; padding: 0 9px; border-radius: 8px; font-size: var(--fs-12); }
-.fd-nav svg { width: 15px; height: 15px; flex: 0 0 auto; }
-.fd-nav-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
-.fd-nav-count { margin-left: auto; }
-/* 选中态：颜色取主题变量（App.vue 注入 --app-primary），与待办页一致 */
-.fd-nav.on { background: var(--app-primary, #c4441d); color: var(--on-primary); font-weight: 600; }
-.fd-nav.on svg { color: inherit; }
-.fd-nav.on .fd-nav-count { color: inherit; }
-/* 悬停反馈：仅减弱不透明度，不改色值 */
-.fd-nav:hover { opacity: .85; }
 .fd-list { min-width: 0; padding: 12px; }
-/* 分类下的订阅行：缩进表示从属；订阅多时侧栏内部滚动，不撑破卡片 */
-.fd-nav-sub { padding-left: 26px; }
 /* 订阅行首图标：固定尺寸，不参与挤压 */
 .fd-sub-icon { flex: 0 0 auto; }
 /* 首字占位：NAvatar 的 fallback 槽不经过它的文字居中逻辑（那套 transform 只作用于默认槽），
@@ -93,8 +78,3 @@
 .fd-items { max-height: calc(100vh - 250px); }
 @media (max-width: 1180px) { .fd-layout { grid-template-columns: 220px minmax(0, 1fr); gap: 24px; } }
 @media (max-width: 900px) { .fd-layout { grid-template-columns: minmax(0, 1fr); } .fd-side { border-right: 0; padding-right: 0; min-height: 0; } }
-
-/* 石墨控制台：激活导航用低对比底，不用整块荧光绿 */
-.fd-nav.on { background: var(--surface-2); color: var(--text); }
-.fd-nav.on svg { color: var(--primary); }
-.fd-nav.on .fd-nav-count { color: var(--primary); }

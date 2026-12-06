@@ -4,9 +4,11 @@
 // 人工补充单独存一列，重新汇总不会冲掉；导出时两者拼成一份 Markdown 落到数据目录 exports/。
 import { computed, onMounted, ref, watch } from 'vue'
 import {
-  NButton, NCard, NEmpty, NH2, NH3, NInput, NModal, NRadioButton, NRadioGroup, NTag, NText, useMessage
+  NButton, NCard, NEmpty, NH2, NH3, NInput, NModal, NTag, NText, useMessage
 } from 'naive-ui'
 import PageHead from '@/components/PageHead.vue'
+import AppTabs from '@/components/ui/AppTabs.vue'
+import type { TabItem } from '@/components/ui/types'
 import { call, hasBridge } from '@/lib/ipc'
 import { useRefreshOnActivate } from '@/composables/usePageCache'
 import { log } from '@/lib/logger'
@@ -19,6 +21,15 @@ const message = useMessage()
 const KIND_LABEL: Record<Kind, string> = { daily: '日报', weekly: '周报', monthly: '月报' }
 
 const kind = ref<Kind>('daily')
+const KIND_TABS: TabItem[] = [
+  { key: 'daily', label: '日报' },
+  { key: 'weekly', label: '周报' },
+  { key: 'monthly', label: '月报' }
+]
+const kindTab = computed({
+  get: () => kind.value,
+  set: (v: string) => { kind.value = v === 'weekly' ? 'weekly' : v === 'monthly' ? 'monthly' : 'daily' }
+})
 const current = ref<ReportRow | null>(null)
 const history = ref<ReportRow[]>([])
 const manual = ref('')
@@ -205,12 +216,8 @@ onMounted(async () => {
       </n-button>
     </template>
 
-    <div class="rp-toolbar">
-      <n-radio-group v-model:value="kind" size="small">
-        <n-radio-button value="daily">日报</n-radio-button>
-        <n-radio-button value="weekly">周报</n-radio-button>
-        <n-radio-button value="monthly">月报</n-radio-button>
-      </n-radio-group>
+    <div class="rp-toolbar ui-toolbar">
+      <AppTabs v-model="kindTab" variant="line" :items="KIND_TABS" aria-label="报告类型" />
       <n-text depth="3" class="rp-period">{{ current ? periodText : '还没有生成过' + KIND_LABEL[kind] }}</n-text>
       <div class="rp-toolbar-right">
         <n-button size="small" :disabled="!current" @click="copyMarkdown">复制</n-button>

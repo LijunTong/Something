@@ -124,7 +124,7 @@ async function copy(text: string) {
 function rotate() {
   dialog.warning({
     title: '重新生成令牌',
-    content: '旧令牌会立即失效，已经接好的 Agent 需要重新配置。',
+    content: '旧令牌会立即失效，已经接好的智能体需要重新配置。',
     positiveText: '重新生成',
     negativeText: '取消',
     onPositiveClick: async () => {
@@ -150,13 +150,13 @@ onMounted(() => { void refresh() })
 </script>
 
 <template>
-  <n-card size="small" title="Agent 接入">
+  <n-card size="small" title="智能体接入">
     <template #header-extra>
       <n-tag size="small" :type="running ? 'success' : 'default'">{{ running ? '运行中' : '未启动' }}</n-tag>
     </template>
 
     <p class="set-muted">
-      开启后在本机 127.0.0.1 上提供一个 MCP 服务，Agent 可把项目计划写成待办与子任务。服务不对外网开放，关闭开关立即停止监听。
+      开启后在本机 127.0.0.1 上提供一个 MCP 服务，智能体可把项目计划写成待办与子任务。服务不对外网开放，关闭开关立即停止监听。
     </p>
 
     <SectionTitle title="本机服务" />
