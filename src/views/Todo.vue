@@ -1002,10 +1002,13 @@ watch(activeListId, () => { void refreshPlanMeta() })
 
     <!-- 新建任务 -->
     <n-modal v-model:show="showModal" preset="card" :title="editingId ? '编辑任务' : '新建任务'" style="width:560px">
-      <n-form label-placement="left" label-width="64" size="small">
-        <n-form-item label="标题"><n-input v-model:value="draft.title" placeholder="任务标题" /></n-form-item>
+      <div class="td-form">
+        <label class="td-form-l" for="td-title">标题</label>
+        <div class="td-form-c"><n-input id="td-title" v-model:value="draft.title" placeholder="任务标题" /></div>
+
         <!-- 清单既能选已有项，也能直接输入新名字：tag 模式把输入内容当作值，保存时再落库 -->
-        <n-form-item label="清单">
+        <label class="td-form-l">清单</label>
+        <div class="td-form-c">
           <n-select
             v-model:value="draft.listId"
             :options="listOptions"
@@ -1013,18 +1016,27 @@ watch(activeListId, () => { void refreshPlanMeta() })
             tag
             clearable
             placeholder="选择或输入新清单，回车创建"
+            style="width:100%"
           />
-        </n-form-item>
-        <n-form-item label="优先级"><n-select v-model:value="draft.priority" :options="priorityOptions" /></n-form-item>
-        <n-form-item label="截止">
+        </div>
+
+        <label class="td-form-l">优先级</label>
+        <div class="td-form-c"><n-select v-model:value="draft.priority" :options="priorityOptions" style="width:100%" /></div>
+
+        <label class="td-form-l">截止</label>
+        <div class="td-form-c">
           <n-date-picker v-model:value="draft.dueAt" type="datetime" clearable style="width:100%" placeholder="选择截止日期与时间" />
-        </n-form-item>
-        <n-form-item label="提醒">
-          <n-select v-model:value="draft.remindText" :options="remindOptions" />
-        </n-form-item>
-        <n-form-item label="标签"><n-input v-model:value="draft.labelsText" placeholder="工作, 紧急（逗号分隔）" /></n-form-item>
-        <n-form-item label="备注"><n-input v-model:value="draft.note" type="textarea" placeholder="补充说明" /></n-form-item>
-      </n-form>
+        </div>
+
+        <label class="td-form-l">提醒</label>
+        <div class="td-form-c"><n-select v-model:value="draft.remindText" :options="remindOptions" style="width:100%" /></div>
+
+        <label class="td-form-l">标签</label>
+        <div class="td-form-c"><n-input v-model:value="draft.labelsText" placeholder="工作, 紧急（逗号分隔）" /></div>
+
+        <label class="td-form-l">备注</label>
+        <div class="td-form-c"><n-input v-model:value="draft.note" type="textarea" placeholder="补充说明" /></div>
+      </div>
       <template #footer>
         <div style="display:flex;justify-content:flex-end;gap:8px">
           <n-button size="small" @click="showModal = false">取消</n-button>

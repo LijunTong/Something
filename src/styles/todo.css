@@ -42,6 +42,13 @@
 .td-viewbar { display: flex; align-items: center; gap: 10px; padding: 0 0 12px; }
 .td-view-label { color: var(--muted); font-size: var(--fs-11); }
 .td-quick { display: flex; gap: 8px; padding: 0 0 12px; }
+.td-quick .n-input { flex: 1 1 auto; min-width: 0; }
+.td-quick .n-button { flex: 0 0 72px; }
+/* 新建/编辑任务表单：标签列固定、控件列统一铺满，避免输入框和选择框宽度参差 */
+.td-form { display: grid; grid-template-columns: 56px minmax(0, 1fr); align-items: start; gap: 10px 12px; }
+.td-form-l { padding-top: 5px; color: var(--muted); font-size: var(--fs-12); line-height: 1.4; }
+.td-form-c { min-width: 0; }
+.td-form-c .n-input, .td-form-c .n-select, .td-form-c .n-date-picker { width: 100%; }
 .td-smart { display: flex; align-items: center; gap: 12px; padding: 0 0 10px; }
 .td-smart-count { margin-left: auto; color: var(--muted-2); font-size: var(--fs-11); }
 .td-group-block { margin-top: 4px; }

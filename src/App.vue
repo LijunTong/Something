@@ -4,6 +4,7 @@ import { NConfigProvider, NLoadingBarProvider, NDialogProvider, NNotificationPro
 import { useAppStore } from '@/stores/app'
 import UpdateCenter from '@/components/UpdateCenter.vue'
 import Shell from '@/components/Shell.vue'
+import AppToastHost from '@/components/ui/AppToastHost.vue'
 import { blendColor, buildOverrides, mixColor } from '@/theme/naive'
 
 const store = useAppStore()
@@ -196,6 +197,8 @@ onBeforeUnmount(() => {
               <router-view v-else />
               <!-- 全局更新弹窗：设置页按钮与启动通知复用这一个实例，挂件窗口不挂 -->
               <UpdateCenter v-if="!isWidgetSurface" />
+              <!-- 自写组件的全局提示栈：与 Naive 的 message 并存，页面可逐步迁移 -->
+              <AppToastHost />
             </template>
           </n-message-provider>
         </n-notification-provider>
