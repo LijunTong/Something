@@ -10,7 +10,12 @@
 
 /* Hero 当前天气：外壳是 n-card（边框/圆角/阴影与其他卡片一致），内部渐变随天气变化 */
 .wx-hero-card { overflow: hidden; }
-.wx-hero { position: relative; overflow: hidden; padding: 22px 24px; }
+.wx-hero { position: relative; overflow: hidden; padding: 22px 24px; background: linear-gradient(135deg, color-mix(in srgb, var(--wx-tone) 10%, var(--surface)) 0%, color-mix(in srgb, var(--wx-tone) 18%, var(--surface-2)) 100%); color: var(--text); }
+html[data-theme='dark'] .wx-hero { background: linear-gradient(135deg, color-mix(in srgb, var(--wx-tone) 22%, var(--surface)) 0%, color-mix(in srgb, var(--wx-tone) 12%, var(--bg)) 100%); }
+.wx-hero-icon { color: var(--wx-tone); }
+.wx-hero-cond, .wx-hero-feel { color: var(--muted); }
+.wx-hero-metric span, .wx-hero-foot { color: var(--muted); }
+.wx-hero-metric strong { color: var(--text); }
 .wx-hero-top { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
 .wx-hero-left { display: flex; align-items: center; gap: 16px; }
 .wx-hero-icon { width: 62px; height: 62px; flex: none; }

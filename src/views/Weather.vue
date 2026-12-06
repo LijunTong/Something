@@ -10,7 +10,7 @@ import PageHead from '@/components/PageHead.vue'
 import WeatherSourcePanel from '@/components/settings/WeatherSourcePanel.vue'
 import { call, bridge, plain, hasBridge } from '@/lib/ipc'
 import { log } from '@/lib/logger'
-import { heroGradient as heroGradientOf } from '@/theme/sky'
+import { skyTone } from '@/theme/sky'
 import type { AllSettings, NotificationItem, WeatherCity, WeatherCitySearchResult, WeatherData, WeatherSetting } from '@/types/api'
 import '@/styles/weather.css'
 
@@ -87,7 +87,7 @@ const popLegend = computed(() => weather.value?.hourly.slice(0, 3).map((h) => h.
  * 英雄卡渐变按天气现象取色：晴偏蓝、多云蓝灰、阴/雨偏灰、雷石板紫、雪冷灰蓝、雾霾暖灰。
  * 具体色值在 src/theme/sky.ts 统一维护（对白字对比度均 ≥ 4.5:1）。
  */
-const heroGradient = computed(() => heroGradientOf(String(weather.value?.now?.cond || '')))
+const heroTone = computed(() => skyTone(String(weather.value?.now?.cond || '')).tone)
 
 /**
  * Hero 骨架的占位色：Hero 底色是随天气变化的深蓝渐变，主题里 Skeleton 的浅灰（#f0f0f0 / #ddd）
@@ -96,8 +96,8 @@ const heroGradient = computed(() => heroGradientOf(String(weather.value?.now?.co
  */
 const heroSkeletonTheme = {
   Skeleton: {
-    color: 'rgba(255, 255, 255, 0.26)',
-    colorEnd: 'rgba(255, 255, 255, 0.10)'
+    color: 'rgba(128, 128, 128, 0.18)',
+    colorEnd: 'rgba(128, 128, 128, 0.08)'
   }
 }
 
@@ -408,7 +408,7 @@ onBeforeUnmount(() => { if (refreshTimer) { clearInterval(refreshTimer); refresh
 
       <!-- Hero：外壳用 n-card，与其余卡片同一边框/圆角/阴影；内部渐变随天气现象变化 -->
       <n-card v-if="wxNow || loading" class="wx-hero-card" size="small" :content-style="'padding:0'">
-        <div class="wx-hero" aria-label="当前天气" :style="{ background: heroGradient, color: 'var(--on-hero)' }">
+        <div class="wx-hero" aria-label="当前天气" :style="{ '--wx-tone': heroTone }">
         <!-- 骨架按真实 Hero 的版式排（图标 62px + 温度/现象/体感 + 4 项指标 + footer），
              加载完成时高度与元素位置不跳动 -->
         <n-config-provider v-if="loading && !weather" :theme-overrides="heroSkeletonTheme">

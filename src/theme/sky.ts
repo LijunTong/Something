@@ -1,30 +1,29 @@
 /**
- * 天气 Hero 卡配色：按天气现象取「天空色」。
+ * 天气 Hero 卡的「天气色」。
  *
- * 这些颜色不挂在 Naive 组件的皮肤变量上，而是随数据变化的语义色，
- * 所以集中在 theme 目录统一维护，页面只取函数结果，不写死颜色（AGENTS.md 二·三）。
- * 渐变两端对白字的对比度均 ≥ 4.5:1（WCAG AA），深浅色主题共用同一套天空色。
+ * 只提供一枚语义色，深浅色由 CSS 用 color-mix 混进 surface/bg：
+ * 浅色下是淡淡的纸面染色，深色下是低亮度石墨染色，不再整块铺深棕。
  */
 
-export type SkyTone = { from: string; to: string }
+export type SkyTone = { tone: string }
 
-/** 晴→蓝、多云→蓝灰、阴→中性灰、雨→冷灰、雷→石板紫、雪→冷灰蓝、雾→冷灰、霾→中性暖灰、沙尘→土黄 */
+/** 晴→暖金、多云→灰褐、阴→中性灰、雨→雾蓝、雷→灰紫、雪→冷青、雾→灰绿、霾→暖灰、沙尘→土金 */
 export const SKY_TONES = {
-  clear: { from: '#b0512b', to: '#7d3418' },
-  partly: { from: '#9a6a4a', to: '#6d432c' },
-  cloudy: { from: '#7a6a5a', to: '#54463a' },
-  rain: { from: '#6f5a4c', to: '#46382f' },
-  storm: { from: '#5e4a52', to: '#3d2f35' },
-  snow: { from: '#8a7a6a', to: '#5f5145' },
-  fog: { from: '#7d7266', to: '#574d43' },
-  haze: { from: '#7a6a55', to: '#544636' },
-  dust: { from: '#8a6f45', to: '#5d492c' }
+  clear: { tone: '#d9a441' },
+  partly: { tone: '#a99a7c' },
+  cloudy: { tone: '#8a8f96' },
+  rain: { tone: '#5b7fa6' },
+  storm: { tone: '#75608f' },
+  snow: { tone: '#7fa9bd' },
+  fog: { tone: '#8a8f88' },
+  haze: { tone: '#a08a6a' },
+  dust: { tone: '#b08a52' }
 } satisfies Record<string, SkyTone>
 
 export type SkyKey = keyof typeof SKY_TONES
 
 /**
- * 天气现象 → 天空色。判断顺序按「具体到笼统」：
+ * 天气现象 → 天气色。判断顺序按「具体到笼统」：
  * 雷在雨前（雷阵雨），雪在雨前（雨夹雪按雪），雾霾沙尘各自成档，多云在晴前（晴间多云）。
  */
 export function skyKey(cond: string): SkyKey {
@@ -45,10 +44,3 @@ export function skyKey(cond: string): SkyKey {
 export function skyTone(cond: string): SkyTone {
   return SKY_TONES[skyKey(cond)]
 }
-
-/** Hero 背景：左上偏亮、右下偏深，保持和卡片圆角一致的方向感 */
-export function heroGradient(cond: string): string {
-  const tone = skyTone(cond)
-  return 'linear-gradient(135deg, ' + tone.from + ' 0%, ' + tone.to + ' 100%)'
-}
-
