@@ -326,3 +326,16 @@
 @media (min-height: 1000px) {
   .home-editorial .brief { height: calc(100vh - 260px); grid-template-rows: minmax(0, 1.05fr) minmax(0, .92fr) minmax(0, .83fr); }
 }
+
+/* 首页卡片内部不再显示滚动条：内容仍可滚动，但视觉上保持整块版面干净 */
+.home-editorial .sec,
+.home-editorial .sec * { scrollbar-width: none; -ms-overflow-style: none; }
+.home-editorial .sec *::-webkit-scrollbar { display: none; width: 0; height: 0; }
+
+/* 高窗口下给卡片更高的下限：多显示内容，超出部分由整页滚动承接 */
+@media (min-height: 1000px) {
+  .home-editorial .brief {
+    height: max(calc(100vh - 260px), 960px);
+    grid-template-rows: minmax(340px, 1.1fr) minmax(300px, 1fr) minmax(280px, .9fr);
+  }
+}

@@ -183,3 +183,8 @@ h1 { margin: 0; font-size: var(--fs-title); line-height: 1.3; font-weight: 650; 
 .topbar.topbar-dark .top-brand .brand-mark { background: #171a1f; }
 
 @media (max-width: 1120px) { .top-nav { display: none; } }
+
+/* 无侧栏页面允许整页纵向滚动；滚动条隐藏，滚轮/触控板仍可用，
+   这样首页卡片可以比一屏更高、多显示内容而不出现条 */
+.shell-bare .content { overflow-y: auto; scrollbar-width: none; -ms-overflow-style: none; }
+.shell-bare .content::-webkit-scrollbar { display: none; width: 0; height: 0; }
