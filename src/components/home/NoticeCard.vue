@@ -2,7 +2,7 @@
 import { useHomeCardRefresh } from '@/composables/useHomeRefresh'
 import HomeCardMenu from '@/components/home/HomeCardMenu.vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { NCard, NEmpty, NSpin, NButton, useMessage } from 'naive-ui'
+import { NEmpty, NSpin, useMessage } from 'naive-ui'
 import { useRouter } from 'vue-router'
 import { call, bridge, hasBridge } from '@/lib/ipc'
 import { log } from '@/lib/logger'
@@ -73,45 +73,47 @@ onBeforeUnmount(() => {
 })
 const refreshTick = useHomeCardRefresh('notice')
 watch(refreshTick, () => { void load() })
+function dotClass(moduleName: string): string {
+  if (moduleName === 'mail') return 'blue'
+  if (moduleName === 'todo' || moduleName === 'schedule') return 'green'
+  return ''
+}
 </script>
 
 <template>
-  <n-card size="small" class="hc-card hc-card-notice">
-    <template #header>
-      <div class="hc-head">
-        <!-- 只有标题文字进通知页，卡片其它区域不跳转 -->
-        <n-button text size="small" @click="router.push('/notice')">今日通知</n-button>
-        <span class="hc-status"><i class="hc-dot" :class="unread ? 'is-warn' : 'is-ok'" />{{ unread ? unread + ' 条待处理' : '全部已读' }}</span>
+  <section class="sec hc-card-notice">
+    <header class="sec-h">
+      <h2><svg class="i" viewBox="0 0 24 24"><use href="#i-bell"/></svg>通知 <span>{{ unread }}</span></h2>
+      <div class="sec-actions">
+        <HomeCardMenu module="notice" :actions="[{ label: '全部已读', key: 'readAll' }]" @action="onMenu" />
       </div>
-    </template>
-    <template #header-extra>
-        <div class="hc-head-actions">
-          <!-- 操作按钮统一收进卡片菜单，右上角只留「…」 -->
-          <HomeCardMenu module="notice" :actions="[{ label: '全部已读', key: 'readAll' }]" @action="onMenu" />
-        </div>
-      </template>
+    </header>
 
     <n-spin :show="loading">
       <n-empty :show-icon="false" v-if="!list.length" size="small" description="暂无新提醒" />
-      <div
-        v-for="n in list"
-        :key="n.id"
-        class="hc-notice-row hc-row-link"
-        role="button"
-        tabindex="0"
-        @click="router.push({ path: '/notice', query: { focus: n.id } })"
-        @keydown.enter="router.push({ path: '/notice', query: { focus: n.id } })"
-      >
-        <svg class="hc-ico" viewBox="0 0 24 24"><use :href="idOf(n.module)" /></svg>
-        <span class="hc-notice-main">
-          <strong>{{ n.title }}</strong>
-          <small class="hc-muted">{{ n.body || n.module }} · {{ timeText(n.at) }}</small>
-        </span>
-      </div>
+      <ul v-else class="b-notice">
+        <li
+          v-for="n in list"
+          :key="n.id"
+          class="hc-row-link"
+          role="button"
+          tabindex="0"
+          @click="router.push({ path: '/notice', query: { focus: n.id } })"
+          @keydown.enter="router.push({ path: '/notice', query: { focus: n.id } })"
+        >
+          <i class="nd" :class="dotClass(n.module)" />
+          <div class="body">
+            <h3>{{ n.title }}</h3>
+            <p>{{ n.body || n.module }}</p>
+          </div>
+          <time>{{ timeText(n.at) }}</time>
+        </li>
+      </ul>
     </n-spin>
 
-    <template #footer>
-      <span class="hc-muted">今日共 {{ items.length }} 条 · 未读 {{ unread }} 条 · 点标题进通知页统一管理</span>
-    </template>
-  </n-card>
+    <div class="b-foot">
+      <span>今天 <b>{{ unread }}</b> 条未读</span>
+      <span>共 {{ items.length }} 条</span>
+    </div>
+  </section>
 </template>

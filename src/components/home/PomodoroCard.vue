@@ -3,7 +3,7 @@ import { useHomeCardRefresh } from '@/composables/useHomeRefresh'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import HomeCardMenu from '@/components/home/HomeCardMenu.vue'
-import { NCard, NProgress, NButton, NEmpty, NModal, NForm, NFormItem, NInputNumber, useMessage } from 'naive-ui'
+import { NProgress, NButton, NModal, NForm, NFormItem, NInputNumber, useMessage } from 'naive-ui'
 import { call, bridge, hasBridge } from '@/lib/ipc'
 import { log } from '@/lib/logger'
 import type { PomodoroConfig, PomodoroState, PomodoroStats, TodoRow } from '@/types/api'
@@ -28,13 +28,6 @@ function mmss(sec: number): string {
   return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0')
 }
 
-const phaseText = computed(() => {
-  const p = state.value?.phase
-  if (p === 'running') return '专注中 · 第 ' + (state.value?.round ?? 1) + ' 轮'
-  if (p === 'paused') return '已暂停'
-  if (p === 'break') return '休息中'
-  return '未开始'
-})
 const boundTask = computed(() => {
   const id = state.value?.taskId
   if (!id) return null
@@ -66,6 +59,13 @@ async function load() {
   } catch (e) {
     log.exception('home.pomodoro', e)
   }
+}
+
+function primaryAction() {
+  const phase = state.value?.phase
+  if (!phase || phase === 'idle' || phase === 'break') void start()
+  else if (phase === 'running') void pause()
+  else void resume()
 }
 
 async function start() {
@@ -155,116 +155,76 @@ onBeforeUnmount(() => { if (timer) clearInterval(timer) })
 </script>
 
 <template>
-  <n-card size="small" class="hc-card hc-card-pomodoro">
-    <template #header>
-      <div class="hc-head">
-        <!-- 只有标题文字进番茄页，卡片其它区域不跳转 -->
-        <n-button text size="small" @click="router.push('/pomodoro')">番茄钟</n-button>
-        <span class="hc-status"><i class="hc-dot" :class="state?.phase === 'running' ? 'is-ok' : ''" />{{ phaseText }}</span>
+  <section class="sec hc-card-pomodoro">
+    <header class="sec-h">
+      <h2><svg class="i" viewBox="0 0 24 24"><use href="#i-pomodoro"/></svg>番茄钟</h2>
+      <div class="sec-actions">
+        <HomeCardMenu
+          module="pomodoro"
+          :actions="[{ label: '全屏专注', key: 'immersive' }, { label: '时长设置', key: 'config' }]"
+          @action="onMenu"
+        />
       </div>
-    </template>
-    <template #header-extra>
-        <div class="hc-head-actions">
-          <HomeCardMenu
-            module="pomodoro"
-            :actions="[{ label: '全屏专注', key: 'immersive' }, { label: '时长设置', key: 'config' }]"
-            @action="onMenu"
-          />
+    </header>
+
+    <div class="b-pomo">
+      <div class="b-ring">
+        <n-progress
+          type="circle"
+          status="info"
+          :percentage="pct"
+          :stroke-width="5"
+          :show-indicator="false"
+          style="width: 80px; height: 80px"
+        />
+        <div class="txt">
+          <b>{{ mmss(remain || plannedSec) }}</b>
+          <span>{{ doneCount }}/{{ goal }}</span>
+        </div>
+      </div>
+      <div class="task hc-row-link" role="button" tabindex="0" :title="'当前绑定任务：' + (boundTask?.title || '未绑定任务')" @click="router.push('/pomodoro')" @keydown.enter="router.push('/pomodoro')">
+        当前任务 <b>{{ boundTask?.title || '未绑定任务' }}</b>
+      </div>
+      <button class="act" type="button" @click="primaryAction">
+        <svg class="i" viewBox="0 0 24 24"><use :href="state?.phase === 'running' ? '#i-pause' : '#i-play'" /></svg>
+        {{ state?.phase === 'running' ? '暂停' : state?.phase === 'paused' ? '继续' : '开始专注' }}
+      </button>
+    </div>
+
+    <div class="b-foot">
+      <span>第 {{ state?.round ?? 1 }} 轮</span>
+      <span>今日 {{ doneCount }} 个番茄</span>
+    </div>
+
+    <n-modal v-model:show="showConfig" to="body" preset="card" style="width:420px" title="时长设置">
+      <n-form label-placement="left" :label-width="92">
+        <n-form-item label="专注时长">
+          <n-input-number v-model:value="cfg.focusMin" :min="1" :max="180" style="width:100%">
+            <template #suffix>分钟</template>
+          </n-input-number>
+        </n-form-item>
+        <n-form-item label="短休息">
+          <n-input-number v-model:value="cfg.shortMin" :min="1" :max="60" style="width:100%">
+            <template #suffix>分钟</template>
+          </n-input-number>
+        </n-form-item>
+        <n-form-item label="长休息">
+          <n-input-number v-model:value="cfg.longMin" :min="1" :max="120" style="width:100%">
+            <template #suffix>分钟</template>
+          </n-input-number>
+        </n-form-item>
+        <n-form-item label="每日目标">
+          <n-input-number v-model:value="cfg.goal" :min="1" :max="30" style="width:100%">
+            <template #suffix>个</template>
+          </n-input-number>
+        </n-form-item>
+      </n-form>
+      <template #footer>
+        <div style="display:flex;justify-content:flex-end;gap:8px">
+          <n-button size="small" @click="showConfig = false">取消</n-button>
+          <n-button size="small" type="primary" :loading="saving" @click="saveConfig">保存</n-button>
         </div>
       </template>
-
-    <div class="hc-dial">
-      <!-- 与番茄钟页同样的写法（Pomodoro.vue:186）：尺寸靠内联 style 定，
-           因为 app.css 的 `.n-progress svg { width:100%; height:100% }` 只让 SVG 跟随容器，
-           而 Naive 自己给根节点写了 inline 宽高，class 改不动它 -->
-      <n-progress
-        type="circle"
-        status="info"
-        :percentage="pct"
-        :stroke-width="6"
-        :show-indicator="false"
-        class="hc-dial-ring"
-        style="width: 104px; height: 104px"
-      />
-      <!-- 环内两行：时间与今日进度。用 flex 居中，不受行高与基线影响，不会出现数字偏上偏左 -->
-      <div class="hc-dial-text">
-        <strong>{{ mmss(remain || plannedSec) }}</strong>
-        <span class="hc-dial-sub hc-muted">{{ doneCount }}/{{ goal }}</span>
-      </div>
-    </div>
-
-    <!-- 绑定任务：去掉「当前绑定任务」这行提示，只留任务名并居中；含义交给 title 提示 -->
-    <div
-      class="hc-bound hc-row-link"
-      role="button"
-      tabindex="0"
-      :title="'当前绑定任务：' + (boundTask?.title || '未绑定任务')"
-      @click="router.push('/pomodoro')"
-      @keydown.enter="router.push('/pomodoro')"
-    >
-      <strong>{{ boundTask?.title || '未绑定任务' }}</strong>
-    </div>
-
-    <div class="hc-timer-row">
-      <n-button
-        v-if="!state || state.phase === 'idle' || state.phase === 'break'"
-        size="small"
-        type="primary"
-        block
-        @click="start"
-      >开始专注</n-button>
-      <n-button v-else-if="state.phase === 'running'" size="small" block @click="pause">暂停</n-button>
-      <n-button v-else size="small" type="primary" block @click="resume">继续</n-button>
-    </div>
-
-    <!-- 番茄进度：每个目标一个圆点，完成填橙、未完成留灰槽（n-tag 在这里只是重复的状态块，已收敛）。
-         和其它 7 张卡一样放进 #footer，贴在卡片底缘，不再浮在内容区中间。 -->
-    <template #footer>
-      <div class="hc-tomatoes">
-        <span>
-          <span class="hc-tomato-dots" :aria-label="'今日 ' + doneCount + ' / 目标 ' + goal">
-            <i
-              v-for="n in Math.max(goal, 1)"
-              :key="n"
-              class="hc-dot"
-              :class="n <= doneCount ? 'is-warn' : 'is-empty'"
-            />
-          </span>
-          <span class="hc-muted">今日 {{ doneCount }} 个番茄</span>
-        </span>
-        <span class="hc-muted">目标 {{ goal }} 个 · {{ stats?.minutes ?? 0 }} 分钟</span>
-      </div>
-    </template>
-  </n-card>
-
-  <n-modal v-model:show="showConfig" to="body" preset="card" style="width:420px" title="时长设置">
-    <n-form label-placement="left" :label-width="92">
-      <n-form-item label="专注时长">
-        <n-input-number v-model:value="cfg.focusMin" :min="1" :max="180" style="width:100%">
-          <template #suffix>分钟</template>
-        </n-input-number>
-      </n-form-item>
-      <n-form-item label="短休息">
-        <n-input-number v-model:value="cfg.shortMin" :min="1" :max="60" style="width:100%">
-          <template #suffix>分钟</template>
-        </n-input-number>
-      </n-form-item>
-      <n-form-item label="长休息">
-        <n-input-number v-model:value="cfg.longMin" :min="1" :max="120" style="width:100%">
-          <template #suffix>分钟</template>
-        </n-input-number>
-      </n-form-item>
-      <n-form-item label="每日目标">
-        <n-input-number v-model:value="cfg.goal" :min="1" :max="30" style="width:100%">
-          <template #suffix>个</template>
-        </n-input-number>
-      </n-form-item>
-    </n-form>
-    <template #footer>
-      <div style="display:flex;justify-content:flex-end;gap:8px">
-        <n-button size="small" @click="showConfig = false">取消</n-button>
-        <n-button size="small" type="primary" :loading="saving" @click="saveConfig">保存</n-button>
-      </div>
-    </template>
-  </n-modal>
+    </n-modal>
+  </section>
 </template>

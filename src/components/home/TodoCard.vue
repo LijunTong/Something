@@ -3,12 +3,12 @@ import { useHomeCardRefresh } from '@/composables/useHomeRefresh'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import HomeCardMenu from '@/components/home/HomeCardMenu.vue'
-import { NCard, NCheckbox, NEmpty, NSpin, NButton, NModal, NForm, NFormItem, NInput, NSelect, NDatePicker, useMessage } from 'naive-ui'
+import { NCheckbox, NEmpty, NSpin, NButton, NModal, NForm, NFormItem, NInput, NSelect, NDatePicker, useMessage } from 'naive-ui'
 import { call, bridge, hasBridge } from '@/lib/ipc'
 import { log } from '@/lib/logger'
 import { triggerHomeRefresh } from '@/composables/useHomeRefresh'
 import type { TodoRow, TodoStats, TodoListRow, Priority } from '@/types/api'
-import { DEFAULT_QUADRANT, quadrantOf, quadrantOptions, isImportant, isUrgent } from '@/lib/priority'
+import { DEFAULT_QUADRANT, quadrantOptions, isUrgent } from '@/lib/priority'
 
 const router = useRouter()
 const message = useMessage()
@@ -39,7 +39,14 @@ const todayList = computed(() => {
   return [...dueToday, ...late, ...noDue]
 })
 const todayPending = computed(() => todayList.value.length)
-const list = computed(() => todayList.value.slice(0, 4))
+const list = computed(() => todayList.value.slice(0, 5))
+
+function dueShort(t: TodoRow): string {
+  if (!t.dueAt) return '今晚'
+  if (overdue(t)) return '逾期'
+  const d = new Date(t.dueAt)
+  return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0')
+}
 
 function overdue(t: TodoRow): boolean {
   return !!t.dueAt && t.dueAt < Date.now()
@@ -87,13 +94,6 @@ async function toggle(t: TodoRow) {
 const showCreate = ref(false)
 const saving = ref(false)
 const lists = ref<TodoListRow[]>([])
-const shortPriority = (p: string) => {
-  const q = quadrantOf(p)
-  if (q === '紧急且重要') return '重·急'
-  if (q === '重要不紧急') return '重要'
-  if (q === '紧急不重要') return '紧急'
-  return '一般'
-}
 const form = ref({ title: '', priority: DEFAULT_QUADRANT as Priority, listId: null as string | null, dueAt: null as number | null, note: '' })
 
 /** 截止默认给今天 23:59：卡片上新增的多半是「今天要做的事」，改日期比补日期省事 */
@@ -160,51 +160,37 @@ watch(refreshTick, () => { void load() })
 </script>
 
 <template>
-  <n-card size="small" class="hc-card hc-card-todo">
-    <template #header>
-      <div class="hc-head">
-        <!-- 只有标题文字进待办页，卡片其它区域不跳转 -->
-        <n-button text size="small" @click="router.push('/todo')">今日待办</n-button>
-        <span class="hc-status"><i class="hc-dot" :class="todayPending ? 'is-warn' : 'is-ok'" />剩余 {{ todayPending }}</span>
+  <section class="sec hc-card-todo">
+    <header class="sec-h">
+      <h2><svg class="i" viewBox="0 0 24 24"><use href="#i-check"/></svg>今日待办 <span>{{ todayPending }}</span></h2>
+      <div class="sec-actions">
+        <HomeCardMenu module="todo" :actions="[{ label: '新增待办', key: 'create' }]" @action="onMenu" />
       </div>
-    </template>
-    <template #header-extra>
-        <div class="hc-head-actions">
-          <HomeCardMenu module="todo" :actions="[{ label: '新增待办', key: 'create' }]" @action="onMenu" />
-        </div>
-      </template>
+    </header>
 
     <n-spin :show="loading">
       <n-empty :show-icon="false" v-if="!list.length" size="small" description="今天没有待办" />
-      <div v-for="t in list" :key="t.id" class="hc-todo-item">
-        <n-checkbox :checked="false" @update:checked="toggle(t)" />
-        <!-- 点文字进待办页（点复选框仍是勾选，不抢事件） -->
-        <span
-          class="hc-todo-text hc-row-link"
-          role="button"
-          tabindex="0"
-          @click="router.push({ path: '/todo', query: { focus: t.id } })"
-          @keydown.enter="router.push({ path: '/todo', query: { focus: t.id } })"
-        >
-          <strong>{{ t.title }}</strong>
-          <small class="hc-muted">
-            {{ dueText(t) }}
-            <template v-if="t.labels.length"> · {{ t.labels.join(' / ') }}</template>
-          </small>
-        </span>
-        <span class="hc-status" :title="'优先级：' + t.priority">
-          <i class="hc-dot" :class="isUrgent(t.priority) ? 'is-warn' : isImportant(t.priority) ? 'is-info' : ''" />{{ shortPriority(t.priority) }}
-        </span>
-      </div>
+      <ul v-else class="b-todo">
+        <li v-for="t in list" :key="t.id">
+          <n-checkbox :checked="false" @update:checked="toggle(t)" />
+          <span
+            class="t hc-row-link"
+            role="button"
+            tabindex="0"
+            @click="router.push({ path: '/todo', query: { focus: t.id } })"
+            @keydown.enter="router.push({ path: '/todo', query: { focus: t.id } })"
+          >{{ t.title }}</span>
+          <span v-if="isUrgent(t.priority)" class="hi">高</span>
+          <time :title="dueText(t)">{{ dueShort(t) }}</time>
+        </li>
+      </ul>
     </n-spin>
 
-    <template #footer>
-      <span class="hc-muted">
-        今日剩余 <strong>{{ todayPending }}</strong> 项 · 已完成 <strong>{{ done.length }}</strong> 项
-        · 逾期 <strong>{{ stats?.overdue ?? 0 }}</strong> 项
-      </span>
-    </template>
-  </n-card>
+    <div class="b-foot">
+      <span>已完成 <b>{{ done.length }}</b> / {{ todayPending + done.length }}</span>
+      <span>逾期 {{ stats?.overdue ?? 0 }} 项</span>
+    </div>
+  </section>
 
   <n-modal v-model:show="showCreate" to="body" preset="card" style="width:460px" title="新增待办">
     <n-form label-placement="left" :label-width="60">

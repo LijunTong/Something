@@ -3,7 +3,7 @@ import { useHomeCardRefresh } from '@/composables/useHomeRefresh'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import HomeCardMenu from '@/components/home/HomeCardMenu.vue'
-import { NCard, NEmpty, NSpin, NButton, useMessage } from 'naive-ui'
+import { NEmpty, NSpin, NButton, useMessage } from 'naive-ui'
 import { call, bridge, hasBridge } from '@/lib/ipc'
 import { log } from '@/lib/logger'
 import type { MailAccount, MailRow } from '@/types/api'
@@ -29,6 +29,11 @@ function hhmm(ts: number | null): string {
 function accountName(id: string): string {
   const a = accounts.value.find((x) => x.id === id)
   return a ? a.alias || a.email : '本地账户'
+}
+
+function initial(m: MailRow): string {
+  const s = (m.fromName || m.fromAddr || '邮').trim()
+  return s.slice(0, 1).toUpperCase()
 }
 
 const list = computed(() => {
@@ -98,21 +103,13 @@ watch(refreshTick, () => { void load() })
 </script>
 
 <template>
-  <n-card size="small" class="hc-card hc-card-mail">
-    <template #header>
-      <div class="hc-head">
-        <!-- 只有标题文字进邮件页，卡片其它区域不跳转 -->
-        <n-button text size="small" @click="router.push('/mail')">邮件 · 本地未读 {{ unread }}</n-button>
-        <span class="hc-status">
-          <i class="hc-dot" :class="enabledCount ? 'is-ok' : 'is-warn'" />{{ enabledCount ? enabledCount + ' 个账户' : '未配置账户' }}
-        </span>
+  <section class="sec hc-card-mail">
+    <header class="sec-h">
+      <h2><svg class="i" viewBox="0 0 24 24"><use href="#i-mail"/></svg>邮件 <span>{{ unread }}</span></h2>
+      <div class="sec-actions">
+        <HomeCardMenu module="mail" :actions="[{ label: '同步收件箱', key: 'sync' }]" @action="onMenu" />
       </div>
-    </template>
-    <template #header-extra>
-        <div class="hc-head-actions">
-          <HomeCardMenu module="mail" :actions="[{ label: '同步收件箱', key: 'sync' }]" @action="onMenu" />
-        </div>
-      </template>
+    </header>
 
     <n-spin :show="loading">
       <n-empty
@@ -124,31 +121,29 @@ watch(refreshTick, () => { void load() })
         <n-button size="tiny" @click="router.push('/settings?panel=mail')">添加邮箱账户</n-button>
       </n-empty>
       <n-empty :show-icon="false" v-else-if="!list.length" size="small" description="没有未读邮件" />
-      <div
-        v-for="m in list"
-        :key="m.id"
-        class="hc-mail-row hc-row-link"
-        role="button"
-        tabindex="0"
-        @click="router.push({ path: '/mail', query: { focus: m.id } })"
-        @keydown.enter="router.push({ path: '/mail', query: { focus: m.id } })"
-      >
-        <span class="hc-mail-main">
-          <strong>{{ m.subject || '（无主题）' }}</strong>
-          <small class="hc-muted">
-            {{ m.fromName || m.fromAddr || '未知发件人' }} · {{ accountName(m.accountId) }}
-            <template v-if="m.hasAttach"> · 含附件</template>
-          </small>
-        </span>
-        <span v-if="m.important" class="hc-status"><i class="hc-dot is-warn" />重要</span>
-        <span v-else class="hc-status"><i class="hc-dot" />通知</span>
-        <time class="hc-mail-time">{{ hhmm(m.sentAt) }}</time>
-      </div>
+      <ul v-else class="b-mail">
+        <li
+          v-for="m in list"
+          :key="m.id"
+          class="hc-row-link"
+          role="button"
+          tabindex="0"
+          @click="router.push({ path: '/mail', query: { focus: m.id } })"
+          @keydown.enter="router.push({ path: '/mail', query: { focus: m.id } })"
+        >
+          <span class="avatar">{{ initial(m) }}</span>
+          <div class="body">
+            <h3>{{ m.subject || '（无主题）' }}</h3>
+            <p>{{ m.fromName || m.fromAddr || '未知发件人' }} · {{ accountName(m.accountId) }}</p>
+          </div>
+          <time>{{ hhmm(m.sentAt) }}</time>
+        </li>
+      </ul>
     </n-spin>
 
-    <template #footer>
-      <span class="hc-muted">最近同步 {{ lastSync }} · 认证信息本地加密保存</span>
-    </template>
-  </n-card>
-
+    <div class="b-foot">
+      <span>最近同步 <b>{{ lastSync }}</b></span>
+      <span>{{ enabledCount ? enabledCount + ' 个账户' : '未配置账户' }}</span>
+    </div>
+  </section>
 </template>

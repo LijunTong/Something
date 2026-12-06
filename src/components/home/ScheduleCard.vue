@@ -3,7 +3,7 @@ import { useHomeCardRefresh } from '@/composables/useHomeRefresh'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import HomeCardMenu from '@/components/home/HomeCardMenu.vue'
-import { NCard, NEmpty, NSpin, NButton, NTimeline, NTimelineItem, NModal, NForm, NFormItem, NInput, NSelect, NDatePicker, useMessage } from 'naive-ui'
+import { NEmpty, NSpin, NButton, NModal, NForm, NFormItem, NInput, NSelect, NDatePicker, useMessage } from 'naive-ui'
 import { call, bridge, hasBridge } from '@/lib/ipc'
 import { log } from '@/lib/logger'
 import { triggerHomeRefresh } from '@/composables/useHomeRefresh'
@@ -27,6 +27,17 @@ function minutes(row: ScheduleRow): number {
   return Math.max(0, Math.round((row.endAt - row.startAt) / 60000))
 }
 const list = computed(() => rows.value.slice(0, 3))
+const nextRow = computed(() => rows.value.filter((r) => r.startAt > Date.now()).sort((a, b) => a.startAt - b.startAt)[0] || null)
+const totalHours = computed(() => {
+  const mins = rows.value.reduce((sum, r) => sum + minutes(r), 0)
+  return Math.round((mins / 60) * 10) / 10
+})
+function statusOf(row: ScheduleRow): string {
+  const t = Date.now()
+  if (row.startAt <= t && row.endAt >= t) return '进行中'
+  if (row.startAt > t) return '待开始'
+  return '已结束'
+}
 
 async function load() {
   if (!hasBridge()) return
@@ -85,49 +96,41 @@ watch(refreshTick, () => { void load() })
 </script>
 
 <template>
-  <n-card size="small" class="hc-card hc-card-schedule">
-    <template #header>
-      <div class="hc-head">
-        <!-- 只有标题文字进日程页，卡片其它区域不跳转 -->
-        <n-button text size="small" @click="router.push('/schedule')">今日日程</n-button>
-        <span class="hc-status">{{ rows.length }} 条</span>
+  <section class="sec hc-card-schedule">
+    <header class="sec-h">
+      <h2><svg class="i" viewBox="0 0 24 24"><use href="#i-calendar"/></svg>今日日程 <span>{{ rows.length }}</span></h2>
+      <div class="sec-actions">
+        <HomeCardMenu module="schedule" :actions="[{ label: '新增日程', key: 'create' }]" @action="onMenu" />
       </div>
-    </template>
-    <template #header-extra>
-        <div class="hc-head-actions">
-          <HomeCardMenu module="schedule" :actions="[{ label: '新增日程', key: 'create' }]" @action="onMenu" />
-        </div>
-      </template>
+    </header>
 
     <n-spin :show="loading">
       <n-empty :show-icon="false" v-if="!list.length" size="small" description="今天没有安排" />
-      <!-- 时间轴用 Naive UI 的 n-timeline，节点颜色/连线由主题提供，不手写圆点 -->
-      <n-timeline v-else size="medium">
-        <n-timeline-item
+      <ul v-else class="b-tl">
+        <li
           v-for="(row, i) in list"
           :key="row.id + '-' + i"
-          :title="row.title"
-          :time="(row.allDay ? '全天' : hhmm(row.startAt)) + (row.allDay ? '' : ' · ' + minutes(row) + ' 分钟')"
-          :type="row.remindMin > 0 ? 'warning' : 'info'"
           class="hc-row-link"
           role="button"
           tabindex="0"
           @click="router.push({ path: '/schedule', query: { focus: row.id, at: String(row.startAt) } })"
           @keydown.enter="router.push({ path: '/schedule', query: { focus: row.id, at: String(row.startAt) } })"
         >
-          <div class="hc-tl-row">
-            <span v-if="row.calendarName" class="hc-status"><i class="hc-dot is-info" />{{ row.calendarName }}</span>
-            <span v-if="row.remindMin > 0" class="hc-status"><i class="hc-dot is-warn" />提前 {{ row.remindMin }} 分钟</span>
-            <span class="hc-muted">{{ row.place || row.note || '未填写地点' }}</span>
+          <time>{{ row.allDay ? '全天' : hhmm(row.startAt) }}</time>
+          <div>
+            <h3>{{ row.title }}</h3>
+            <p>{{ row.place || row.note || '未填写地点' }}<template v-if="!row.allDay"> · {{ minutes(row) }} 分钟</template></p>
           </div>
-        </n-timeline-item>
-      </n-timeline>
+          <span class="st" :class="{ live: statusOf(row) === '进行中', next: statusOf(row) === '待开始' }"><i />{{ statusOf(row) }}</span>
+        </li>
+      </ul>
     </n-spin>
 
-    <template #footer>
-      <span class="hc-muted">时间轴来自本机日程 · 提前提醒已按每条日程设置</span>
-    </template>
-  </n-card>
+    <div class="b-foot">
+      <span>下一个 <b>{{ nextRow ? hhmm(nextRow.startAt) + ' ' + nextRow.title : '—' }}</b></span>
+      <span>今日 {{ totalHours }} 小时</span>
+    </div>
+  </section>
 
   <n-modal v-model:show="showCreate" to="body" preset="card" style="width:500px" title="新增日程">
     <n-form label-placement="left" :label-width="60">

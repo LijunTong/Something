@@ -3,7 +3,7 @@ import { useHomeCardRefresh } from '@/composables/useHomeRefresh'
 import HomeCardMenu from '@/components/home/HomeCardMenu.vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { NCard, NButton, NEmpty, NModal, NForm, NFormItem, NInput, NProgress, NSpin, useMessage } from 'naive-ui'
+import { NEmpty, NModal, NForm, NFormItem, NInput, NSpin, useMessage } from 'naive-ui'
 import { bridge, call, hasBridge } from '@/lib/ipc'
 import { log } from '@/lib/logger'
 import type { ProjectRow } from '@/types/api'
@@ -20,8 +20,7 @@ const ongoing = computed(() =>
     .slice()
     .sort((a, b) => b.progress - a.progress)
 )
-const list = computed(() => ongoing.value.slice(0, 3))
-const focus = computed(() => 0)
+const list = computed(() => ongoing.value.slice(0, 2))
 
 async function load() {
   if (!hasBridge()) return
@@ -91,54 +90,40 @@ watch(refreshTick, () => {
 </script>
 
 <template>
-  <n-card size="small" class="hc-card hc-card-project">
-    <template #header>
-      <div class="hc-head">
-        <n-button text size="small" @click="router.push('/projects')">项目进度</n-button>
-        <span class="hc-status">
-          <i class="hc-dot" :class="ongoing.length ? 'is-info' : 'is-ok'" />
-          {{ ongoing.length ? '在建 ' + ongoing.length + ' 个' : '暂无在建项目' }}
-        </span>
-      </div>
-    </template>
-    <template #header-extra>
-      <div class="hc-head-actions">
+  <section class="sec hc-card-project">
+    <header class="sec-h">
+      <h2><svg class="i" viewBox="0 0 24 24"><use href="#i-project"/></svg>项目 <span>{{ ongoing.length }}</span></h2>
+      <div class="sec-actions">
         <HomeCardMenu module="project" :actions="[{ label: '新建项目', key: 'create' }]" @action="onMenu" />
       </div>
-    </template>
+    </header>
 
     <n-spin :show="loading">
       <n-empty :show-icon="false" v-if="!list.length" size="small" description="还没有项目，点右上角新建" />
-      <div
-        v-for="p in list"
-        :key="p.id"
-        class="hc-project-row hc-row-link"
-        role="button"
-        tabindex="0"
-        @click="router.push({ path: '/projects', query: { project: p.id } })"
-        @keydown.enter="router.push({ path: '/projects', query: { project: p.id } })"
-      >
-        <div class="hc-project-line">
-          <span class="hc-project-name">{{ p.name }}</span>
-          <span class="hc-project-pct">{{ p.progress }}%</span>
+      <div v-else class="b-proj">
+        <div
+          v-for="p in list"
+          :key="p.id"
+          class="hc-row-link"
+          role="button"
+          tabindex="0"
+          @click="router.push({ path: '/projects', query: { project: p.id } })"
+          @keydown.enter="router.push({ path: '/projects', query: { project: p.id } })"
+        >
+          <div class="row">
+            <h3>{{ p.name }}</h3>
+            <span class="pct">{{ p.progress }}%</span>
+          </div>
+          <div class="bar"><i :style="{ width: p.progress + '%', background: p.color || undefined }" /></div>
+          <p>{{ p.doneCount }}/{{ p.taskCount - p.canceledCount }} 已完成 · {{ p.doingCount }} 个进行中</p>
         </div>
-        <n-progress
-          type="line"
-          :percentage="p.progress"
-          :show-indicator="false"
-          :height="5"
-          :color="p.color || undefined"
-        />
-        <small class="hc-muted">{{ p.doneCount }}/{{ p.taskCount - p.canceledCount }} 已完成 · {{ p.doingCount }} 个进行中</small>
       </div>
     </n-spin>
 
-    <template #footer>
-      <span class="hc-muted">
-        共 {{ rows.length }} 个项目 · 在建 {{ ongoing.length }} 个
-        <template v-if="focus"> · 本周专注 {{ focus }} 分钟</template>
-      </span>
-    </template>
+    <div class="b-foot">
+      <span>本周完成 <b>{{ list.reduce((s, p) => s + p.doneCount, 0) }}</b> 个任务</span>
+      <span>{{ ongoing.length }} 个进行中</span>
+    </div>
 
     <n-modal v-model:show="showCreate" preset="dialog" title="新建项目" positive-text="创建" negative-text="取消" :loading="saving" @positive-click="submit">
       <n-form label-placement="top">
@@ -150,6 +135,6 @@ watch(refreshTick, () => {
         </n-form-item>
       </n-form>
     </n-modal>
-  </n-card>
+  </section>
 </template>
 
