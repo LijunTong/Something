@@ -36,3 +36,29 @@
 .pm-focus-btns { display: flex; gap: 10px; margin-top: 20px; }
 .muted-text { font-size: var(--fs-12); }
 @media (max-width: 1100px) { .pm-layout { grid-template-columns: minmax(0,1fr); } }
+/* 番茄钟：无卡片大环版式（参考 page-pomodoro.html） */
+.pm-layout { grid-template-columns: minmax(0, 1.3fr) minmax(300px, .78fr); gap: 64px; padding-top: 12px; }
+.pm-timer { background: transparent; padding: 0; gap: 12px; align-items: center; }
+.pm-ring-wrap { width: 300px; height: 300px; margin: 4px 0 2px; }
+.pm-time-text { font-size: 68px; font-weight: 650; letter-spacing: -.04em; }
+.pm-cap-text { color: var(--muted); }
+.pm-task-row { justify-content: center; margin-top: 6px; }
+.pm-dots { margin-top: 4px; }
+.pm-config-note { margin-top: 10px; color: var(--muted-2); }
+.pm-start { min-width: 168px; height: 44px; margin-top: 6px; }
+.pm-side { gap: 0; }
+.pm-card { padding: 18px 0 8px; border-top: 1px solid var(--border); background: transparent; }
+.pm-card-title { margin-bottom: 10px; font-size: var(--fs-13); font-weight: 600; color: var(--text); }
+.pm-stats { grid-template-columns: 1fr 1fr; gap: 0; border-top: 1px solid var(--border-soft); }
+.pm-stat { align-items: flex-start; padding: 14px 0 12px; border-bottom: 1px solid var(--border-soft); border-radius: 0; }
+.pm-stat:nth-child(odd) { padding-right: 18px; }
+.pm-stat:nth-child(even) { padding-left: 18px; border-left: 1px solid var(--border-soft); }
+.pm-stat strong { font-size: 30px; line-height: 1.1; font-weight: 650; letter-spacing: -.03em; }
+.pm-stat span { margin-top: 2px; color: var(--muted); }
+.pm-bars { height: 136px; gap: 10px; }
+.pm-bar i { max-width: 22px; background: var(--primary); }
+.pm-bar span { color: var(--muted-2); }
+.pm-barnote { color: var(--muted-2); }
+.pm-session { padding: 10px 0; border-bottom: 1px solid var(--border-soft); }
+.pm-session:last-child { border-bottom: 0; }
+@media (max-width: 1000px) { .pm-layout { grid-template-columns: minmax(0, 1fr); gap: 28px; } .pm-timer { align-items: flex-start; } }

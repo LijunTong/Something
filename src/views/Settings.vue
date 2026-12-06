@@ -82,9 +82,18 @@ onMounted(async () => {
       当前面板：{{ currentLabel }} · 配置只保存在本机
     </template>
 
-    <n-tabs v-model:value="active" type="line" animated class="set-tabs">
-      <n-tab-pane v-for="(p, key) in PANELS" :key="key" :name="key"><template #tab>{{ p.label }}</template></n-tab-pane>
-    </n-tabs>
+    <!-- 横向面板切换：n-tabs 在无侧栏页头下标签渲染为空，这里用同等的文本导航（保留全部面板） -->
+    <nav class="set-nav" role="tablist" aria-label="设置面板">
+      <button
+        v-for="(p, key) in PANELS"
+        :key="key"
+        type="button"
+        role="tab"
+        :aria-selected="active === key"
+        :class="{ on: active === key }"
+        @click="active = String(key)"
+      >{{ p.label }}</button>
+    </nav>
 
     <div class="set-layout">
       <section class="set-content">

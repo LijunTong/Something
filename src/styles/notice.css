@@ -36,3 +36,8 @@
   .nt-side { flex-direction: column; align-items: flex-end; gap: 4px; }
   .nt-actions { min-width: 0; }
 }
+
+/* 无卡片版式：内容直接落在页面上，筛选条上方一条发丝线 */
+.nt-page { display: flex; flex-direction: column; min-height: 520px; padding-top: 14px; border-top: 1px solid var(--border); }
+.nt-page .n-spin-container, .nt-page .n-spin-content { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+@media (max-width: 900px) { .nt-page { min-height: 0; } }

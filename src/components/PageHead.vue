@@ -12,11 +12,13 @@ const props = withDefaults(defineProps<{
   large?: boolean
   /** 返回目标，默认首页 */
   backTo?: string
-}>(), { back: false, large: false, backTo: '/' })
+  /** 覆盖标题；不传时取路由 meta.title */
+  title?: string
+}>(), { back: false, large: false, backTo: '/', title: '' })
 
 const route = useRoute()
 const router = useRouter()
-const title = computed(() => (route.meta.title as string) || '几件事')
+const title = computed(() => props.title || (route.meta.title as string) || '几件事')
 
 function goBack() {
   void router.push(props.backTo)

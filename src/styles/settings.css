@@ -90,3 +90,41 @@ p.set-muted { margin: 12px 0 0; max-width: 52em; line-height: 1.65; }
 .mcp-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .mcp-alert { margin-top: 12px; }
 
+
+/* 设置页顶部横向面板导航（无侧栏版式） */
+.set-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 24px;
+  margin: 2px 0 24px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.set-nav button {
+  position: relative;
+  padding: 6px 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--fs-13);
+  cursor: pointer;
+}
+
+.set-nav button:hover { color: var(--text); }
+
+.set-nav button.on {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.set-nav button.on::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -11px;
+  height: 2px;
+  background: var(--primary);
+}

@@ -4,14 +4,14 @@
 // 项目任务可以与待办、日程建立 0..1 关联，状态与时间双向同步由 Rust 侧 project 域负责，
 // 这里只负责发起调用并把结果合并回本地状态。
 import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue'
+import type { DropdownOption } from 'naive-ui'
 import { useRoute, useRouter } from 'vue-router'
 import {
-  NButton, NModal, NForm, NFormItem, NInput, NSelect, NDatePicker, NInputNumber, NTabs, NTabPane,
+  NButton, NModal, NForm, NFormItem, NInput, NSelect, NDatePicker, NInputNumber, NDropdown,
   NColorPicker, useMessage, useDialog
 } from 'naive-ui'
 import PageHead from '@/components/PageHead.vue'
 import TaskBoard from '@/components/project/TaskBoard.vue'
-import ProjectGrid from '@/components/project/ProjectGrid.vue'
 import ProjectPanel from '@/components/project/ProjectPanel.vue'
 import ProjectTaskDrawer from '@/components/project/ProjectTaskDrawer.vue'
 import { bridge, call, hasBridge } from '@/lib/ipc'
@@ -27,7 +27,7 @@ const dialog = useDialog()
 
 const emptyColumns: ProjectBoardColumn[] = ['待办', '进行中', '已阻塞', '已完成'].map((status) => ({ status, tasks: [] }))
 
-const tab = ref<'board' | 'projects'>((route.query.tab === 'projects' ? 'projects' : 'board'))
+const tab = ref<'board' | 'projects'>((route.query.tab === 'board' ? 'board' : 'projects'))
 const loading = ref(false)
 const boardLoading = ref(false)
 const columns = ref<ProjectBoardColumn[]>(emptyColumns)
@@ -50,6 +50,51 @@ const tags = ref<ProjectTagRow[]>([])
 const visibleProjects = computed(() =>
   onlyOverdue.value ? projects.value.filter((p) => (p.overdueCount || 0) > 0) : projects.value
 )
+
+/** 项目视图的状态分段：进行中 = 未归档且未完成 */
+const projFilter = ref<'active' | 'all' | 'archived'>('active')
+const filteredProjects = computed(() => {
+  const list = projects.value.filter((p) => {
+    if (projFilter.value === 'archived') return !!p.archivedAt
+    if (projFilter.value === 'active') return !p.archivedAt && p.status !== '已完成'
+    return !p.archivedAt
+  })
+  return list.slice().sort((a, b) => {
+    const da = a.dueDate || '9999-12-31'
+    const db = b.dueDate || '9999-12-31'
+    if (da !== db) return da.localeCompare(db)
+    return a.sort - b.sort
+  })
+})
+const projectStats = computed(() => {
+  const ongoing = projects.value.filter((p) => !p.archivedAt && p.status !== '已完成')
+  const archived = projects.value.filter((p) => !!p.archivedAt)
+  const left = ongoing.reduce((n, p) => n + Math.max(0, p.taskCount - p.doneCount - p.canceledCount), 0)
+  const avg = ongoing.length ? Math.round(ongoing.reduce((n, p) => n + p.progress, 0) / ongoing.length) : 0
+  return { ongoing: ongoing.length, archived: archived.length, left, avg }
+})
+function projectStyle(p: ProjectRow): Record<string, string> | undefined {
+  return p.color ? { '--c': p.color } : undefined
+}
+function dueShort(p: ProjectRow): string {
+  if (!p.dueDate) return '未设目标日'
+  return '目标 ' + p.dueDate.replace(/-/g, '/').slice(5)
+}
+function projectMenu(p: ProjectRow): DropdownOption[] {
+  const items: DropdownOption[] = [{ label: '打开详情', key: 'open' }, { label: '编辑项目', key: 'edit' }]
+  if (p.archivedAt) items.push({ label: '取消归档', key: 'unarchive' })
+  else items.push({ label: '归档', key: 'archive' })
+  items.push({ type: 'divider', key: 'd1' })
+  items.push({ label: '删除项目', key: 'remove' })
+  return items
+}
+function onProjectMenu(p: ProjectRow, key: string | number) {
+  if (key === 'open') onSelect(p)
+  else if (key === 'edit') openProjectEdit(p)
+  else if (key === 'archive') onArchive(p, false)
+  else if (key === 'unarchive') onArchive(p, true)
+  else if (key === 'remove') onRemoveProject(p)
+}
 /** 看板的项目下拉与快速添加只列未归档项目 */
 const activeProjects = computed(() => projects.value.filter((p) => !p.archivedAt))
 /**
@@ -602,9 +647,8 @@ watch(tab, (v) => {
 })
 
 const subtitle = computed(() => {
-  const ongoing = projects.value.filter((p) => p.status !== '已完成' && !p.archivedAt).length
-  const tasks = columns.value.reduce((n, c) => n + c.tasks.length, 0)
-  return '在建 ' + ongoing + ' 个项目 · 看板 ' + tasks + ' 条任务'
+  const s = projectStats.value
+  return '在建 ' + s.ongoing + ' 个项目 · 剩余 ' + s.left + ' 个任务 · 平均进度 ' + s.avg + '%'
 })
 </script>
 
@@ -617,43 +661,91 @@ const subtitle = computed(() => {
       <n-button size="medium" type="primary" @click="openProjectCreate">新建项目</n-button>
     </template>
 
-    <n-tabs v-model:value="tab" type="line" animated class="proj-tabs">
-      <n-tab-pane name="board" tab="看板">
-        <task-board
-          :columns="columns"
-          :projects="activeProjects"
-          :loading="boardLoading"
-          :filter-project="filterProject"
-          :only-overdue="onlyOverdue"
-          :all-done="allDone"
-          :tags="tags"
-          :filter-tag="filterTag"
-          @update:filter-project="(v: string | null) => (filterProject = v)"
-          @update:filter-tag="(v: string | null) => (filterTag = v)"
-          @update:only-overdue="(v: boolean) => (onlyOverdue = v)"
-          @update:all-done="(v: boolean) => (allDone = v)"
-          @move="onMove"
-          @edit="openTaskEdit"
-          @remove="onRemoveTask"
-          @convert-todo="onConvertTodo"
-          @convert-schedule="onConvertSchedule"
-          @unlink="onUnlink"
-        />
-      </n-tab-pane>
+    <div class="proj-topbar">
+      <div class="proj-view-seg" role="tablist" aria-label="项目视图">
+        <button type="button" :class="{ on: tab === 'projects' }" @click="tab = 'projects'">项目</button>
+        <button type="button" :class="{ on: tab === 'board' }" @click="tab = 'board'">看板</button>
+      </div>
+      <div v-if="tab === 'projects'" class="proj-status-tabs" role="tablist" aria-label="项目状态">
+        <button type="button" :class="{ on: projFilter === 'active' }" @click="projFilter = 'active'">进行中 <b>{{ projectStats.ongoing }}</b></button>
+        <button type="button" :class="{ on: projFilter === 'all' }" @click="projFilter = 'all'">全部 <b>{{ projects.length - projectStats.archived }}</b></button>
+        <button type="button" :class="{ on: projFilter === 'archived' }" @click="projFilter = 'archived'">已归档 <b>{{ projectStats.archived }}</b></button>
+      </div>
+      <span v-if="tab === 'projects'" class="proj-sort-hint">按目标日期排序</span>
+    </div>
 
-      <n-tab-pane name="projects" tab="项目">
-        <project-grid
-          :projects="visibleProjects"
-          :loading="loading"
-          @select="onSelect"
-          @edit="openProjectEdit"
-          @archive="(p: ProjectRow) => onArchive(p, false)"
-          @unarchive="(p: ProjectRow) => onArchive(p, true)"
-          @remove="onRemoveProject"
-          @create="openProjectCreate"
-        />
-      </n-tab-pane>
-    </n-tabs>
+    <template v-if="tab === 'projects'">
+      <div class="proj-summary">
+        <div class="proj-sum"><b>{{ projectStats.ongoing }}</b><span>进行中项目</span></div>
+        <div class="proj-sum"><b>{{ projectStats.left }}</b><span>剩余任务</span></div>
+        <div class="proj-sum"><b>{{ projectStats.avg }}%</b><span>平均进度</span></div>
+      </div>
+
+      <div class="proj-page-grid">
+        <article
+          v-for="p in filteredProjects"
+          :key="p.id"
+          class="proj-item"
+          :class="{ archived: !!p.archivedAt }"
+          :style="projectStyle(p)"
+          @click="onSelect(p)"
+        >
+          <div class="proj-item-h">
+            <span class="proj-swatch" :style="p.color ? { background: p.color } : undefined" />
+            <h2>{{ p.name }}</h2>
+            <div class="proj-item-menu" @click.stop>
+              <n-dropdown trigger="click" :options="projectMenu(p)" @select="(k: string | number) => onProjectMenu(p, k)">
+                <button type="button" class="proj-more" aria-label="更多"><svg class="i" width="16" height="16"><use href="#i-more" /></svg></button>
+              </n-dropdown>
+            </div>
+          </div>
+          <p class="proj-desc">{{ p.description || '还没有说明，打开项目补充目标与范围。' }}</p>
+          <div class="proj-meta">
+            <span class="proj-tag">{{ p.archivedAt ? '已归档' : p.status }}</span>
+            <span class="dot">·</span>
+            <span>{{ p.priority }}优先级</span>
+            <span class="dot">·</span>
+            <span :class="{ late: p.overdueCount }">{{ p.archivedAt ? '只读' : dueShort(p) }}</span>
+          </div>
+          <div class="proj-prog">
+            <span class="proj-track"><i :style="{ width: p.progress + '%' }" /></span>
+            <span class="proj-pct">{{ p.progress }}%</span>
+          </div>
+          <div class="proj-item-foot">
+            <span class="proj-tasks"><b>{{ p.doneCount }}</b> / {{ p.taskCount }} 个任务完成</span>
+            <button type="button" class="proj-open" @click.stop="onSelect(p)">打开项目 <span aria-hidden="true">→</span></button>
+          </div>
+        </article>
+
+        <button v-if="projFilter !== 'archived'" type="button" class="proj-new" @click="openProjectCreate">
+          <svg class="i" width="18" height="18"><use href="#i-plus" /></svg>
+          <span>新建项目</span>
+          <small>从名称、目标日期与进度方式开始</small>
+        </button>
+      </div>
+    </template>
+
+    <task-board
+      v-else
+      :columns="columns"
+      :projects="activeProjects"
+      :loading="boardLoading"
+      :filter-project="filterProject"
+      :only-overdue="onlyOverdue"
+      :all-done="allDone"
+      :tags="tags"
+      :filter-tag="filterTag"
+      @update:filter-project="(v: string | null) => (filterProject = v)"
+      @update:filter-tag="(v: string | null) => (filterTag = v)"
+      @update:only-overdue="(v: boolean) => (onlyOverdue = v)"
+      @update:all-done="(v: boolean) => (allDone = v)"
+      @move="onMove"
+      @edit="openTaskEdit"
+      @remove="onRemoveTask"
+      @convert-todo="onConvertTodo"
+      @convert-schedule="onConvertSchedule"
+      @unlink="onUnlink"
+    />
 
     <project-panel
       :show="detailShow"

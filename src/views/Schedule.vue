@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue'
-import { useMessage, useDialog, NButton, NInput, NSelect, NModal, NForm, NFormItem, NDrawer, NDrawerContent, NSpace, NTag, NCheckbox, NEmpty, NDatePicker, NAlert } from 'naive-ui'
+import { useMessage, useDialog, NButton, NInput, NSelect, NModal, NForm, NFormItem, NDrawer, NDrawerContent, NSpace, NTag, NCheckbox, NEmpty, NDatePicker, NAlert, NRadioGroup, NRadioButton, NPopover } from 'naive-ui'
 import { useAppStore } from '@/stores/app'
 import PageHead from '@/components/PageHead.vue'
 import { call, bridge, plain } from '@/lib/ipc'
@@ -469,6 +469,125 @@ function recurText(r: string | null) {
 
 const dayList = computed(() => eventsOfDay(new Date(calValue.value).getFullYear(), new Date(calValue.value).getMonth() + 1, new Date(calValue.value).getDate()))
 
+/* —— 周视图：设计稿 page-schedule 的「周条 + 当日时间轴」—— */
+const viewMode = ref<'week' | 'month'>('week')
+const ROW_H = 46
+const WEEKDAY_FULL = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六']
+
+const weekDays = computed(() => {
+  const d = new Date(calValue.value)
+  const offset = (d.getDay() + 6) % 7
+  const monday = new Date(d.getFullYear(), d.getMonth(), d.getDate() - offset)
+  const todayKey = keyOf(Date.now())
+  const selKey = keyOf(calValue.value)
+  return Array.from({ length: 7 }, (_, i) => {
+    const x = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i)
+    const k = keyOf(x.getTime())
+    return {
+      ts: x.getTime(),
+      label: WEEK_LABELS[i],
+      day: x.getDate(),
+      inMonth: x.getMonth() === panelMonth.value - 1 && x.getFullYear() === panelYear.value,
+      isToday: k === todayKey,
+      isSelected: k === selKey,
+      count: (eventsByDay.value[k] || []).length
+    }
+  })
+})
+
+function pickWeekDay(d: { ts: number; inMonth: boolean }) {
+  calValue.value = d.ts
+  if (!d.inMonth) {
+    const x = new Date(d.ts)
+    panelYear.value = x.getFullYear()
+    panelMonth.value = x.getMonth() + 1
+    void load()
+  }
+}
+
+const dayTitle = computed(() => {
+  const d = new Date(calValue.value)
+  return (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日，' + WEEKDAY_FULL[d.getDay()]
+})
+
+const dayMinutes = computed(() => dayList.value.reduce((sum, e) => sum + Math.max(0, (e.endAt - e.startAt) / 60000), 0))
+const dayDurationText = computed(() => {
+  const mins = Math.round(dayMinutes.value)
+  if (!mins) return '没有安排'
+  const h = Math.floor(mins / 60)
+  const m = mins % 60
+  return h ? h + ' 小时' + (m ? ' ' + m + ' 分' : '') : m + ' 分'
+})
+const nextEvent = computed(() => dayList.value.find((e) => (e.instanceAt ?? e.startAt) > Date.now()))
+const nextEventText = computed(() => nextEvent.value ? '下一个 ' + fmtTime(nextEvent.value.instanceAt ?? nextEvent.value.startAt) + ' ' + nextEvent.value.title : '今天已无安排')
+
+const timelineStartHour = computed(() => {
+  if (!dayList.value.length) return 8
+  const earliest = Math.min(...dayList.value.map((e) => {
+    const d = new Date(e.instanceAt ?? e.startAt)
+    return d.getHours() + (d.getMinutes() > 0 ? 1 : 0)
+  }))
+  return Math.max(0, Math.min(8, earliest))
+})
+const timelineEndHour = computed(() => {
+  if (!dayList.value.length) return 20
+  const latest = Math.max(...dayList.value.map((e) => {
+    const d = new Date(e.instanceAt ?? e.startAt)
+    return d.getHours() + Math.ceil((e.endAt - e.startAt) / 3600000)
+  }))
+  return Math.min(24, Math.max(20, latest + 1))
+})
+const timelineHours = computed(() => {
+  const out: number[] = []
+  for (let h = timelineStartHour.value; h < timelineEndHour.value; h++) out.push(h)
+  return out
+})
+const timelineTotalHeight = computed(() => timelineHours.value.length * ROW_H)
+
+function eventTop(e: ScheduleRow) {
+  const d = new Date(e.instanceAt ?? e.startAt)
+  const mins = (d.getHours() - timelineStartHour.value) * 60 + d.getMinutes()
+  return Math.max(0, (mins / 60) * ROW_H)
+}
+function eventHeight(e: ScheduleRow) {
+  return Math.max(40, ((e.endAt - e.startAt) / 60000 / 60) * ROW_H - 4)
+}
+function eventStatus(e: ScheduleRow) {
+  const s = e.instanceAt ?? e.startAt
+  const end = s + (e.endAt - e.startAt)
+  const now = Date.now()
+  if (now >= s && now < end) return { text: '进行中', cls: 'live' }
+  if (now < s) return { text: '待开始', cls: nextEvent.value && nextEvent.value.id === e.id ? 'next' : '' }
+  return { text: '已结束', cls: 'done' }
+}
+const nowTop = computed(() => {
+  if (keyOf(calValue.value) !== keyOf(Date.now())) return null
+  const now = new Date()
+  const mins = (now.getHours() - timelineStartHour.value) * 60 + now.getMinutes()
+  if (mins < 0 || mins > (timelineEndHour.value - timelineStartHour.value) * 60) return null
+  return (mins / 60) * ROW_H
+})
+const nowLabel = computed(() => fmtTime(Date.now()))
+
+function pad2(n: number) { return String(n).padStart(2, '0') }
+
+function openCreateAt(startAt: number) {
+  openCreate()
+  form.value.startAt = startAt
+  form.value.endAt = startAt + 3600000
+}
+
+function onTrackDblclick(ev: MouseEvent) {
+  const el = ev.currentTarget as HTMLElement
+  const y = ev.clientY - el.getBoundingClientRect().top
+  const raw = timelineStartHour.value * 60 + (y / ROW_H) * 60
+  const mins = Math.max(0, Math.min(23 * 60 + 45, Math.round(raw / 15) * 15))
+  const d = new Date(calValue.value)
+  d.setHours(Math.floor(mins / 60), mins % 60, 0, 0)
+  openCreateAt(d.getTime())
+}
+
+
 onMounted(async () => {
   await load()
   await applyFocus(focusKey.value, focusAtQuery.value)
@@ -480,11 +599,30 @@ useRefreshOnActivate(() => load())
 </script>
 
 <template>
-  <PageHead back large>
+  <div class="sc-wrap" :class="{ 'drawer-open': showDrawer }">
+  <PageHead back large :title="dayTitle">
     <template #crumb><RouterLink to="/">首页</RouterLink><span class="sl">/</span><span>{{ $route.meta.title }}</span></template>
-    <template #subtitle>本月 {{ monthEvents.length }} 个日程 · 点日期看当日安排</template>
+    <template #subtitle>
+      <template v-if="viewMode === 'week'">{{ dayList.length }} 个日程 · {{ dayDurationText }} · {{ nextEventText }}</template>
+      <template v-else>本月 {{ monthEvents.length }} 个日程 · 点日期看当日安排</template>
+    </template>
     <template #actions>
       <n-button size="medium" @click="goToday">今天</n-button>
+      <n-radio-group v-model:value="viewMode" size="medium">
+        <n-radio-button value="week">周</n-radio-button>
+        <n-radio-button value="month">月</n-radio-button>
+      </n-radio-group>
+      <n-popover trigger="click" placement="bottom-end">
+        <template #trigger><n-button size="medium">日历</n-button></template>
+        <div class="sc-cal-pop">
+          <label v-for="c in calendars" :key="c.id" class="cal-check">
+            <n-checkbox :checked="c.visible" @update:checked="toggleCal(c)" />
+            <span class="dotc" :style="{ background: c.color }"></span>
+            <span>{{ c.name }}</span>
+          </label>
+          <n-button text size="tiny" @click="showCalManage = true">分组管理</n-button>
+        </div>
+      </n-popover>
       <n-button size="medium" @click="exportICS">导出 ICS</n-button>
       <n-button size="medium" type="primary" @click="openCreate">新建日程</n-button>
     </template>
@@ -496,7 +634,58 @@ useRefreshOnActivate(() => load())
       </div>
     </n-alert>
 
-    <div class="sc-month-layout">
+    <section v-if="viewMode === 'week'" class="sc-week-wrap">
+      <section class="sc-week" aria-label="本周">
+        <button
+          v-for="d in weekDays"
+          :key="d.ts"
+          type="button"
+          class="sc-wk"
+          :class="{ on: d.isSelected, today: d.isToday }"
+          @click="pickWeekDay(d)"
+        >
+          <span class="wd">{{ d.label }}</span>
+          <b>{{ d.day }}</b>
+          <span class="marks"><i v-for="n in 3" :key="n" :class="{ on: n <= Math.min(d.count, 3) }"></i></span>
+        </button>
+      </section>
+
+      <div class="sc-day-note">
+        <span>{{ dayTitle }} · 北京时间 GMT+8</span>
+        <span class="sc-legend"><span><i></i>已选中</span><span><i class="live"></i>进行中</span></span>
+      </div>
+
+      <div class="sc-timeline">
+        <div class="sc-tl-inner" :style="{ height: timelineTotalHeight + 'px' }">
+          <div class="sc-tl-labels">
+            <time v-for="h in timelineHours" :key="h" :style="{ height: ROW_H + 'px' }">{{ pad2(h) }}:00</time>
+          </div>
+          <div class="sc-tl-track" @dblclick="onTrackDblclick">
+            <div v-if="nowTop !== null" class="sc-now" :style="{ top: nowTop + 'px' }"><span>{{ nowLabel }}</span></div>
+            <article
+              v-for="e in dayList"
+              :key="e.id + '-' + (e.instanceAt ?? e.startAt)"
+              class="sc-ev"
+              :class="[eventStatus(e).cls, { on: selected && selected.id === e.id }]"
+              :style="{ top: eventTop(e) + 'px', height: eventHeight(e) + 'px' }"
+              @click="openEvent(e)"
+            >
+              <span class="t">{{ fmtTime(e.instanceAt ?? e.startAt) }}</span>
+              <div class="b">
+                <h3>{{ e.title }}</h3>
+                <p>{{ e.place || '未填写地点' }} · {{ Math.round((e.endAt - e.startAt) / 60000) }} 分钟</p>
+              </div>
+              <span class="st"><i></i>{{ eventStatus(e).text }}</span>
+            </article>
+            <div v-if="!dayList.length" class="sc-day-empty">这一天还没有日程<br><span>双击空白处新建</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="sc-tl-foot"><span>双击空白处新建日程</span><span>{{ dayDurationText }}</span></div>
+    </section>
+
+    <div v-else class="sc-month-layout">
       <section class="card sc-month-main">
         <!--
           月视图自写 7 列网格（AGENTS.md 1.1.1 降级第 4 级）：n-calendar 的周名只渲染在
@@ -580,7 +769,7 @@ useRefreshOnActivate(() => load())
       </aside>
     </div>
 
-    <n-drawer v-model:show="showDrawer" :width="360" placement="right">
+    <n-drawer v-model:show="showDrawer" :width="424" :mask="false" placement="right" :style="{ top: '50px', height: 'calc(100vh - 50px)' }">
       <n-drawer-content v-if="selected" :title="selected.title" closable :native-scrollbar="false">
         <div>
           <div class="field"><span class="k">时间</span><span class="v">{{ fmtDateFull(selected) }} {{ fmtRange(selected) }}</span></div>
@@ -666,4 +855,5 @@ useRefreshOnActivate(() => load())
       </div>
     </n-modal>
   </PageHead>
+  </div>
 </template>

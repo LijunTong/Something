@@ -208,10 +208,10 @@ onUnmounted(() => {
     </template>
 
     <div class="pm-layout">
-      <section class="card pm-timer">
+      <section class="pm-timer">
         <n-tag :type="st.phase === 'running' ? 'success' : st.phase === 'break' ? 'info' : 'default'" size="small">{{ phaseLabel }}</n-tag>
         <div class="pm-ring-wrap">
-          <n-progress type="circle" status="info" :percentage="progress" :stroke-width="10" :show-indicator="false" style="width:232px;height:232px" />
+          <n-progress type="circle" status="info" :percentage="progress" :stroke-width="8" :show-indicator="false" style="width:300px;height:300px" />
           <div class="pm-ring-center">
             <span class="pm-time-text">{{ remainText }}</span>
             <span class="pm-cap-text muted-text">{{ capText }}</span>
@@ -227,7 +227,7 @@ onUnmounted(() => {
           <span>本轮第 {{ st.round }}/{{ cfg.goal }} 个番茄</span>
         </div>
         <n-space>
-          <n-button v-if="st.phase === 'idle' || st.phase === 'break'" type="primary" @click="start">开始专注</n-button>
+          <n-button v-if="st.phase === 'idle' || st.phase === 'break'" type="primary" size="large" class="pm-start" @click="start">开始专注</n-button>
           <n-button v-if="st.phase === 'running'" @click="pause">暂停</n-button>
           <n-button v-if="st.phase === 'paused'" type="primary" @click="resume">继续</n-button>
           <n-button v-if="st.phase === 'running' || st.phase === 'paused'" @click="showAbandon = true">放弃</n-button>
@@ -238,7 +238,7 @@ onUnmounted(() => {
       </section>
 
       <aside class="pm-side">
-        <div class="card pm-card">
+        <div class="pm-card">
           <div class="card-title pm-card-title">今日统计</div>
           <div class="pm-stats">
             <div class="pm-stat"><strong>{{ stats.count }}</strong><span class="muted-text">番茄数</span></div>
@@ -248,7 +248,7 @@ onUnmounted(() => {
           </div>
         </div>
 
-        <div class="card pm-card">
+        <div class="pm-card">
           <div class="card-title pm-card-title">本周专注</div>
           <div class="pm-bars">
             <div v-for="(d, i) in week" :key="d.date" class="pm-bar">
@@ -259,7 +259,7 @@ onUnmounted(() => {
           <div class="pm-barnote muted-text">单位：分钟 · 数据保存在本机</div>
         </div>
 
-        <div class="card pm-card">
+        <div class="pm-card">
           <div class="card-title pm-card-title">最近会话</div>
           <div v-for="s in stats.sessions.slice(0, 5)" :key="s.id" class="pm-session">
             <span class="pm-session-name">{{ s.taskId ? (store.todos.find(t => t.id === s.taskId)?.title || '任务') : '未绑定' }}</span>
@@ -345,5 +345,6 @@ onUnmounted(() => {
     </div>
   </PageHead>
 </template>
+
 
 

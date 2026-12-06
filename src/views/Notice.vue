@@ -265,7 +265,7 @@ onBeforeUnmount(() => {
       </div>
     </n-alert>
 
-    <n-card size="small" class="nt-card">
+    <section class="nt-page">
       <div class="nt-toolbar">
         <n-radio-group v-model:value="onlyUnread" size="small">
           <n-radio-button :value="false">全部</n-radio-button>
@@ -327,7 +327,8 @@ onBeforeUnmount(() => {
           </div>
         </template>
       </n-spin>
-    </n-card>
+    </section>
   </PageHead>
 </template>
+
 
