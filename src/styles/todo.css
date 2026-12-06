@@ -10,11 +10,11 @@
 .td-rail-sub { color: var(--faint); font-size: var(--fs-11); }
 .td-sum { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .td-sum-item { display: flex; flex-direction: column; gap: 2px; }
-.td-sum-item b { font-size: var(--fs-title); font-weight: 700; line-height: 1.15; }
+.td-sum-item b { font-size: var(--fs-title); font-weight: 700; line-height: 1.4; }
 .td-sum-item span { color: var(--muted); font-size: var(--fs-11); }
 .td-rail-btn { padding: 2px 0; }
 .td-rail-note { margin-top: 8px; color: var(--muted); font-size: var(--fs-11); line-height: 1.65; }
-.td-group { padding: 6px 8px; font-size: var(--fs-11); }
+.td-group { padding: 6px 8px; font-size: var(--fs-11); }`n.td-group-head .n-button { height: 24px !important; min-height: 24px !important; padding: 0 2px; }
 /* 分组标题右侧放「清单管理」入口 */
 .td-group-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .td-nav { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 9px; border-radius: 8px; font-size: var(--fs-12); }
@@ -50,7 +50,7 @@
 .td-form-c { min-width: 0; }
 .td-form-c .n-input, .td-form-c .n-select, .td-form-c .n-date-picker { width: 100%; }
 .td-smart { display: flex; align-items: center; gap: 12px; padding: 0 0 10px; }
-.td-smart-count { margin-left: auto; color: var(--muted-2); font-size: var(--fs-11); }
+.td-smart-count { margin-left: auto; color: var(--muted); font-size: var(--fs-11); }
 .td-group-block { margin-top: 4px; }
 .td-group-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 2px 4px; border-top: 1px solid var(--border-soft); color: var(--muted); font-size: var(--fs-11); }
 .td-group-block:first-child .td-group-h { border-top: 0; }
@@ -149,3 +149,8 @@
   .td-quad { grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(2, minmax(0, 1fr)); height: auto; }
   .td-quad-cell { height: 40vh; min-height: 220px; }
 }
+
+
+
+
+.td-side .n-button { height: 24px !important; min-height: 24px !important; }

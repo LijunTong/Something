@@ -105,7 +105,7 @@ input, textarea { caret-color: var(--primary); }
 .page-back:hover { background: var(--primary-softer); border-color: var(--primary-soft); }
 .page-back svg { width: 16px; height: 16px; }
 .page-crumb { display: flex; align-items: center; gap: 6px; min-height: 20px; margin-bottom: 2px; color: var(--muted); font-size: var(--fs-11); }
-.page-crumb a { padding: 2px 0; color: var(--muted); }
+.page-crumb a { padding: 5px 0; color: var(--muted); }
 .page-crumb a:hover { color: var(--primary); }
 .page-crumb .sl { color: var(--muted-2); }
 .page-head-lg h1 { font-size: var(--fs-page); line-height: 1.15; }
@@ -155,4 +155,6 @@ h1 { margin: 0; font-size: var(--fs-title); line-height: 1.3; font-weight: 650; 
 .app-shell.shell-compact .sidebar-meta { margin-top: 6px; gap: 0; }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: .01ms !important; } }
+
+
 

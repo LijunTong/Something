@@ -61,7 +61,7 @@ const overrides = computed(() => buildOverrides(store.themeMode, store.fontMode,
 // 「中」为默认档：正文 14px。小/大按同一比例缩放，保证任何页面都不会出现局部字号不跟手
 const FONT_SCALE: Record<'小' | '中' | '大', number> = { 小: 0.93, 中: 1, 大: 1.07 }
 const BASE_TOKENS: Record<string, number> = {
-  '--fs-11': 12, '--fs-12': 13, '--fs-13': 14, '--fs-14': 15, '--fs-title': 21, '--fs-page': 30, '--fs-hero': 46
+  '--fs-11': 13, '--fs-12': 13, '--fs-13': 14, '--fs-14': 15, '--fs-title': 21, '--fs-page': 30, '--fs-hero': 46
 }
 
 /**
@@ -274,3 +274,4 @@ onBeforeUnmount(() => {
 <style>
 .boot-error { position: fixed; left: 50%; top: 16px; transform: translateX(-50%); z-index: 9999; padding: 8px 16px; border-radius: 8px; background: #fef2f2; color: #b91c1c; font-size: 12px; }
 </style>
+
