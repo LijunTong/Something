@@ -85,6 +85,8 @@ const remindOptions = [
 ]
 const listOptions = computed(() => store.todoLists.map((l) => ({ label: l.name, value: l.id })))
 const filters: Array<'全部' | '未完成' | '重要' | '紧急' | '有截止时间'> = ['全部', '未完成', '重要', '紧急', '有截止时间']
+const filterOptions = computed<DropdownOption[]>(() => filters.map((f) => ({ label: f, key: f })))
+function onFilter(key: string) { filter.value = key as (typeof filters)[number] }
 
 /** 快捷键：N 新建任务（组合键可在设置里改） */
 function onShortcut(e: KeyboardEvent) {
@@ -755,25 +757,12 @@ watch(activeListId, () => { void refreshPlanMeta() })
             </div>
           </div>
 
-          <div class="td-rail-block">
-            <div class="td-rail-h"><span>清单操作</span></div>
-            <n-button text size="small" class="td-rail-btn" @click="showListManage = true">
-              <template #icon><svg viewBox="0 0 24 24"><use href="#i-edit"/></svg></template>
-              重命名 / 删除清单
-            </n-button>
-            <p class="td-rail-note">删除清单不会删除待办，里面的任务会移到默认清单。已完成的任务只会被标记，不会被清理。</p>
-          </div>
+
         </aside>
 
         <!-- 中栏：快速添加 + 筛选 + 任务列表 -->
         <section class="td-mid">
-          <div class="td-viewbar">
-            <span class="td-view-label">视图</span>
-            <n-radio-group v-model:value="view" size="small" aria-label="任务视图">
-              <n-radio-button value="list">列表</n-radio-button>
-              <n-radio-button value="quad">四象限</n-radio-button>
-            </n-radio-group>
-          </div>
+
           <!-- Agent 计划条：只在当前清单有 project_plan 记录时出现，纯展示，不改写入逻辑 -->
           <div v-if="planMeta" class="td-plan">
             <div class="td-plan-head">
@@ -795,18 +784,28 @@ watch(activeListId, () => { void refreshPlanMeta() })
             <n-button type="primary" :disabled="!quickTitle.trim()" @click="quickAdd">添加</n-button>
           </div>
 
-          <div class="td-smart" role="tablist" aria-label="智能清单">
-            <n-radio-group v-model:value="smartTab" size="small">
+          <div class="td-smart">
+            <n-radio-group v-model:value="smartTab" size="small" role="tablist" aria-label="智能清单">
               <n-radio-button v-for="s in SMART_TABS" :key="s.value" :value="s.value">{{ s.label }}</n-radio-button>
             </n-radio-group>
             <span class="td-smart-count">{{ visible.length }} 项</span>
+            <div class="td-tools">
+              <div class="td-view-seg" role="tablist" aria-label="视图">
+                <button type="button" :class="{ on: view === 'list' }" @click="view = 'list'">列表</button>
+                <button type="button" :class="{ on: view === 'quad' }" @click="view = 'quad'">四象限</button>
+              </div>
+              <n-dropdown trigger="click" :options="filterOptions" @select="onFilter">
+                <button class="td-tool" type="button" :class="{ on: filter !== '全部' }">
+                  <svg viewBox="0 0 24 24"><use href="#i-filter" /></svg>
+                  <span>{{ filter === '全部' ? '筛选' : filter }}</span>
+                </button>
+              </n-dropdown>
+              <button class="td-tool" type="button" :class="{ on: batchMode }" @click="toggleBatch">{{ batchMode ? '退出批量' : '批量' }}</button>
+            </div>
           </div>
 
           <template v-if="view === 'list'">
-          <div class="td-filters">
-            <n-button v-for="f in filters" :key="f" size="tiny" round :type="filter === f ? 'primary' : 'default'" @click="filter = f">{{ f }}</n-button>
-            <n-button size="tiny" round :type="batchMode ? 'primary' : 'default'" @click="toggleBatch">{{ batchMode ? '退出批量' : '批量' }}</n-button>
-          </div>
+
 
           <div v-if="batchMode" class="td-batch">
             <n-checkbox :checked="allPicked" :indeterminate="somePicked && !allPicked" @update:checked="togglePickAll">全选</n-checkbox>
@@ -867,10 +866,7 @@ watch(activeListId, () => { void refreshPlanMeta() })
 
           <!-- 四象限：每格一个投放区，卡片可拖到别的格；点卡片改优先级 -->
           <template v-else>
-            <div class="td-filters">
-              <n-button v-for="f in filters" :key="f" size="tiny" round :type="filter === f ? 'primary' : 'default'" @click="filter = f">{{ f }}</n-button>
-              <n-text v-if="smart !== '已完成'" depth="3" class="td-quad-note">四象限跟着智能清单与筛选一起收窄；选「全部」就是全部未完成待办</n-text>
-            </div>
+
             <div class="td-quad">
               <div
                 v-for="q in QUADRANTS"
