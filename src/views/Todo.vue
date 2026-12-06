@@ -4,11 +4,10 @@ import {
   useMessage, useDialog,
   NButton, NInput, NSelect, NCheckbox, NEmpty, NSpin, NAlert,
   NModal, NForm, NFormItem, NTag, NDrawer, NDrawerContent, NSpace, NTooltip, NDatePicker, NText, NPopover,
-  NRadioGroup, NRadioButton, NDropdown, NSwitch, NConfigProvider, darkTheme
+  NRadioGroup, NRadioButton, NDropdown, NSwitch
 } from 'naive-ui'
 import type { DropdownOption } from 'naive-ui'
 import { useRouter } from 'vue-router'
-import { graphiteTheme } from '@/theme/graphite'
 import { useAppStore } from '@/stores/app'
 import PageHead from '@/components/PageHead.vue'
 import type { TodoRow, TodoListRow, ScheduleRow, PlanMeta, Priority } from '@/types/api'
@@ -713,7 +712,6 @@ watch(activeListId, () => { void refreshPlanMeta() })
 </script>
 
 <template>
-  <n-config-provider :theme="darkTheme" :theme-overrides="graphiteTheme">
   <div class="td-graphite">
   <PageHead back large>
     <template #crumb><a href="#/" @click.prevent="router.push('/')">首页</a><span>/</span><span>待办</span></template>
@@ -1079,6 +1077,5 @@ watch(activeListId, () => { void refreshPlanMeta() })
     </n-modal>
   </PageHead>
   </div>
-  </n-config-provider>
 </template>
 

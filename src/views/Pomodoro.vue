@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { useMessage, NButton, NProgress, NSelect, NTag, NEmpty, NSpace, NModal, NInputNumber, NRadioGroup, NRadio, NForm, NFormItem, NConfigProvider, darkTheme } from 'naive-ui'
-import { graphiteTheme } from '@/theme/graphite'
+import { useMessage, NButton, NProgress, NSelect, NTag, NEmpty, NSpace, NModal, NInputNumber, NRadioGroup, NRadio, NForm, NFormItem } from 'naive-ui'
 import { useAppStore } from '@/stores/app'
 import PageHead from '@/components/PageHead.vue'
 import { call, bridge } from '@/lib/ipc'
@@ -200,8 +199,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <n-config-provider :theme="darkTheme" :theme-overrides="graphiteTheme">
-    <div class="pm-page pm-graphite">
+  <div class="pm-page pm-graphite">
   <PageHead back large>
     <template #crumb><RouterLink to="/">首页</RouterLink><span class="sl">/</span><span>{{ $route.meta.title }}</span></template>
     <template #subtitle>今日已完成 {{ stats.count }} 个番茄 · 专注 {{ Math.floor(stats.minutes / 60) }} 小时 {{ stats.minutes % 60 }} 分</template>
@@ -348,7 +346,6 @@ onUnmounted(() => {
     </div>
   </PageHead>
     </div>
-  </n-config-provider>
 </template>
 
 

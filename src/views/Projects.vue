@@ -8,9 +8,8 @@ import type { DropdownOption } from 'naive-ui'
 import { useRoute, useRouter } from 'vue-router'
 import {
   NButton, NModal, NForm, NFormItem, NInput, NSelect, NDatePicker, NInputNumber, NDropdown,
-  NColorPicker, NConfigProvider, darkTheme, useMessage, useDialog
+  NColorPicker, useMessage, useDialog
 } from 'naive-ui'
-import { graphiteTheme } from '@/theme/graphite'
 import PageHead from '@/components/PageHead.vue'
 import TaskBoard from '@/components/project/TaskBoard.vue'
 import ProjectPanel from '@/components/project/ProjectPanel.vue'
@@ -663,8 +662,7 @@ const subtitle = computed(() => {
 </script>
 
 <template>
-  <n-config-provider :theme="darkTheme" :theme-overrides="graphiteTheme">
-    <div class="proj-page proj-graphite">
+  <div class="proj-page proj-graphite">
   <PageHead back large>
     <template #crumb><RouterLink to="/">首页</RouterLink><span class="sl">/</span><span>{{ $route.meta.title }}</span></template>
     <template #subtitle>{{ subtitle }}</template>
@@ -857,6 +855,5 @@ const subtitle = computed(() => {
     </n-modal>
   </PageHead>
     </div>
-  </n-config-provider>
 </template>
 

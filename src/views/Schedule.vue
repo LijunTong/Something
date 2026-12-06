@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue'
-import { useMessage, useDialog, NButton, NInput, NSelect, NModal, NForm, NFormItem, NDrawer, NDrawerContent, NSpace, NTag, NCheckbox, NEmpty, NDatePicker, NAlert, NRadioGroup, NRadioButton, NDropdown, NConfigProvider, darkTheme } from 'naive-ui'
+import { useMessage, useDialog, NButton, NInput, NSelect, NModal, NForm, NFormItem, NDrawer, NDrawerContent, NSpace, NTag, NCheckbox, NEmpty, NDatePicker, NAlert, NRadioGroup, NRadioButton, NDropdown } from 'naive-ui'
 import { useAppStore } from '@/stores/app'
-import { graphiteTheme } from '@/theme/graphite'
 import PageHead from '@/components/PageHead.vue'
 import { call, bridge, plain } from '@/lib/ipc'
 import { log } from '@/lib/logger'
@@ -16,7 +15,7 @@ const message = useMessage()
 const dialog = useDialog()
 
 // 日程页采用「石墨控制台」深色皮肤：只改外观，不动任何数据与交互逻辑。
-// Naive 组件主题来自共用 graphiteTheme，页面自身的发丝线/卡片用 .sc-graphite 作用域变量。
+// 深浅色由根级 NConfigProvider 统一提供，页面自身的发丝线/卡片用 .sc-graphite 作用域样式。
 
 // 深链定位：仪表盘点某条日程 → /schedule?focus=<id>&at=<startAt>，落地后切到那天、打开抽屉并高亮
 const {
@@ -617,7 +616,6 @@ useRefreshOnActivate(() => load())
 
 <template>
   <div class="sc-wrap sc-graphite" :class="{ 'drawer-open': showDrawer }">
-  <n-config-provider :theme="darkTheme" :theme-overrides="graphiteTheme">
   <PageHead back large title="日程">
     <template #crumb><RouterLink to="/">首页</RouterLink><span class="sl">/</span><span>{{ $route.meta.title }}</span></template>
     <template #subtitle>
@@ -864,7 +862,6 @@ useRefreshOnActivate(() => load())
       </div>
     </n-modal>
   </PageHead>
-  </n-config-provider>
   </div>
 </template>
 

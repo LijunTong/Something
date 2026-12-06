@@ -206,7 +206,7 @@ function badgeOf(item: { badge?: string }): number {
   <Icons />
   <!-- 应用内通知浮层：订阅主进程 notify:event -->
   <NotifyHost />
-  <div class="app-shell" :class="{ 'shell-compact': !sidebarExpand, 'shell-immersive': immersive, 'shell-bare': bare, 'shell-dark-page': bare && (route.path === '/' || route.path === '/schedule' || route.path === '/todo' || route.path === '/projects' || route.path === '/pomodoro' || route.path === '/reports' || route.path === '/feed' || route.path === '/mail' || route.path === '/notice' || route.path === '/weather' || route.path === '/settings') }">
+  <div class="app-shell" :class="{ 'shell-compact': !sidebarExpand, 'shell-immersive': immersive, 'shell-bare': bare, 'shell-dark-page': isDark && bare && (route.path === '/' || route.path === '/schedule' || route.path === '/todo' || route.path === '/projects' || route.path === '/pomodoro' || route.path === '/reports' || route.path === '/feed' || route.path === '/mail' || route.path === '/notice' || route.path === '/weather' || route.path === '/settings') }">
     <aside v-if="!immersive && !bare" class="sidebar" aria-label="主导航">
       <div class="brand">
         <span class="brand-mark"><BrandMark /></span>
@@ -251,7 +251,7 @@ function badgeOf(item: { badge?: string }): number {
     <div class="workspace">
       <!-- data-tauri-drag-region：Tauri/WebView2 下靠该属性拖动无边框窗口；
            旧版下仍走 app.css 里的 -webkit-app-region，两套互不干扰 -->
-      <header v-if="!immersive" class="topbar" :class="{ 'topbar-dark': bare && (route.path === '/' || route.path === '/schedule' || route.path === '/todo' || route.path === '/projects' || route.path === '/pomodoro' || route.path === '/reports' || route.path === '/feed' || route.path === '/mail' || route.path === '/notice' || route.path === '/weather' || route.path === '/settings') }" data-tauri-drag-region @mousedown="onTopbarDown">
+      <header v-if="!immersive" class="topbar" :class="{ 'topbar-dark': isDark && bare && (route.path === '/' || route.path === '/schedule' || route.path === '/todo' || route.path === '/projects' || route.path === '/pomodoro' || route.path === '/reports' || route.path === '/feed' || route.path === '/mail' || route.path === '/notice' || route.path === '/weather' || route.path === '/settings') }" data-tauri-drag-region @mousedown="onTopbarDown">
         <!-- 每日一言：顶栏左侧，左键换一句 / 右键复制 / 悬停看出处与作者 -->
         <a v-if="bare" class="top-brand" href="#/" title="返回仪表盘" @click.prevent="router.push('/')">
           <span class="brand-mark"><BrandMark /></span>
@@ -277,6 +277,9 @@ function badgeOf(item: { badge?: string }): number {
             </n-button>
             <span v-if="store.noticeUnread" class="win-dot">{{ store.noticeUnread > 99 ? '99+' : store.noticeUnread }}</span>
           </span>
+          <n-button class="win-btn" size="tiny" quaternary aria-label="设置" title="设置" @click="router.push('/settings')">
+            <template #icon><svg viewBox="0 0 24 24"><use href="#i-gear" /></svg></template>
+          </n-button>
           <n-button class="win-btn" size="tiny" quaternary :aria-label="themeTitle" :title="themeTitle" @click="toggleTheme">
             <template #icon><svg viewBox="0 0 24 24"><use :href="themeIcon" /></svg></template>
           </n-button>

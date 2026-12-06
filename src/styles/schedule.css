@@ -111,33 +111,6 @@
 
 /* ── 石墨控制台皮肤（只覆盖外观，不动布局与交互） ───────────────────── */
 .sc-graphite {
-  --bg: #0a0b0d;
-  --surface: #121417;
-  --surface-2: #171a1f;
-  --surface-3: #1c2026;
-  --border: #23272d;
-  --border-soft: #1c2026;
-  --border-strong: #343a43;
-  --text: #e9ebee;
-  --text-2: #c2c8d0;
-  --muted: #a2a9b3;
-  --muted-2: #828a95;
-  --primary: #c9f75a;
-  --primary-2: #d8ff7a;
-  --primary-hover: #b6e34a;
-  --primary-soft: rgba(201, 247, 90, .12);
-  --primary-softer: rgba(201, 247, 90, .07);
-  --on-primary: #0b0d07;
-  --accent: #c9f75a;
-  --accent-soft: rgba(201, 247, 90, .12);
-  --accent-border: rgba(201, 247, 90, .3);
-  --ok: #4fd1c5;
-  --ok-soft: rgba(79, 209, 197, .12);
-  --danger: #ff7a6b;
-  --toast-bg: #1c2026;
-  --overlay: rgba(0, 0, 0, .62);
-  --shadow-1: 0 1px 0 rgba(0, 0, 0, .4);
-  --shadow-2: 0 10px 30px rgba(0, 0, 0, .45);
   min-height: calc(100vh - 50px);
   margin: -20px -32px -28px;
   padding: 20px 32px 28px;
@@ -211,10 +184,10 @@
 .sc-graphite .sc-ev .st { color: var(--muted); font-size: 11px; }
 .sc-graphite .sc-ev.next { border-left-color: var(--primary); }
 .sc-graphite .sc-ev.next .st { color: var(--primary); }
-.sc-graphite .sc-ev.on { border-color: var(--primary); border-left-color: var(--primary); background: #1a2012; box-shadow: none; }
+.sc-graphite .sc-ev.on { border-color: var(--primary); border-left-color: var(--primary); background: var(--primary-soft); box-shadow: none; }
 .sc-graphite .sc-ev.on h3 { color: var(--primary); }
 
-.sc-graphite .sc-now { border-top: 1px dashed rgba(201, 247, 90, .6); }
+.sc-graphite .sc-now { border-top: 1px dashed var(--primary); }
 .sc-graphite .sc-now span { background: var(--primary); color: var(--on-primary); }
 .sc-graphite .sc-day-empty { color: var(--muted); }
 .sc-graphite .sc-day-empty span { color: var(--muted-2); }
@@ -229,7 +202,7 @@
 }
 .sc-graphite .sc-cal-cell { border-color: var(--border); }
 .sc-graphite .sc-cal-cell:hover { background: var(--primary-softer); }
-.sc-graphite .sc-cal-cell.is-out { background: #0e1012; }
+.sc-graphite .sc-cal-cell.is-out { background: var(--surface-2); }
 .sc-graphite .sc-cal-cell.is-sel { box-shadow: inset 0 0 0 1px var(--primary); }
 .sc-graphite .sc-cal-day { color: var(--text); font-family: var(--font-mono, ui-monospace, monospace); }
 .sc-graphite .sc-cal-day.is-today { background: var(--primary); color: var(--on-primary); }
@@ -262,13 +235,31 @@
 /* 抽屉被 Teleport 到 body，作用域变量带不过去，这里单独给石墨字段行 */
 .sc-drawer .field {
   min-height: 42px;
-  border-bottom: 1px solid #23272d;
+  border-bottom: 1px solid var(--border);
   font-size: 12px;
 }
-.sc-drawer .field .k { color: #828a95; }
-.sc-drawer .field .v { color: #e9ebee; }
+.sc-drawer .field .k { color: var(--muted-2); }
+.sc-drawer .field .v { color: var(--text); }
 .sc-drawer .n-drawer-header__main { letter-spacing: -.01em; }
 
 
 
 
+
+/* 石墨日程事件：短会议（30 分钟）也放得下两行，不再被卡片高度裁掉 */
+.sc-graphite .sc-ev {
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+}
+.sc-graphite .sc-ev .t {
+  width: 40px;
+  line-height: 1.15;
+}
+.sc-graphite .sc-ev h3 {
+  line-height: 1.2;
+}
+.sc-graphite .sc-ev p {
+  margin-top: 0;
+  line-height: 1.2;
+}

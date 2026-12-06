@@ -7,7 +7,7 @@ import UpdateCenter from '@/components/UpdateCenter.vue'
 import Shell from '@/components/Shell.vue'
 import AppToastHost from '@/components/ui/AppToastHost.vue'
 import { blendColor, buildOverrides, mixColor } from '@/theme/naive'
-import { graphiteTheme } from '@/theme/graphite'
+import { graphiteLightTheme, graphiteTheme } from '@/theme/graphite'
 
 const store = useAppStore()
 
@@ -201,7 +201,56 @@ function editorialPalette(dark: boolean, accent: string): Record<string, string>
  * 石墨控制台：固定深色皮肤。用于日程、待办、项目、番茄、周报、信息流、邮件、通知、天气、设置。
  * 只给自写 CSS 用；Naive 组件由 graphiteTheme 同步，两者取值保持一致。
  */
-function graphitePalette(): Record<string, string> {
+function graphitePalette(dark: boolean): Record<string, string> {
+  if (!dark) {
+    return {
+      '--bg': '#f2f1ec',
+      '--surface': '#fbfaf7',
+      '--surface-2': '#eae8e1',
+      '--surface-3': '#e0ddd4',
+      '--border': '#d9d6cc',
+      '--border-soft': '#e6e3da',
+      '--border-strong': '#c2beb2',
+      '--text': '#17181a',
+      '--text-2': '#4a4c4f',
+      '--muted': '#6e7176',
+      '--muted-2': '#94969a',
+      '--faint': '#a9aba9',
+      '--primary': '#4d6b00',
+      '--primary-2': '#65850a',
+      '--primary-hover': '#3f5900',
+      '--primary-soft': 'rgba(77,107,0,.12)',
+      '--primary-softer': 'rgba(77,107,0,.06)',
+      '--on-primary': '#f7ffe6',
+      '--hero-from': '#dfe8c4',
+      '--hero-to': '#cdd9a6',
+      '--on-hero': '#17181a',
+      '--accent': '#a35f00',
+      '--accent-soft': '#f8eeda',
+      '--accent-border': '#e2c79a',
+      '--danger': '#b42318',
+      '--ok': '#2f7a2f',
+      '--ok-soft': '#e4f1e0',
+      '--chip': '#ebe9e2',
+      '--quad-1-bg': '#f6f5f0',
+      '--quad-2-bg': '#f6f5f0',
+      '--quad-3-bg': '#f6f5f0',
+      '--quad-4-bg': '#f6f5f0',
+      '--quad-1-card': '#fbfaf7',
+      '--quad-2-card': '#fbfaf7',
+      '--quad-3-card': '#fbfaf7',
+      '--quad-4-card': '#fbfaf7',
+      '--shadow-card': '0 1px 2px rgba(0,0,0,.05)',
+      '--shadow-hover': '0 2px 8px rgba(0,0,0,.08)',
+      '--overlay': 'rgba(23,24,26,.35)',
+      '--brand-plate': '#ffffff',
+      '--brand-shadow-1': '#dfe8c4',
+      '--brand-shadow-2': '#d2dfb8',
+      '--toast-bg': '#1c1e1c',
+      '--toast-text': '#f4f4ee',
+      '--focus-bg': '#f4f8e8'
+    }
+  }
   return {
     '--bg': '#0a0b0d',
     '--surface': '#121417',
@@ -253,15 +302,16 @@ function graphitePalette(): Record<string, string> {
 
 function applyRootVars(vars: Record<string, string>) {
   const el = document.documentElement
+  el.dataset.theme = isDark.value ? 'dark' : 'light'
   Object.keys(vars).forEach((k) => el.style.setProperty(k, vars[k]))
 }
 
 const rootVars = computed(() => {
   const scale = FONT_SCALE[store.fontMode] ?? 1
   const vars: Record<string, string> = {
-    ...(isGraphite.value ? graphitePalette() : editorialPalette(isDark.value, accent.value)),
-    '--app-primary': isGraphite.value ? '#c9f75a' : overrides.value.common?.primaryColor || accent.value,
-    '--app-primary-soft': isGraphite.value ? '#d8ff7a' : overrides.value.common?.primaryColorHover || '#14b8a6'
+    ...(isGraphite.value ? graphitePalette(isDark.value) : editorialPalette(isDark.value, accent.value)),
+    '--app-primary': isGraphite.value ? (isDark.value ? '#c9f75a' : '#4d6b00') : overrides.value.common?.primaryColor || accent.value,
+    '--app-primary-soft': isGraphite.value ? (isDark.value ? '#d8ff7a' : '#65850a') : overrides.value.common?.primaryColorHover || '#14b8a6'
   }
   for (const key of Object.keys(BASE_TOKENS)) {
     vars[key] = (BASE_TOKENS[key] * scale).toFixed(1).replace(/\.0$/, '') + 'px'
@@ -294,7 +344,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div style="display:contents">
-  <n-config-provider :theme="isGraphite || isDark ? darkTheme : null" :theme-overrides="isGraphite ? graphiteTheme : overrides" :locale="zhCN" :date-locale="dateZhCN">
+  <n-config-provider :theme="isDark ? darkTheme : null" :theme-overrides="isGraphite ? (isDark ? graphiteTheme : graphiteLightTheme) : overrides" :locale="zhCN" :date-locale="dateZhCN">
     <n-loading-bar-provider>
       <n-dialog-provider>
         <n-notification-provider>
