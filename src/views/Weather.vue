@@ -181,7 +181,7 @@ async function loadWeather(force = false) {
   try {
     if (!hasBridge()) {
       weather.value = null
-      lastError.value = '天气需要在桌面端运行（Electron）'
+      lastError.value = '天气需要在 Tauri 桌面端运行'
       return
     }
     const data = await call<WeatherData>(() => bridge().weather.fetch({ cityId: id, force }))
@@ -655,4 +655,5 @@ onBeforeUnmount(() => { if (refreshTimer) { clearInterval(refreshTimer); refresh
     </n-modal>
   </PageHead>
 </template>
+
 

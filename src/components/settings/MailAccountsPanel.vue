@@ -159,7 +159,7 @@ async function test(row?: MailAccount) {
       ? { id: row.id, email: row.email }
       : { email: f.email, protocol: f.protocol, imapHost: f.imapHost, imapPort: f.imapPort, smtpHost: f.smtpHost, smtpPort: f.smtpPort, username: f.username, secret: f.secret }
     const r = await call(() => bridge().mail.testAccount(plain(dto) as Record<string, unknown>), null as unknown as { ok: boolean; message?: string } | null)
-    if (!r) { testText.value = '未在 Electron 中运行，无法测试连接'; return }
+    if (!r) { testText.value = '未在 Tauri 中运行，无法测试连接'; return }
     testText.value = (r.ok ? '连接成功：' : '连接失败：') + (r.message || '')
     message[r.ok ? 'success' : 'error'](testText.value)
   } catch (e) {
@@ -257,3 +257,4 @@ onMounted(load)
     </n-modal>
   </n-card>
 </template>
+

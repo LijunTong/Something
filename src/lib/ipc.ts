@@ -72,7 +72,7 @@ export interface IpcEnvelope<T> {
 export async function call<T>(invoke: () => Promise<IpcEnvelope<T>>, fallback?: T): Promise<T> {
   if (!hasBridge()) {
     if (fallback !== undefined) return fallback
-    throw new IpcError('NO_BRIDGE', '未在 Electron 中运行，IPC 不可用')
+    throw new IpcError('NO_BRIDGE', '未在 Tauri 中运行，IPC 不可用')
   }
   const r = await invoke()
   if (!r || !r.ok) {
@@ -80,3 +80,4 @@ export async function call<T>(invoke: () => Promise<IpcEnvelope<T>>, fallback?: 
   }
   return r.data as T
 }
+

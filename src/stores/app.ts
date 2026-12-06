@@ -73,7 +73,7 @@ export const useAppStore = defineStore('app', {
     /** 启动：先取设置与运行时信息，再灌首批数据。 */
     async init() {
       if (!hasBridge()) {
-        this.error = '未在 Electron 中运行，IPC 不可用'
+        this.error = '未在 Tauri 中运行，IPC 不可用'
         this.ready = true
         return
       }
