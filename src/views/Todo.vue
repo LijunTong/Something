@@ -825,20 +825,25 @@ watch(activeListId, () => { void refreshPlanMeta() })
               :data-focus-id="t.id"
               @click="batchMode ? togglePick(t.id, !picked.has(t.id)) : openTask(t)"
             >
-              <div class="td-task">
-                <span v-if="batchMode" class="td-pick td-check-hit" @click.stop>
-                  <n-checkbox :checked="picked.has(t.id)" @update:checked="(v: boolean) => togglePick(t.id, v)" />
-                </span>
-                <span class="td-check-hit" @click.stop><n-checkbox :checked="t.status === '已完成'" @update:checked="onToggle(t)" /></span>
-                <span class="td-title">{{ t.title }}</span>
+              <div class="td-main">
+                <div class="td-task">
+                  <span v-if="batchMode" class="td-pick td-check-hit" @click.stop>
+                    <n-checkbox :checked="picked.has(t.id)" @update:checked="(v: boolean) => togglePick(t.id, v)" />
+                  </span>
+                  <span class="td-check-hit" @click.stop><n-checkbox :checked="t.status === '已完成'" @update:checked="onToggle(t)" /></span>
+                  <span class="td-title">{{ t.title }}</span>
+                </div>
+                <div v-if="t.listName || t.dueAt" class="td-meta">
+                  <n-tag v-if="t.listName" size="tiny">{{ t.listName }}</n-tag>
+                  <span v-if="t.listName && t.dueAt" class="td-meta-dot">·</span>
+                  <span v-if="isOverdue(t)" class="td-due is-overdue">{{ fmtDue(t.dueAt) }}</span>
+                  <span v-else-if="t.dueAt" class="td-due">{{ fmtDue(t.dueAt) }}</span>
+                </div>
               </div>
-              <span class="td-tags">
+              <span v-if="isImportant(t.priority) || isUrgent(t.priority)" class="td-tags">
                 <n-tag v-if="isImportant(t.priority)" size="tiny" type="info">重</n-tag>
                 <n-tag v-if="isUrgent(t.priority)" size="tiny" type="warning">急</n-tag>
-                <n-tag v-if="t.listName" size="tiny">{{ t.listName }}</n-tag>
               </span>
-              <n-tag v-if="isOverdue(t)" size="tiny" type="error">{{ fmtDue(t.dueAt) }}</n-tag>
-              <span v-else class="td-due">{{ fmtDue(t.dueAt) }}</span>
               <!-- 子待办：行内缩进列出，可直接勾选；容器吞掉点击，避免误开详情抽屉 -->
               <div v-if="t.subtasks.length" class="td-subs" @click.stop>
                 <div v-for="s in t.subtasks" :key="s.id" class="td-sub-row">
