@@ -111,7 +111,7 @@
 }
 /* ---------- 编辑式首页（对齐 design/redesign/b2-sunrise.html） ----------
    只写版式：1240 居中、12 栏三段、发丝分隔线；颜色字号全部走 App.vue 注入的令牌。 */
-.home-editorial { max-width: 1240px; margin: 0 auto; padding: 4px 0 12px; }
+.home-editorial { width: 100%; max-width: none; margin: 0 auto; padding: 4px 0 12px; }
 
 .masthead {
   display: grid;
@@ -321,3 +321,8 @@
   cursor: pointer;
 }
 .mh-actions .b-btn:hover { background: var(--primary-hover); }
+
+/* 全屏/高窗口：让三行随视口高度伸展，避免底部留下大片空白；矮窗口仍用固定行高保证信息密度 */
+@media (min-height: 1000px) {
+  .home-editorial .brief { height: calc(100vh - 300px); grid-template-rows: minmax(0, 1.05fr) minmax(0, .92fr) minmax(0, .83fr); }
+}

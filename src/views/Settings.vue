@@ -48,13 +48,19 @@ const MODULE_ROUTES: Record<string, string> = {
 
 const route = useRoute()
 const router = useRouter()
-const { load } = useSettings()
+const { load, settings } = useSettings()
 // 默认落在「外观」：设置页最常改的是主题与侧边栏
 const active = ref<string>('appearance')
 
 
 
 const currentLabel = computed(() => PANELS[active.value]?.label || '设置')
+
+/** 右栏「当前配置」：只读摘要，帮助用户确认主题/强调色/字号是否已生效。 */
+const appearance = computed(() => settings.value?.appearance)
+const themeLabel = computed(() => appearance.value?.theme || '跟随系统')
+const fontLabel = computed(() => appearance.value?.font || '中')
+const accentLabel = computed(() => appearance.value?.accent || '#141414')
 
 function applyQuery() {
   const p = String(route.query.panel || '')
@@ -117,6 +123,22 @@ onMounted(async () => {
           <span>本应用不提供账户体系与云同步，所有数据仅保存在本机。请定期备份，卸载或清除浏览器数据可能导致数据丢失。</span>
         </div>
       </section>
+
+      <aside class="set-side">
+        <section class="set-side-block">
+          <h3>当前配置</h3>
+          <dl class="set-side-list">
+            <div><dt>主题</dt><dd>{{ themeLabel }}</dd></div>
+            <div><dt>强调色</dt><dd class="set-side-accent"><i :style="{ background: accentLabel }"></i>{{ accentLabel }}</dd></div>
+            <div><dt>字号</dt><dd>{{ fontLabel }}</dd></div>
+          </dl>
+        </section>
+        <section class="set-side-block">
+          <h3>数据</h3>
+          <p class="set-side-note">配置与业务数据都保存在本机 SQLite，不经过云端。修改会即时写入，无需手动保存。</p>
+        </section>
+        <p class="set-side-foot">设置只影响当前设备。</p>
+      </aside>
     </div>
   </PageHead>
 </template>

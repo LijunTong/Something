@@ -3,8 +3,21 @@
 
 /* 两栏：导航定宽，内容区收在 760px 内。设置项不是表格，行拉得太长时「标签—控件」的联系会断。 */
 .set-tabs { margin-bottom: 22px; }
-.set-layout { display: block; }
-.set-content { display: flex; flex-direction: column; gap: 16px; min-width: 0; max-width: 880px; }
+.set-layout { display: grid; grid-template-columns: minmax(0, 1fr) 336px; gap: clamp(32px, 4vw, 72px); align-items: start; }
+.set-content { display: flex; flex-direction: column; gap: 16px; min-width: 0; max-width: none; }
+
+/* 右侧只读摘要：宽屏时把页面右半边用起来，窄屏自动落到表单下方 */
+.set-side { display: flex; flex-direction: column; gap: 22px; padding-top: 4px; }
+.set-side-block { display: flex; flex-direction: column; gap: 10px; padding-top: 14px; border-top: 1px solid var(--border); }
+.set-side-block h3 { margin: 0; font-size: var(--fs-12); font-weight: 600; color: var(--text); }
+.set-side-list { display: flex; flex-direction: column; gap: 8px; margin: 0; }
+.set-side-list > div { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.set-side-list dt { color: var(--muted); font-size: var(--fs-12); }
+.set-side-list dd { display: flex; align-items: center; gap: 7px; margin: 0; color: var(--text); font-size: var(--fs-12); font-variant-numeric: tabular-nums; }
+.set-side-accent i { width: 12px; height: 12px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--border-strong); }
+.set-side-note { margin: 0; color: var(--muted); font-size: var(--fs-12); line-height: 1.65; }
+.set-side-foot { margin: 0; color: var(--faint); font-size: var(--fs-11); }
+@media (max-width: 1180px) { .set-layout { grid-template-columns: minmax(0, 1fr); gap: 28px; } .set-side { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; } }
 
 /* 长面板（数据与存储）拆成同级卡片：分区靠卡片边界与标题层级表达 */
 .set-sections { display: flex; flex-direction: column; gap: 16px; }
