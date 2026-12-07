@@ -3,7 +3,7 @@
 .td-layout { display: grid; grid-template-columns: var(--rail-w) minmax(0, 1fr); gap: 40px; align-items: start; }
 
 /* 左栏清单导航 */
-.td-side { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px 12px; position: sticky; top: 16px; grid-column: 1; grid-row: 1; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--shadow-card); }
+.td-side { display: flex; flex-direction: column; gap: 2px; padding: 12px; position: sticky; top: 16px; grid-column: 1; grid-row: 1; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--shadow-card); }
 /* 清单栏标题行：名称在左、管理入口在右上角 */
 .td-rail-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
 /* 右侧摘要块：只画分隔线，颜色走主题变量 */

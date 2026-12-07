@@ -103,4 +103,4 @@
 .ml-side { padding: 12px; }
 
 .ml-items { max-height: calc(100vh - 270px); }
-@media (max-width: 900px) { .mail-layout { grid-template-columns: minmax(0, 1fr); gap: 20px; } .ml-side { border-right: 0; padding-right: 0; min-height: 0; } }
+@media (max-width: 900px) { .mail-layout { grid-template-columns: minmax(0, 1fr); gap: 20px; } .ml-side { min-height: 0; } }
