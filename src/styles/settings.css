@@ -82,10 +82,7 @@ p.set-muted { margin: 12px 0 0; max-width: 52em; line-height: 1.65; }
 .set-key-input.set-key-input { width: 150px; flex: 0 0 auto; }
 .set-port.set-port { width: 88px; flex: 0 0 auto; }
 
-/* 页脚提示条：整页只有这一处长期提示，不再与页头副标题重复叮咛 */
 /* 页脚提示条：放在 .set-content 里，宽度由内容列（800px）决定，与卡片同宽同左沿 */
-.set-footbar { display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; }
-.set-footbar svg { width: 14px; height: 14px; flex: none; margin-top: 2px; }
 .set-menu-icon { width: 16px; height: 16px; }
 
 .set-modal { width: 560px; max-width: 92vw; }
@@ -107,8 +104,6 @@ p.set-muted { margin: 12px 0 0; max-width: 52em; line-height: 1.65; }
 
 /* 外观面板：无卡片，主题用三张可视化缩略卡 */
 .ap-panel { padding: 16px 18px 20px; max-width: 760px; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--shadow-card); }
-.ap-head { display: flex; align-items: baseline; justify-content: space-between; padding-bottom: 14px; border-bottom: 1px solid var(--border); font-size: var(--fs-15); font-weight: 600; }
-.ap-hint { color: var(--muted); font-size: var(--fs-12); font-weight: 400; }
 .ap-themes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; max-width: 560px; }
 .ap-theme { display: flex; flex-direction: column; gap: 8px; padding: 0; border: 0; background: transparent; cursor: pointer; text-align: left; }
 .ap-prev { position: relative; display: block; height: 74px; overflow: hidden; border: 1px solid var(--border); border-radius: var(--r-8); background: var(--surface); }

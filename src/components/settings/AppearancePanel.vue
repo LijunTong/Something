@@ -38,8 +38,6 @@ async function patch(p: Partial<AppearanceSetting>) {
 
 <template>
   <section class="ap-panel">
-    <div class="ap-head"><span>外观</span><span class="ap-hint">即时生效</span></div>
-
     <SectionTitle title="主题" />
     <div class="ap-themes" role="radiogroup" aria-label="主题">
       <button
