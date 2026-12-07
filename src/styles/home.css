@@ -492,7 +492,7 @@
 .inst-board .b-pomo .b-stats b { display: block; font-family: var(--font-mono); font-size: 13px; font-weight: 400; line-height: 1.2; color: var(--text); }
 .inst-board .b-pomo .b-stats span { display: block; font-family: var(--font-mono); font-size: 8px; letter-spacing: .08em; color: var(--faint); }
 .inst-board .b-pomo .b-log { display: grid; gap: 3px; margin-top: auto; padding-top: 5px; border-top: 1px solid var(--border); }
-.inst-board .b-pomo .b-log div { display: grid; grid-template-columns: 34px minmax(0, 1fr); font-family: var(--font-mono); font-size: 8.5px; color: var(--faint); }
+.inst-board .b-pomo .b-log div { display: grid; grid-template-columns: 40px minmax(0, 1fr); column-gap: 8px; font-family: var(--font-mono); font-size: 8.5px; color: var(--faint); }
 .inst-board .b-pomo .b-log b { overflow: hidden; color: var(--muted); font-weight: 400; text-align: right; text-overflow: ellipsis; white-space: nowrap; }
 
 /* 底栏状态 */

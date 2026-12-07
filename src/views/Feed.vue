@@ -838,7 +838,7 @@ watch(unreadCount, (n) => store.setFeedUnread(n), { immediate: true })
 
     <!-- 阅读器：默认不显示，点文章后从右侧滑出，列表因此可用满整行宽度；
          正文排版属产品独占视觉，HTML 由 HtmlBodyFrame 的沙箱 iframe 承载，纯文本走段落样式 -->
-    <n-drawer v-model:show="showReader" :width="640" placement="right">
+    <n-drawer v-model:show="showReader" :width="640" placement="right" :style="{ top: 'var(--topbar-h)', height: 'calc(100vh - var(--topbar-h))' }">
       <n-drawer-content :native-scrollbar="false" closable>
         <template #header>{{ selectedItem ? selectedItem.title : '阅读' }}</template>
         <div class="fd-reader-body">
@@ -919,7 +919,7 @@ watch(unreadCount, (n) => store.setFeedUnread(n), { immediate: true })
     </n-modal>
 
     <!-- 订阅源抽屉：新增/修改/分组/OPML 都在这里，不再跳设置页 -->
-    <n-drawer v-model:show="showFeedPanel" :width="720" placement="right">
+    <n-drawer v-model:show="showFeedPanel" :width="720" placement="right" :style="{ top: 'var(--topbar-h)', height: 'calc(100vh - var(--topbar-h))' }">
       <n-drawer-content title="订阅源" closable :native-scrollbar="false">
         <FeedPanel embedded @changed="loadAll" />
       </n-drawer-content>

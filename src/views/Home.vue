@@ -252,7 +252,7 @@ onBeforeUnmount(() => {
       <span class="st-ver">{{ versionText }}</span>
     </div>
 
-    <n-drawer v-model:show="showCards" :width="420" placement="right">
+    <n-drawer v-model:show="showCards" :width="420" placement="right" :style="{ top: 'var(--topbar-h)', height: 'calc(100vh - var(--topbar-h))' }">
       <n-drawer-content title="卡片设置" closable :native-scrollbar="false">
         <CardSettingsPanel />
       </n-drawer-content>

@@ -110,10 +110,7 @@
 
 .sc-cal-pop { display: flex; flex-direction: column; gap: 2px; min-width: 180px; padding: 2px; }
 
-/* 详情抽屉打开时按设计稿给内容留出 448px，避免盖住右侧周条与页头操作 */
-.sc-wrap.drawer-open .page-head,
-.sc-wrap.drawer-open .sc-week-wrap,
-.sc-wrap.drawer-open .sc-view-layout { padding-right: 448px; }
+/* 详情抽屉按用户要求改为顶层覆盖展开：不挤压内容区（旧的 448px 避让已删） */
 
 /* ── 石墨控制台皮肤（只覆盖外观，不动布局与交互） ───────────────────── */
 .sc-graphite {
@@ -233,9 +230,7 @@
 
 @media (max-width: 1100px) {
   .sc-graphite { margin: 0; padding: 0; }
-  .sc-graphite.drawer-open .page-head,
-  .sc-graphite.drawer-open .sc-week-wrap,
-  .sc-graphite.drawer-open .sc-view-layout { padding-right: 0; }
+
 }
 
 /* 抽屉被 Teleport 到 body，作用域变量带不过去，这里单独给石墨字段行 */

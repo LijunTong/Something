@@ -709,7 +709,7 @@ async function reloadAll() {
     </div>
 
     <!-- 阅读器：默认不显示，点邮件后从右侧滑出；两栏列表因此能占满整行宽度 -->
-    <n-drawer v-model:show="showReader" :width="680" placement="right">
+    <n-drawer v-model:show="showReader" :width="680" placement="right" :style="{ top: 'var(--topbar-h)', height: 'calc(100vh - var(--topbar-h))' }">
       <n-drawer-content :native-scrollbar="false" closable>
         <template #header>{{ selected ? (selected.subject || '（无主题）') : '阅读' }}</template>
         <div v-if="selected" class="ml-reader-body">
@@ -784,7 +784,7 @@ async function reloadAll() {
     </n-drawer>
 
     <!-- 邮箱账户抽屉：新增/编辑/测试/删除都在这里，不再跳设置页 -->
-    <n-drawer v-model:show="showAccounts" :width="760" placement="right">
+    <n-drawer v-model:show="showAccounts" :width="760" placement="right" :style="{ top: 'var(--topbar-h)', height: 'calc(100vh - var(--topbar-h))' }">
       <n-drawer-content title="邮箱账户" closable :native-scrollbar="false">
         <!-- 启用/停用账户后重走一遍加载链：左栏、文件夹、列表都按启用清单重算 -->
         <MailAccountsPanel embedded @changed="reloadAll" />
@@ -792,7 +792,7 @@ async function reloadAll() {
     </n-drawer>
 
     <!-- 收件规则抽屉 -->
-    <n-drawer v-model:show="showRules" :width="420" placement="right">
+    <n-drawer v-model:show="showRules" :width="420" placement="right" :style="{ top: 'var(--topbar-h)', height: 'calc(100vh - var(--topbar-h))' }">
       <n-drawer-content title="收件规则" closable :native-scrollbar="false">
         <template #footer>
           <n-button size="small" type="primary" block @click="openRule">+ 新建规则</n-button>

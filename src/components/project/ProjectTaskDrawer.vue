@@ -192,7 +192,7 @@ function submit() {
 </script>
 
 <template>
-  <n-drawer :show="show" :width="460" @update:show="(v: boolean) => emit('update:show', v)">
+  <n-drawer :show="show" :width="460" @update:show="(v: boolean) => emit('update:show', v)" :style="{ top: 'var(--topbar-h)', height: 'calc(100vh - var(--topbar-h))' }">
     <n-drawer-content :title="editing ? '编辑项目任务' : '新建项目任务'" closable>
       <n-form label-placement="top" size="small">
         <n-form-item label="项目">

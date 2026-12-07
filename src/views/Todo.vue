@@ -919,7 +919,7 @@ watch(activeListId, () => { void refreshPlanMeta() })
     </n-spin>
 
     <!-- 详情抽屉 -->
-    <n-drawer v-model:show="showDetail" :width="400" placement="right" class="td-drawer">
+    <n-drawer v-model:show="showDetail" :width="400" placement="right" class="td-drawer" :style="{ top: 'var(--topbar-h)', height: 'calc(100vh - var(--topbar-h))' }">
       <n-drawer-content v-if="selected" :title="selected.title" closable :native-scrollbar="false">
         <template #header>
           <div style="display:flex;align-items:center;gap:8px;width:100%">
