@@ -337,7 +337,7 @@ onUnmounted(() => {
     <!-- 全屏专注 -->
     <div v-if="focusMode" class="pm-focus" style="background:var(--focus-bg);color:var(--on-primary)">
       <div class="pm-focus-time">{{ remainText }}</div>
-      <div style="font-size:20px;color:var(--muted)">{{ taskTitle }}</div>
+      <div style="font-size:20px;color:var(--muted);max-width:70vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" :title="taskTitle">{{ taskTitle }}</div>
       <div class="pm-focus-hint" style="color:var(--muted)">保持专注，勿扰模式已开启</div>
       <div class="pm-focus-btns">
         <n-button @click="st.phase === 'running' ? pause() : resume()">{{ st.phase === 'running' ? '暂停' : '继续' }}</n-button>

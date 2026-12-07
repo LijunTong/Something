@@ -47,17 +47,6 @@ async function load() {
   }
 }
 
-async function later(item: FeedItem) {
-  try {
-    await call(() => bridge().feed.toggleLater(item.id))
-    message.success('已加入稍后读')
-    await load()
-  } catch (e) {
-    log.exception('home.feed.later', e)
-    message.error('操作失败：' + ((e as Error).message || '未知错误'))
-  }
-}
-
 
 onMounted(load)
 const refreshTick = useHomeCardRefresh('feed')
@@ -90,7 +79,6 @@ watch(refreshTick, () => { void load() })
             <h3>{{ item.title }}</h3>
             <p>{{ item.sourceTitle || '来源未知' }} · {{ ago(item.publishedAt) }}</p>
           </div>
-          <button class="feed-later" type="button" @click.stop="later(item)">稍后读</button>
         </li>
       </ul>
     </n-spin>

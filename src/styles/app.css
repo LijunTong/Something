@@ -76,8 +76,6 @@ input, textarea { caret-color: var(--primary); }
 .topbar .top-actions,
 .topbar .top-actions * { -webkit-app-region: no-drag; }
 .top-actions { display: flex; align-items: center; gap: 6px; margin-left: auto; }
-.top-sync { display: inline-flex; align-items: center; gap: 5px; margin-right: 4px; color: var(--faint); font-family: var(--font-mono); font-size: 12px; letter-spacing: .06em; }
-.top-sync i { width: 5px; height: 5px; border-radius: 50%; background: var(--ok); }
 .win-controls { display: flex; align-items: center; gap: 2px; }
 /* 角标定位盒：与按钮同尺寸，角标以按钮右上角为锚点 */
 .win-slot { position: relative; display: inline-flex; }
@@ -93,10 +91,6 @@ input, textarea { caret-color: var(--primary); }
 .primary-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 28px; padding: 0 11px; border: 0; border-radius: var(--radius-btn); background: var(--primary); color: var(--on-primary); font-size: var(--fs-12); font-weight: 600; cursor: pointer; transition: background var(--tr); }
 .primary-btn:hover { background: var(--primary-hover); }
 .primary-btn svg { width: 15px; height: 15px; }
-/* 顶栏主操作：仪表式描边按钮，不抢内容区 */
-.top-new { display: inline-flex; align-items: center; gap: 5px; height: 26px; margin-left: 4px; padding: 0 10px; border: 1px solid var(--primary); border-radius: 2px; background: transparent; color: var(--primary); font-family: var(--font-mono); font-size: 12px; letter-spacing: .06em; cursor: pointer; }
-.top-new:hover { background: var(--primary-soft); }
-.top-new svg { width: 11px; height: 11px; }
 .badge { position: absolute; top: -5px; right: -5px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 999px; background: var(--danger); color: var(--on-primary); font-size: var(--fs-11); line-height: 17px; text-align: center; }
 
 .content { flex: 1; min-height: 0; }
@@ -199,7 +193,7 @@ h1 { margin: 0; font-size: var(--fs-title); line-height: 1.3; font-weight: 650; 
 
 
 /* 顶栏主导航：无侧栏模式下的模块入口，当前页用琥珀下划线标记 */
-.top-nav { display: flex; align-items: center; gap: 2px; margin-left: 14px; }
+.top-nav { display: flex; align-items: stretch; align-self: stretch; gap: 2px; margin-left: 14px; height: 100%; }
 .top-nav a { display: flex; align-items: center; height: 100%; color: var(--muted); font-family: var(--font-mono); font-size: 13px; letter-spacing: .03em; text-decoration: none; padding: 0 9px; border-bottom: 2px solid transparent; }
 .top-nav a:hover { color: var(--text); background: var(--surface-2); }
 .top-nav a.router-link-active { color: var(--text); border-bottom-color: var(--primary); }
@@ -219,7 +213,6 @@ h1 { margin: 0; font-size: var(--fs-title); line-height: 1.3; font-weight: 650; 
 .topbar.topbar-dark .top-actions .win-btn:hover { color: var(--text); background: var(--surface-2); }
 .topbar.topbar-dark .top-brand .brand-mark { background: var(--surface-2); }
 
-@media (max-width: 1120px) { .top-nav { display: none; } }
 
 /* 无侧栏页面允许整页纵向滚动；滚动条隐藏，滚轮/触控板仍可用，
    这样首页卡片可以比一屏更高、多显示内容而不出现条 */

@@ -99,13 +99,6 @@ async function toggleTheme() {
 }
 
 /* ---------- 自绘标题栏：窗口按钮与最大化状态 ---------- */
-/** 顶栏右侧的本地同步时间：只标注「最近一次渲染」，不做真实网络同步计时 */
-const nowTick = ref(new Date())
-const syncText = computed(() => {
-  const d = nowTick.value
-  return '同步 ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0')
-})
-let syncTimer: ReturnType<typeof setInterval> | null = null
 
 const maximized = ref(false)
 let offMaximized: (() => void) | null = null
@@ -151,7 +144,6 @@ function onGlobalKey(e: KeyboardEvent) {
 
 onMounted(() => {
   window.addEventListener('keydown', onGlobalKey)
-  syncTimer = setInterval(() => { nowTick.value = new Date() }, 60000)
   if (!hasBridge()) return
   void call(() => bridge().window.isMaximized(), false).then((v) => { maximized.value = !!v })
   offMaximized = bridge().onWindowMaximized((v) => { maximized.value = v })
@@ -197,7 +189,6 @@ watch(
 
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onGlobalKey)
-  if (syncTimer) { clearInterval(syncTimer); syncTimer = null }
   if (offMaximized) { offMaximized(); offMaximized = null }
   if (offNavigate) { offNavigate(); offNavigate = null }
 })
@@ -275,10 +266,10 @@ function badgeOf(item: { badge?: string }): number {
           <RouterLink to="/todo">待办</RouterLink>
           <RouterLink to="/projects">项目</RouterLink>
           <RouterLink to="/feed">信息流</RouterLink>
+          <RouterLink to="/mail">邮件</RouterLink>
           <RouterLink to="/reports">周报</RouterLink>
         </nav>
         <div class="top-actions">
-          <span v-if="bare" class="top-sync" title="数据保存在本机数据库"><i></i>{{ syncText }}</span>
           <n-button class="win-btn" size="tiny" quaternary aria-label="搜索" title="搜索（Ctrl K）" @click="showSearch = true">
             <template #icon><svg viewBox="0 0 24 24"><use href="#i-search" /></svg></template>
           </n-button>
@@ -295,9 +286,6 @@ function badgeOf(item: { badge?: string }): number {
           <n-button class="win-btn" size="tiny" quaternary :aria-label="themeTitle" :title="themeTitle" @click="toggleTheme">
             <template #icon><svg viewBox="0 0 24 24"><use :href="themeIcon" /></svg></template>
           </n-button>
-          <button v-if="bare" class="top-new" type="button" title="新建待办" @click="router.push('/todo')">
-            <svg viewBox="0 0 24 24"><use href="#i-plus" /></svg>新建
-          </button>
           <div class="win-controls">
             <n-button class="win-btn" size="tiny" quaternary aria-label="最小化" title="最小化" @click="minimizeWindow">
               <template #icon><svg viewBox="0 0 24 24"><use href="#i-win-min" /></svg></template>
