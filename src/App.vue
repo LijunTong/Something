@@ -7,7 +7,7 @@ import UpdateCenter from '@/components/UpdateCenter.vue'
 import Shell from '@/components/Shell.vue'
 import AppToastHost from '@/components/ui/AppToastHost.vue'
 import { blendColor, buildOverrides, fontSizes, mixColor } from '@/theme/naive'
-import { graphiteLightTheme, graphiteTheme } from '@/theme/graphite'
+import { graphiteSkins } from '@/theme/graphite'
 
 const store = useAppStore()
 
@@ -57,9 +57,10 @@ const accent = computed(() => {
 })
 const overrides = computed(() => buildOverrides(store.themeMode, store.fontMode, isDark.value, accent.value))
 
-/** 石墨页固定皮肤不经过 buildOverrides，但字号档位仍要作用到 Naive 控件 */
+/** 石墨页皮肤不经过 buildOverrides：固定结构 + 强调色派生的主色，字号档位仍要作用到 Naive 控件 */
+const graphiteSkinsFor = computed(() => graphiteSkins(accent.value))
 const graphiteOverrides = computed(() => {
-  const base = isDark.value ? graphiteTheme : graphiteLightTheme
+  const base = isDark.value ? graphiteSkinsFor.value.dark : graphiteSkinsFor.value.light
   const fs = fontSizes[store.fontMode] ?? '15px'
   const n = Number.parseFloat(fs) || 15
   return {
@@ -216,10 +217,13 @@ function editorialPalette(dark: boolean, accent: string): Record<string, string>
  * 只挂在内层容器上会导致这些浮层读不到深色/强调色变量（表现为弹窗里出现浅色块）。
  */
 /**
- * 石墨控制台：固定深色皮肤。用于日程、待办、项目、番茄、周报、信息流、邮件、通知、天气、设置。
- * 只给自写 CSS 用；Naive 组件由 graphiteTheme 同步，两者取值保持一致。
+ * 石墨控制台皮肤。用于日程、待办、项目、番茄、周报、信息流、邮件、通知、天气、设置。
+ * 只给自写 CSS 用；Naive 组件由 graphiteSkins 同步，两者取值保持一致。
+ * 主色与同族色全部从强调色派生（设置里换强调色即时生效）；
+ * 「提醒/到期」语义色 --accent 保持琥珀系语义，不随强调色变。
  */
-function graphitePalette(dark: boolean): Record<string, string> {
+function graphitePalette(dark: boolean, accent: string): Record<string, string> {
+  const lightPrimary = blendColor(accent, -0.42)
   if (!dark) {
     return {
       '--bg': '#f3f1ea',
@@ -234,18 +238,18 @@ function graphitePalette(dark: boolean): Record<string, string> {
       '--muted': '#6d6d66',
       '--muted-2': '#93938a',
       '--faint': '#a5a59b',
-      '--primary': '#8a5a12',
-      '--primary-2': '#a06a18',
-      '--primary-hover': '#6f490e',
-      '--primary-soft': 'rgba(138,90,18,.13)',
-      '--primary-softer': 'rgba(138,90,18,.06)',
+      '--primary': lightPrimary,
+      '--primary-2': blendColor(lightPrimary, 0.18),
+      '--primary-hover': blendColor(lightPrimary, -0.25),
+      '--primary-soft': mixColor('#faf9f4', lightPrimary, 0.14),
+      '--primary-softer': mixColor('#faf9f4', lightPrimary, 0.07),
       '--on-primary': '#fffaf1',
-      '--hero-from': '#efe3ce',
-      '--hero-to': '#e3d2b4',
+      '--hero-from': mixColor('#faf9f4', lightPrimary, 0.14),
+      '--hero-to': mixColor('#faf9f4', lightPrimary, 0.3),
       '--on-hero': '#1a1a17',
       '--accent': '#a86100',
-      '--accent-soft': '#f7eddc',
-      '--accent-border': '#e2c79a',
+      '--accent-soft': mixColor('#faf9f4', '#a86100', 0.12),
+      '--accent-border': mixColor('#faf9f4', '#a86100', 0.3),
       '--danger': '#a8342a',
       '--ok': '#3f6b52',
       '--ok-soft': '#e4f1e0',
@@ -282,18 +286,18 @@ function graphitePalette(dark: boolean): Record<string, string> {
     '--muted': '#9a9b95',
     '--muted-2': '#7f827d',
     '--faint': '#6d706b',
-    '--primary': '#d2a24c',
-    '--primary-2': '#e0b45f',
-    '--primary-hover': '#b8873b',
-    '--primary-soft': 'rgba(210,162,76,.14)',
-    '--primary-softer': 'rgba(210,162,76,.07)',
+    '--primary': accent,
+    '--primary-2': blendColor(accent, 0.3),
+    '--primary-hover': blendColor(accent, -0.2),
+    '--primary-soft': mixColor('#171a1f', accent, 0.14),
+    '--primary-softer': mixColor('#171a1f', accent, 0.07),
     '--on-primary': '#171410',
     '--hero-from': '#241f16',
     '--hero-to': '#15130f',
     '--on-hero': '#efe6d4',
     '--accent': '#d2a24c',
-    '--accent-soft': '#2a2317',
-    '--accent-border': '#5a4620',
+    '--accent-soft': mixColor('#1c2026', '#d2a24c', 0.1),
+    '--accent-border': mixColor('#1c2026', '#d2a24c', 0.35),
     '--danger': '#d47a6b',
     '--ok': '#7fa98b',
     '--ok-soft': '#1a241e',
@@ -327,9 +331,15 @@ function applyRootVars(vars: Record<string, string>) {
 const rootVars = computed(() => {
   const scale = FONT_SCALE[store.fontMode] ?? 1
   const vars: Record<string, string> = {
-    ...(isGraphite.value ? graphitePalette(isDark.value) : editorialPalette(isDark.value, accent.value)),
-    '--app-primary': isGraphite.value ? (isDark.value ? '#d2a24c' : '#8a5a12') : overrides.value.common?.primaryColor || accent.value,
-    '--app-primary-soft': isGraphite.value ? (isDark.value ? '#e0b45f' : '#a06a18') : overrides.value.common?.primaryColorHover || '#14b8a6'
+    ...(isGraphite.value
+      ? graphitePalette(isDark.value, accent.value)
+      : editorialPalette(isDark.value, accent.value)),
+    '--app-primary': isGraphite.value
+      ? (isDark.value ? accent.value : blendColor(accent.value, -0.42))
+      : overrides.value.common?.primaryColor || accent.value,
+    '--app-primary-soft': isGraphite.value
+      ? (isDark.value ? blendColor(accent.value, 0.3) : blendColor(accent.value, -0.25))
+      : overrides.value.common?.primaryColorHover || '#14b8a6'
   }
   for (const key of Object.keys(BASE_TOKENS)) {
     vars[key] = (BASE_TOKENS[key] * scale).toFixed(1).replace(/\.0$/, '') + 'px'

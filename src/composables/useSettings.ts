@@ -6,7 +6,7 @@ import { useAppStore } from '@/stores/app'
 import type { AllSettings } from '@/types/api'
 
 const FALLBACK: AllSettings = {
-  appearance: { theme: '浅色', accent: '#141414', font: '中', sidebarExpand: true },
+  appearance: { theme: '浅色', accent: '#141414', font: '小', sidebarExpand: true },
   notify: { inApp: true, desktop: true, systemOnlyAway: true, weather: true, schedule: true, todo: true, pomodoro: true, mail: true, dndOn: false, dndStart: '22:00', dndEnd: '08:00', privacy: 'summary', sounds: { weather: '蜂鸣', schedule: '蜂鸣', todo: '蜂鸣', pomodoro: '蜂鸣', mail: '蜂鸣' } },
   shortcuts: { search: 'Ctrl+K', newTodo: 'N', focus: 'F' },
   window: { closeToTray: true, minimizeToTray: false, launchAtLogin: false },

@@ -51,7 +51,7 @@ const bare = computed(() => route.meta.bare === true && !immersive.value)
 /** 侧栏折叠开关：与设置页「外观 › 侧边栏」同一个配置项，点哪边都同步 */
 async function toggleSidebar() {
   const base: AppearanceSetting = store.settings?.appearance ?? {
-    theme: '浅色', accent: '#c4441d', font: '中', sidebarExpand: true
+    theme: '浅色', accent: '#c4441d', font: '小', sidebarExpand: true
   }
   try {
     await store.saveSettings({ appearance: { ...base, sidebarExpand: !sidebarExpand.value } })
@@ -89,7 +89,7 @@ const themeIcon = computed(() => {
 const themeTitle = computed(() => '主题：' + store.themeMode + '（点击切换到' + nextTheme.value + '）')
 async function toggleTheme() {
   const base: AppearanceSetting = store.settings?.appearance ?? {
-    theme: '浅色', accent: '#c4441d', font: '中', sidebarExpand: true
+    theme: '浅色', accent: '#c4441d', font: '小', sidebarExpand: true
   }
   try {
     await store.saveSettings({ appearance: { ...base, theme: nextTheme.value } })
