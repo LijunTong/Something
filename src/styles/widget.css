@@ -6,7 +6,7 @@
    这属于窗口合成的一部分，不是组件外观；卡片本身仍用主题的 surface/border/radius。
    widgets.useTransparent=false 时改由 .is-opaque 给窗口铺一层 --surface：
 
-     .widget-shell.is-opaque { background: var(--surface); } */
+     .widget-shell.is-opaque { background: transparent; } */
 
 html.is-widget,
 html.is-widget body,
@@ -14,6 +14,17 @@ html.is-widget #app { background: transparent; }
 
 .widget-shell { position: relative; display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
 .widget-body { display: flex; flex: 1 1 auto; min-height: 0; }
+
+/* 挂件卡壳 = 应用内卡片样式（AGENTS 2.2：颜色全走令牌）：
+   与首页 .card 同一底板/边框/圆角/阴影；透明窗口下圆角外露出桌面 */
+.widget-body > .sec {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+  padding-top: 10px;
+}
 
 /* 卡片吃满窗口：内容区可滚动，缩到最小尺寸也不会把窗口撑开 */
 .widget-body > .n-card { display: flex; flex-direction: column; flex: 1 1 auto; height: 100%; min-height: 0; }
@@ -27,12 +38,16 @@ html.is-widget #app { background: transparent; }
 .widget-shell.is-dragging .widget-body > .n-card > .n-card-header { cursor: grabbing; }
 .widget-shell.is-locked .widget-body > .n-card > .n-card-header { cursor: default; }
 
-/* 不透明模式：透明窗口在某些显卡/远程桌面上合成异常时，用整块 surface 兜底 */
-.widget-shell.is-opaque { background: var(--surface); }
+/* 不透明模式：透明窗口在某些显卡/远程桌面上合成异常时，用整块 surface 兜底（圆角与卡片一致） */
+.widget-shell.is-opaque { background: var(--surface); border-radius: var(--radius-card); }
+
+/* 缩放手势期间临时铺底：透明窗口放大时新暴露的像素在重排前是黑的（窗口合成例外，2.2.1）；
+   铺底改成与卡片同圆角，避免缩放时出现方形黑边 */
+.widget-shell.is-sized { background: var(--surface); border-radius: var(--radius-card); }
 
 /* 缩放手势期间临时铺底：透明窗口放大时新暴露的那几像素在页面重排前是黑的
    （同样是窗口合成问题，属 2.2.1 例外，颜色只取主题变量） */
-.widget-shell.is-sized { background: var(--surface); }
+
 
 /* 贴边提示：右下角浮一条，不挡鼠标也不挡手柄 */
 .widget-hint { position: absolute; right: 8px; bottom: 8px; z-index: 3; pointer-events: none; }
