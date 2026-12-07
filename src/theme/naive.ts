@@ -238,6 +238,14 @@ export function buildOverrides(theme: '浅色' | '深色' | '跟随系统', font
     // 单选按钮组（设置里的主题 / 字号、通知的 全部 / 未读）统一改成实心填充：
     // 默认只有一圈描边，落在白卡片上几乎看不出哪个是选中项。
     // 选中项用主色底 + 反色文字，与报告页周期切换、天气 °C / °F 保持同一形态。
+    // 未勾选框描边：深色下默认太淡几乎看不见（实机反馈），按主题加强
+    Checkbox: {
+      ...(base.Checkbox ?? {}),
+      borderColor: dark ? 'rgba(255,255,255,.32)' : '#a9aeb8',
+      borderHover: dark ? 'rgba(255,255,255,.55)' : '#7f8492',
+      borderActive: dark ? 'rgba(255,255,255,.55)' : '#7f8492',
+      borderFocus: dark ? 'rgba(255,255,255,.55)' : '#7f8492'
+    },
     Radio: {
       ...(base.Radio ?? {}),
       buttonColor: dark ? '#241c12' : '#ffffff',
