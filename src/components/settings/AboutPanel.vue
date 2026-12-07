@@ -95,10 +95,6 @@ async function ignoreLatest() {
 
     <p class="set-muted">几件事（Something）是一套纯本地的个人效率工具，无账户体系、无云同步、不含智能功能。</p>
 
-    <n-alert type="info" :bordered="false">
-      本应用不提供账户注册与登录；天气、信息流与邮件需要联网，联网结果只做本地缓存。
-    </n-alert>
-
     <SectionTitle title="运行信息" />
     <n-descriptions :column="1" label-placement="left" size="small">
       <n-descriptions-item label="作者">Joont</n-descriptions-item>
@@ -109,12 +105,11 @@ async function ignoreLatest() {
       <n-descriptions-item label="技术栈">Tauri 2 + Vue 3 + Naive UI + SQLite（rusqlite）</n-descriptions-item>
     </n-descriptions>
 
+    <SectionTitle title="更新" />
     <div class="set-actions">
       <n-button size="small" :loading="s.phase === 'checking'" @click="onCheck">检查更新</n-button>
       <n-button size="small" @click="showLicense = true">查看开源许可</n-button>
     </div>
-
-    <SectionTitle title="更新提醒" />
     <div class="set-inline set-inline-between">
       <span>发现新版本时发送通知</span>
       <n-switch :value="prefs.autoCheck" @update:value="setAutoCheck" />

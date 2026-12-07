@@ -587,7 +587,7 @@ function eventTop(e: ScheduleRow) {
   return Math.max(0, (mins / 60) * ROW_H)
 }
 function eventHeight(e: ScheduleRow) {
-  return Math.max(40, ((e.endAt - e.startAt) / 60000 / 60) * ROW_H - 4)
+  return Math.max(52, ((e.endAt - e.startAt) / 60000 / 60) * ROW_H)
 }
 function eventStatus(e: ScheduleRow) {
   const s = e.instanceAt ?? e.startAt

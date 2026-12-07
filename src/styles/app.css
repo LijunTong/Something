@@ -44,6 +44,9 @@ input, textarea { caret-color: var(--primary); }
 /* 顶栏右侧：搜索 / 通知 / 主题 / 窗口按钮共用一套尺寸，整条仍可拖动窗口 */
 .topbar .top-actions,
 .topbar .top-actions * { -webkit-app-region: no-drag; }
+/* 导航也要排除拖动区：drag 区域内系统强制箭头光标，CSS cursor 不生效（手指显示不出来的根因） */
+.topbar .top-nav,
+.topbar .top-nav a { -webkit-app-region: no-drag; }
 .top-actions { display: flex; align-items: center; gap: 6px; margin-left: auto; }
 .win-controls { display: flex; align-items: center; gap: 2px; }
 /* 角标定位盒：与按钮同尺寸，角标以按钮右上角为锚点 */

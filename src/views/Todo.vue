@@ -747,6 +747,11 @@ watch(activeListId, () => { void refreshPlanMeta() })
             <span>我的清单</span>
             <n-button text size="tiny" @click="showListManage = true">清单管理</n-button>
           </div>
+          <!-- 单选筛选与日程一致：默认全部待办，点清单只看该清单，再点一次回全部 -->
+          <a class="side-nav" :class="{ on: activeListId === null }" href="#" @click.prevent="activeListId = null">
+            <span class="side-nav-dot" style="background: var(--muted-2)"></span><span class="side-nav-label">全部待办</span>
+            <span class="side-nav-count">{{ store.todoLists.reduce((s: number, l) => s + listCount(l.id), 0) }}</span>
+          </a>
           <a v-for="l in store.todoLists" :key="l.id" class="side-nav" :class="{ on: activeListId === l.id }" href="#" @click.prevent="pickList(l.id)">
             <span class="side-nav-dot" :style="{ background: l.color || 'var(--muted-2)' }"></span><span class="side-nav-label">{{ l.name }}</span>
             <span class="side-nav-count">{{ listCount(l.id) }}</span>

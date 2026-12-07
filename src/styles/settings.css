@@ -90,7 +90,7 @@ p.set-muted { margin: 12px 0 0; max-width: 52em; line-height: 1.65; }
 
 .set-modal { width: 560px; max-width: 92vw; }
 .set-about { display: flex; align-items: center; gap: 14px; }
-.set-about-mark { display: grid; place-items: center; width: 48px; height: 48px; }
+.set-about-mark { display: grid; place-items: center; width: 64px; height: 64px; }
 .set-about-title { margin: 0; font-size: var(--fs-title); line-height: 1.25; }
 .set-result { margin-top: 12px; }
 

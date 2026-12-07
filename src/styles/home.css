@@ -645,3 +645,8 @@
 .home-instrument .b-mail .avatar { font-size: var(--fs-11); }
 
 
+
+/* 通知卡：已读条目弱化（与通知页「全部」页签的已读态一致），未读保持彩点 */
+.hc-card-notice .nd.off { background: var(--border-strong); }
+.hc-card-notice .nd.off.blue, .hc-card-notice .nd.off.green { background: var(--border-strong); }
+.hc-card-notice h3.read { color: var(--muted); font-weight: 400; }

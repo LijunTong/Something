@@ -105,9 +105,9 @@ function dotClass(moduleName: string): string {
           @click="router.push({ path: '/notice', query: { focus: n.id } })"
           @keydown.enter="router.push({ path: '/notice', query: { focus: n.id } })"
         >
-          <i class="nd" :class="dotClass(n.module)" />
+          <i class="nd" :class="[dotClass(n.module), { off: n.read }]" />
           <div class="body">
-            <h3>{{ n.title }}</h3>
+            <h3 :class="{ read: n.read }">{{ n.title }}</h3>
             <p>{{ n.body || n.module }}</p>
           </div>
           <time>{{ timeText(n.at) }}</time>
