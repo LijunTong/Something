@@ -78,9 +78,14 @@ function keyOf(ts: number) {
   const d = new Date(ts)
   return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate()
 }
+// 分组筛选：默认 null = 显示全部；点击筛选栏单选一个分组，再点一次回到全部。
+const activeCalId = ref<string | null>(null)
+function byActive(list: ScheduleRow[]): ScheduleRow[] {
+  return activeCalId.value ? list.filter((e) => e.calendarId === activeCalId.value) : list
+}
 const eventsByDay = computed(() => {
   const map: Record<string, ScheduleRow[]> = {}
-  for (const e of events.value) {
+  for (const e of byActive(events.value)) {
     const k = keyOf(e.instanceAt ?? e.startAt)
     if (!map[k]) map[k] = []
     map[k].push(e)
@@ -160,9 +165,16 @@ function colorOf(e: ScheduleRow) {
 async function load() {
   const r = monthRange(panelYear.value, panelMonth.value)
   events.value = await call(() => bridge().schedule.range({ from: r.from, to: r.to }), [] as ScheduleRow[])
-  const cals = await call(() => bridge().schedule.calendars(), [] as CalendarRow[])
-  // 服务端 visible 可能是 0/1，统一转成布尔供 n-checkbox 使用
-  mixCalendars.value = cals.map((c) => ({ ...c, visible: c.visible !== false && (c.visible as unknown) !== 0 }))
+  let cals = await call(() => bridge().schedule.calendars(), [] as CalendarRow[])
+  // 筛选已改为前端单选（activeCalId），分组不再持久化显隐：
+  // 历史数据里 visible=0 的分组在这里一次性归一化回显示，服务端查询不过滤。
+  if (cals.some((c) => !c.visible || (c.visible as unknown) === 0)) {
+    for (const c of cals) {
+      if (!c.visible || (c.visible as unknown) === 0) await call(() => bridge().schedule.toggleCalendar({ id: c.id, visible: true }))
+    }
+    cals = await call(() => bridge().schedule.calendars(), [] as CalendarRow[])
+  }
+  mixCalendars.value = cals.map((c) => ({ ...c, visible: true }))
   detectConflicts()
 }
 
@@ -207,11 +219,6 @@ async function setCalVisible(c: CalendarRow, visible: boolean) {
     message.error((e as Error).message)
     await load()
   }
-}
-
-async function toggleCal(c: CalendarRow) {
-  // 用当前值取反；失败时不静默覆盖成本地旧值，而是提示并回滚勾选状态
-  await setCalVisible(c, !c.visible)
 }
 
 /** 分组管理：改名 / 新增 / 删除；默认分组只能改名，删除时日程迁移到它 */
@@ -661,18 +668,22 @@ useRefreshOnActivate(() => load())
             <n-button text size="tiny" @click="showCalManage = true">分组管理</n-button>
           </div>
           <!-- 与待办「我的清单」同构：side-nav 行，选中(=勾选显示)态主色反白，点行切换显隐 -->
+          <!-- 单选筛选：默认全部；点分组只看该组，再点一次回到全部 -->
+          <a class="side-nav" :class="{ on: activeCalId === null }" href="#" @click.prevent="activeCalId = null">
+            <span class="side-nav-dot" style="background: var(--muted-2)"></span>
+            <span class="side-nav-label">全部日程</span>
+          </a>
           <a
             v-for="c in calendars"
             :key="c.id"
             class="side-nav"
-            :class="{ on: c.visible }"
+            :class="{ on: activeCalId === c.id }"
             href="#"
-            :aria-label="(c.visible ? '显示' : '隐藏') + c.name"
-            @click.prevent="toggleCal(c)"
+            :aria-label="'只看' + c.name"
+            @click.prevent="activeCalId = activeCalId === c.id ? null : c.id"
           >
             <span class="side-nav-dot" :style="{ background: c.color }"></span>
             <span class="side-nav-label">{{ c.name }}</span>
-            <svg v-if="c.visible" class="side-nav-check" viewBox="0 0 24 24"><use href="#i-check" /></svg>
           </a>
         </div>
 

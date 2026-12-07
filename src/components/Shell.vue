@@ -17,27 +17,6 @@ const route = useRoute()
 const router = useRouter()
 const store = useAppStore()
 
-const navAll = [
-  { path: '/', label: '仪表盘', icon: 'i-grid' },
-  { path: '/weather', label: '天气', icon: 'i-sun' },
-  { path: '/schedule', label: '日程', icon: 'i-cal', badge: 'schedule' },
-  { path: '/todo', label: '待办', icon: 'i-check', badge: 'todo' },
-  { path: '/projects', label: '项目', icon: 'i-folder' },
-  { path: '/pomodoro', label: '番茄钟', icon: 'i-timer' },
-  { path: '/feed', label: '信息流', icon: 'i-rss', badge: 'feed' },
-  { path: '/mail', label: '邮件', icon: 'i-mail', badge: 'mail' },
-  { path: '/reports', label: '报告', icon: 'i-print' }
-]
-
-/** 「系统」分区：通知属于应用级入口，排在设置之前 */
-const sysNav = [
-  { path: '/notice', label: '通知', icon: 'i-bell', badge: 'notice' },
-  { path: '/settings', label: '设置', icon: 'i-gear' }
-]
-
-/** 外观设置里的「始终展开 / 可折叠」：关闭后侧栏收为图标条 */
-const sidebarExpand = computed(() => store.settings?.appearance?.sidebarExpand !== false)
-
 /**
  * 全屏专注（?immersive=1）：整个外壳退化为单栏。
  * 不能只靠番茄钟页的 .pm-focus 覆盖层——它在 .workspace 的层叠上下文里（z-index:1），
@@ -48,19 +27,6 @@ const immersive = computed(() => route.query.immersive === '1')
 /** 模块页（当前 /todo）走「无左菜单」外壳：顶栏左侧换成品牌，内容区占满窗口 */
 const bare = computed(() => route.meta.bare === true && !immersive.value)
 
-/** 侧栏折叠开关：与设置页「外观 › 侧边栏」同一个配置项，点哪边都同步 */
-async function toggleSidebar() {
-  const base: AppearanceSetting = store.settings?.appearance ?? {
-    theme: '浅色', accent: '#c4441d', font: '小', sidebarExpand: true
-  }
-  try {
-    await store.saveSettings({ appearance: { ...base, sidebarExpand: !sidebarExpand.value } })
-  } catch (e) {
-    log.exception('shell.sidebar', e)
-  }
-}
-/** 侧栏底部的版本号：取主进程 app.getVersion()，浏览器预览没有 runtime 时显示未连接 */
-const versionText = computed(() => (store.runtime && store.runtime.version ? 'v' + store.runtime.version : '未连接'))
 /** 全局搜索弹窗：顶栏图标或 Ctrl/Cmd+K 唤起 */
 const showSearch = ref(false)
 function goNotice() {
@@ -193,62 +159,15 @@ onBeforeUnmount(() => {
   if (offNavigate) { offNavigate(); offNavigate = null }
 })
 
-function badgeOf(item: { badge?: string }): number {
-  if (item.badge === 'todo') return store.pendingCount
-  if (item.badge === 'feed') return store.feedUnread
-  if (item.badge === 'notice') return store.noticeUnread
-  if (item.badge === 'schedule') return store.scheduleToday
-  if (item.badge === 'mail') return store.mailUnread
-  return 0
-}
+
 </script>
 
 <template>
   <Icons />
   <!-- 应用内通知浮层：订阅主进程 notify:event -->
   <NotifyHost />
-  <div class="app-shell" :class="{ 'shell-compact': !sidebarExpand, 'shell-immersive': immersive, 'shell-bare': bare, 'shell-dark-page': isDark && bare && (route.path === '/' || route.path === '/schedule' || route.path === '/todo' || route.path === '/projects' || route.path === '/pomodoro' || route.path === '/reports' || route.path === '/feed' || route.path === '/mail' || route.path === '/notice' || route.path === '/weather' || route.path === '/settings') }">
-    <aside v-if="!immersive && !bare" class="sidebar" aria-label="主导航">
-      <div class="brand">
-        <span class="brand-mark"><BrandMark /></span>
-        <span class="brand-text">几件事</span>
-      </div>
-      <nav class="nav">
-        <n-scrollbar style="height:100%">
-          <div class="nav-inner">
-            <a v-for="item in navAll" :key="item.path" class="nav-item" :class="{ active: route.path === item.path }" :href="'#' + item.path" :title="item.label">
-              <svg><use :href="'#' + item.icon"/></svg><span>{{ item.label }}</span>
-              <span v-if="badgeOf(item)" class="nav-count">{{ badgeOf(item) }}</span>
-            </a>
-            <div class="nav-section">系统</div>
-            <a v-for="item in sysNav" :key="item.path" class="nav-item" :class="{ active: route.path === item.path }" :href="'#' + item.path" :title="item.label">
-              <svg><use :href="'#' + item.icon"/></svg><span>{{ item.label }}</span>
-              <span v-if="badgeOf(item)" class="nav-count">{{ badgeOf(item) }}</span>
-            </a>
-          </div>
-        </n-scrollbar>
-      </nav>
-      <div class="sidebar-footer">
-        <div class="local-status" :title="'本地存储正常'"><span class="status-dot"></span><span class="local-status-text">本地存储正常</span></div>
-        <div class="sidebar-footnote sidebar-meta">
-          <span class="sidebar-version" :title="store.runtime ? '版本 v' + store.runtime.version : '正在连接本地库'">{{ versionText }}</span>
-          <n-button
-            class="sidebar-toggle"
-            size="tiny"
-            quaternary
-            circle
-            :title="sidebarExpand ? '折叠侧边栏' : '展开侧边栏'"
-            :aria-label="sidebarExpand ? '折叠侧边栏' : '展开侧边栏'"
-            :aria-expanded="sidebarExpand"
-            @click="toggleSidebar"
-          >
-            <template #icon>
-              <svg viewBox="0 0 24 24"><use :href="sidebarExpand ? '#i-chev-l' : '#i-chev-r'" /></svg>
-            </template>
-          </n-button>
-        </div>
-      </div>
-    </aside>
+  <div class="app-shell" :class="{ 'shell-immersive': immersive, 'shell-bare': bare, 'shell-dark-page': isDark && bare && (route.path === '/' || route.path === '/schedule' || route.path === '/todo' || route.path === '/projects' || route.path === '/pomodoro' || route.path === '/reports' || route.path === '/feed' || route.path === '/mail' || route.path === '/notice' || route.path === '/weather' || route.path === '/settings') }">
+
     <div class="workspace">
       <!-- data-tauri-drag-region：Tauri/WebView2 下靠该属性拖动无边框窗口；
            旧版下仍走 app.css 里的 -webkit-app-region，两套互不干扰 -->
