@@ -919,7 +919,7 @@ watch(unreadCount, (n) => store.setFeedUnread(n), { immediate: true })
     </n-modal>
 
     <!-- 订阅源抽屉：新增/修改/分组/OPML 都在这里，不再跳设置页 -->
-    <n-drawer v-model:show="showFeedPanel" :width="720" placement="right" :style="{ top: 'var(--topbar-h)', height: 'calc(100vh - var(--topbar-h))' }">
+    <n-drawer v-model:show="showFeedPanel" :width="720" placement="right" :mask-closable="true" :style="{ top: 'var(--topbar-h)', height: 'calc(100vh - var(--topbar-h))' }">
       <n-drawer-content title="订阅源" closable :native-scrollbar="false">
         <FeedPanel embedded @changed="loadAll" />
       </n-drawer-content>

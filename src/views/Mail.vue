@@ -784,7 +784,7 @@ async function reloadAll() {
     </n-drawer>
 
     <!-- 邮箱账户抽屉：新增/编辑/测试/删除都在这里，不再跳设置页 -->
-    <n-drawer v-model:show="showAccounts" :width="760" placement="right" :style="{ top: 'var(--topbar-h)', height: 'calc(100vh - var(--topbar-h))' }">
+    <n-drawer v-model:show="showAccounts" :width="760" placement="right" :mask-closable="true" :style="{ top: 'var(--topbar-h)', height: 'calc(100vh - var(--topbar-h))' }">
       <n-drawer-content title="邮箱账户" closable :native-scrollbar="false">
         <!-- 启用/停用账户后重走一遍加载链：左栏、文件夹、列表都按启用清单重算 -->
         <MailAccountsPanel embedded @changed="reloadAll" />
@@ -792,7 +792,7 @@ async function reloadAll() {
     </n-drawer>
 
     <!-- 收件规则抽屉 -->
-    <n-drawer v-model:show="showRules" :width="420" placement="right" :style="{ top: 'var(--topbar-h)', height: 'calc(100vh - var(--topbar-h))' }">
+    <n-drawer v-model:show="showRules" :width="420" placement="right" :mask-closable="true" :style="{ top: 'var(--topbar-h)', height: 'calc(100vh - var(--topbar-h))' }">
       <n-drawer-content title="收件规则" closable :native-scrollbar="false">
         <template #footer>
           <n-button size="small" type="primary" block @click="openRule">+ 新建规则</n-button>

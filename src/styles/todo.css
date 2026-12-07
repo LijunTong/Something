@@ -108,7 +108,7 @@
 @media (min-width: 1500px) { .td-quad-body { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 /* 空态在区块内垂直居中，而不是贴在顶部 */
 .td-quad-body.is-empty { display: flex; align-items: center; justify-content: center; }
-.td-qcard { display: flex; flex-direction: column; gap: 3px; padding: 7px 8px; border: 1px solid var(--border-soft); border-radius: 8px; background: var(--surface); cursor: grab; }
+.td-qcard { display: flex; flex-direction: column; gap: 3px; padding: 7px 8px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface); cursor: grab; }
 .td-qcard:active { cursor: grabbing; }
 .td-qcard.is-dragging { opacity: .45; }
 .td-qcard-top { position: relative; display: flex; align-items: center; gap: 6px; min-width: 0; }

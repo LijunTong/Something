@@ -355,7 +355,13 @@ function openTaskCreate() {
 /** 从项目弹窗里点「详细添加」时锁定当前项目；顶部「新建任务」传 false 可自由选 */
 function openTaskCreateFor(pid: string, locked = true) {
   if (!pid) {
-    message.warning('先建一个项目')
+    // 项目列表还在加载：排队等首个项目就位后自动打开，替代「先建一个项目」警告
+    message.info('项目加载中，打开后自动继续')
+    const stop = watch(projects, (list) => {
+      if (!list.length) return
+      stop()
+      openTaskCreateFor(list[0]?.id || '', locked)
+    })
     return
   }
   drawerTask.value = null

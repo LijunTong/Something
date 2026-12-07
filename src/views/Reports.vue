@@ -225,7 +225,7 @@ onMounted(async () => {
     </div>
 
     <div v-if="!current" class="rp-empty">
-      <n-empty :description="`还没有${KIND_LABEL[kind]}，点右上角生成一份`" />
+      <n-empty :description="`还没有${KIND_LABEL[kind]}，点右上角生成一份。先在待办、项目与番茄钟里积累数据，日报会自动汇总。`" />
     </div>
 
     <div v-else class="rp-split">
