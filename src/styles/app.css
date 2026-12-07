@@ -197,7 +197,8 @@ h1 { margin: 0; font-size: var(--fs-title); line-height: 1.3; font-weight: 650; 
 /* 下划线用 inset 阴影画在盒外沿：不占内容盒，文字在整条标题栏高度内垂直居中 */
 .top-nav a { display: flex; align-items: center; height: 100%; color: var(--muted); font-family: var(--font-mono); font-size: 13px; letter-spacing: .03em; text-decoration: none; padding: 0 9px; cursor: pointer; box-shadow: inset 0 -2px 0 transparent; }
 .top-nav a:hover { color: var(--text); background: var(--surface-2); }
-.top-nav a.router-link-active { color: var(--text); box-shadow: inset 0 -2px 0 var(--primary); }
+.top-nav a.router-link-active { color: var(--text); box-shadow: inset 0 -2px 0 var(--primary); cursor: default; }
+.top-nav a.router-link-active:hover { background: transparent; }
 
 /* 石墨仪表：顶栏与内容同皮肤（颜色全部走主题变量） */
 .topbar.topbar-dark {
