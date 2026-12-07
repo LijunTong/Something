@@ -652,8 +652,8 @@ useRefreshOnActivate(() => load())
     <div class="sc-view-layout">
       <aside class="sc-month-side">
         <div class="card" style="padding:12px">
-          <div class="card-head" style="margin-bottom:8px;justify-content:space-between">
-            <div class="card-title">我的日历</div>
+          <div class="side-nav-group sc-rail-head">
+            <span>我的日历</span>
             <n-button text size="tiny" @click="showCalManage = true">分组管理</n-button>
           </div>
           <!-- 与待办「我的清单」同构：side-nav 行，选中(=勾选显示)态主色反白，点行切换显隐 -->
@@ -673,7 +673,10 @@ useRefreshOnActivate(() => load())
         </div>
 
         <div class="card" style="padding:12px">
-          <div class="card-head" style="margin-bottom:8px"><div class="card-title">当日日程</div><n-tag size="tiny">{{ dayList.length }}</n-tag></div>
+          <div class="side-nav-group sc-rail-head">
+            <span>当日日程</span>
+            <n-tag size="tiny" :bordered="false">{{ dayList.length }}</n-tag>
+          </div>
           <div
             v-for="e in dayList"
             :key="e.id"

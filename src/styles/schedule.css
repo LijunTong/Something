@@ -4,8 +4,12 @@
 /* 周/月共用左栏布局：分组筛选 + 当日日程，宽度与其他模块页一致 */
 .sc-view-layout { display: grid; grid-template-columns: var(--rail-w) minmax(0,1fr); gap: 16px; align-items: start; }
 .sc-view-main { min-width: 0; }
-.sc-month-main { grid-area: main; min-width: 0; max-width: 100%; overflow: hidden; padding: 14px 14px 12px; }
+/* 旧版 month-layout 用命名区域，改共用栅格后必须去掉 grid-area:
+   残留的 grid-area: main 引用不存在的区域，会把卡片丢进隐式行列（右下角） */
+.sc-month-main { grid-column: 2; grid-row: 1; min-width: 0; max-width: 100%; overflow: hidden; padding: 14px 14px 12px; }
 .sc-month-side { display: flex; flex-direction: column; gap: 16px; position: sticky; top: 16px; }
+/* 清单栏标题行：与待办 td-rail-head 同款（名称左、入口/计数右） */
+.sc-rail-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
 
 /* 月网格（自写，见 Schedule.vue 里 1.1.1 降级的说明）：列标题独占一行，日期格另起一行 */
 .sc-cal-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 2px 10px; }
