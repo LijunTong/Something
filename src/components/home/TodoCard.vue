@@ -3,6 +3,7 @@ import { useHomeCardRefresh } from '@/composables/useHomeRefresh'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import HomeCardMenu from '@/components/home/HomeCardMenu.vue'
+import HomeCardTitle from '@/components/home/HomeCardTitle.vue'
 import { NCheckbox, NEmpty, NSpin, NButton, NModal, NForm, NFormItem, NInput, NSelect, NDatePicker, useMessage } from 'naive-ui'
 import { call, bridge, hasBridge } from '@/lib/ipc'
 import { log } from '@/lib/logger'
@@ -165,7 +166,7 @@ watch(refreshTick, () => { void load() })
 <template>
   <section ref="root" class="sec hc-card-todo">
     <header class="sec-h">
-      <h2><svg class="i" viewBox="0 0 24 24"><use href="#i-check"/></svg>今日待办 <span>{{ todayPending }}</span></h2>
+      <HomeCardTitle icon="#i-check" label="今日待办" :count="todayPending" route="/todo" />
       <div class="sec-actions">
         <HomeCardMenu module="todo" :actions="[{ label: '新增待办', key: 'create' }]" @action="onMenu" />
       </div>

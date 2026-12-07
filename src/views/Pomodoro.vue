@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { useMessage, NButton, NProgress, NSelect, NTag, NEmpty, NSpace, NModal, NInputNumber, NRadioGroup, NRadio, NForm, NFormItem } from 'naive-ui'
+import { useMessage, NButton, NProgress, NSelect, NTag, NEmpty, NModal, NInputNumber, NRadioGroup, NRadio, NForm, NFormItem } from 'naive-ui'
 import { useAppStore } from '@/stores/app'
 import PageHead from '@/components/PageHead.vue'
 import { call, bridge } from '@/lib/ipc'
@@ -227,12 +227,19 @@ onUnmounted(() => {
           <i v-for="n in cfg.goal" :key="n" class="pm-dot" :class="{ on: n <= st.round }"></i>
           <span>本轮第 {{ st.round }}/{{ cfg.goal }} 个番茄</span>
         </div>
-        <n-space>
+        <!-- 阶段互斥用 v-else-if 链保证任意时刻只有一个主按钮：
+             NSpace 包多枚 v-if 在 running→break 切换时会残留旧按钮（实测复现） -->
+        <div class="pm-actions">
           <n-button v-if="st.phase === 'idle' || st.phase === 'break'" type="primary" size="large" class="pm-start" @click="start">开始专注</n-button>
-          <n-button v-if="st.phase === 'running'" @click="pause">暂停</n-button>
-          <n-button v-if="st.phase === 'paused'" type="primary" @click="resume">继续</n-button>
-          <n-button v-if="st.phase === 'running' || st.phase === 'paused'" @click="showAbandon = true">放弃</n-button>
-        </n-space>
+          <template v-else-if="st.phase === 'running'">
+            <n-button @click="pause">暂停</n-button>
+            <n-button @click="showAbandon = true">放弃</n-button>
+          </template>
+          <template v-else-if="st.phase === 'paused'">
+            <n-button type="primary" @click="resume">继续</n-button>
+            <n-button @click="showAbandon = true">放弃</n-button>
+          </template>
+        </div>
         <div class="pm-config-note muted-text">
           专注 {{ cfg.focusMin }} 分钟 · 短休 {{ cfg.shortMin }} 分钟 · 长休 {{ cfg.longMin }} 分钟 · 每 {{ cfg.longEvery }} 轮长休
         </div>

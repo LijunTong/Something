@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useHomeCardRefresh } from '@/composables/useHomeRefresh'
 import HomeCardMenu from '@/components/home/HomeCardMenu.vue'
+import HomeCardTitle from '@/components/home/HomeCardTitle.vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { NEmpty, NModal, NForm, NFormItem, NInput, NSpin, useMessage } from 'naive-ui'
@@ -96,7 +97,7 @@ watch(refreshTick, () => {
 <template>
   <section ref="root" class="sec hc-card-project">
     <header class="sec-h">
-      <h2><svg class="i" viewBox="0 0 24 24"><use href="#i-project"/></svg>项目 <span>{{ ongoing.length }}</span></h2>
+      <HomeCardTitle icon="#i-project" label="项目" :count="ongoing.length" route="/projects" />
       <div class="sec-actions">
         <HomeCardMenu module="project" :actions="[{ label: '新建项目', key: 'create' }]" @action="onMenu" />
       </div>

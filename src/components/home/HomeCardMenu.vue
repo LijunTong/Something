@@ -114,7 +114,6 @@ function handle(key: string) {
   <!-- 首页与挂件窗口共用同一个入口：挂件里不显示「桌面」标记（它本来就在桌面上），
        菜单项换成窗口级操作 + 收回 -->
   <span class="hc-menu-wrap" @click.stop>
-    <n-button v-if="!isWidget" text size="tiny" class="hc-more" @click.stop="openModule">更多 →</n-button>
     <!-- 已钉到桌面：常驻标记，点一下收回 -->
     <n-tooltip v-if="pinned && !isWidget" trigger="hover">
       <template #trigger>

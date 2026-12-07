@@ -3,6 +3,7 @@ import { useHomeCardRefresh } from '@/composables/useHomeRefresh'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import HomeCardMenu from '@/components/home/HomeCardMenu.vue'
+import HomeCardTitle from '@/components/home/HomeCardTitle.vue'
 import { NEmpty, NSpin, NButton, useMessage } from 'naive-ui'
 import { call, bridge, hasBridge } from '@/lib/ipc'
 import { log } from '@/lib/logger'
@@ -108,7 +109,7 @@ watch(refreshTick, () => { void load() })
 <template>
   <section ref="root" class="sec hc-card-mail">
     <header class="sec-h">
-      <h2><svg class="i" viewBox="0 0 24 24"><use href="#i-mail"/></svg>邮件 <span>{{ unread }}</span></h2>
+      <HomeCardTitle icon="#i-mail" label="邮件" :count="unread" route="/mail" />
       <div class="sec-actions">
         <HomeCardMenu module="mail" :actions="[{ label: '同步收件箱', key: 'sync' }]" @action="onMenu" />
       </div>

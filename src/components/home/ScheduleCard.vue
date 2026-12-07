@@ -3,6 +3,7 @@ import { useHomeCardRefresh } from '@/composables/useHomeRefresh'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import HomeCardMenu from '@/components/home/HomeCardMenu.vue'
+import HomeCardTitle from '@/components/home/HomeCardTitle.vue'
 import { NEmpty, NSpin, NButton, NModal, NForm, NFormItem, NInput, NSelect, NDatePicker, useMessage } from 'naive-ui'
 import { call, bridge, hasBridge } from '@/lib/ipc'
 import { log } from '@/lib/logger'
@@ -101,7 +102,7 @@ watch(refreshTick, () => { void load() })
 <template>
   <section ref="root" class="sec hc-card-schedule">
     <header class="sec-h">
-      <h2><svg class="i" viewBox="0 0 24 24"><use href="#i-calendar"/></svg>今日日程 <span>{{ rows.length }}</span></h2>
+      <HomeCardTitle icon="#i-calendar" label="今日日程" :count="rows.length" route="/schedule" />
       <div class="sec-actions">
         <HomeCardMenu module="schedule" :actions="[{ label: '新增日程', key: 'create' }]" @action="onMenu" />
       </div>

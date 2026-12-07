@@ -3,6 +3,7 @@ import { useHomeCardRefresh } from '@/composables/useHomeRefresh'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import HomeCardMenu from '@/components/home/HomeCardMenu.vue'
+import HomeCardTitle from '@/components/home/HomeCardTitle.vue'
 import { NProgress, NButton, NModal, NForm, NFormItem, NInputNumber, useMessage } from 'naive-ui'
 import { call, bridge, hasBridge } from '@/lib/ipc'
 import { log } from '@/lib/logger'
@@ -164,7 +165,7 @@ onBeforeUnmount(() => { if (timer) clearInterval(timer) })
 <template>
   <section class="sec hc-card-pomodoro">
     <header class="sec-h">
-      <h2><svg class="i" viewBox="0 0 24 24"><use href="#i-pomodoro"/></svg>番茄钟</h2>
+      <HomeCardTitle icon="#i-pomodoro" label="番茄钟" route="/pomodoro" />
       <div class="sec-actions">
         <HomeCardMenu
           module="pomodoro"
@@ -208,7 +209,6 @@ onBeforeUnmount(() => { if (timer) clearInterval(timer) })
       <div v-if="recentSessions.length" class="b-log">
         <div v-for="s in recentSessions" :key="s.id">
           <span>{{ hhmm(s.startedAt) }}</span>
-          <span>{{ s.actualMin }} 分钟</span>
           <b>{{ boundTask && s.taskId === boundTask.id ? boundTask.title : (s.tag || '未绑定任务') }}</b>
         </div>
       </div>

@@ -45,7 +45,8 @@
 .pm-task-row { justify-content: center; margin-top: 6px; }
 .pm-dots { margin-top: 4px; }
 .pm-config-note { margin-top: 10px; color: var(--muted-2); }
-.pm-start { min-width: 168px; height: 44px; margin-top: 6px; }
+.pm-actions { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 6px; }
+.pm-start { min-width: 168px; height: 44px; }
 .pm-side { gap: 0; }
 .pm-card { padding: 18px 0 8px; border-top: 1px solid var(--border); background: transparent; }
 .pm-card-title { margin-bottom: 10px; font-size: var(--fs-13); font-weight: 600; color: var(--text); }

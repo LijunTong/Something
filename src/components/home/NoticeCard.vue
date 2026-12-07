@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useHomeCardRefresh } from '@/composables/useHomeRefresh'
 import HomeCardMenu from '@/components/home/HomeCardMenu.vue'
+import HomeCardTitle from '@/components/home/HomeCardTitle.vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { NEmpty, NSpin, useMessage } from 'naive-ui'
 import { useRouter } from 'vue-router'
@@ -86,7 +87,7 @@ function dotClass(moduleName: string): string {
 <template>
   <section ref="root" class="sec hc-card-notice">
     <header class="sec-h">
-      <h2><svg class="i" viewBox="0 0 24 24"><use href="#i-bell"/></svg>通知 <span>{{ unread }}</span></h2>
+      <HomeCardTitle icon="#i-bell" label="通知" :count="unread" route="/notice" />
       <div class="sec-actions">
         <HomeCardMenu module="notice" :actions="[{ label: '全部已读', key: 'readAll' }]" @action="onMenu" />
       </div>
