@@ -99,7 +99,7 @@
 }
 
 /* 无卡片版式：文件夹与列表用发丝线分开，阅读仍走右侧抽屉 */
-.mail-layout { grid-template-columns: var(--rail-w) minmax(0, 1fr); gap: 40px; }
+.mail-layout { grid-template-columns: var(--rail-w) minmax(0, 1fr); gap: 16px; }
 .ml-side { padding: 12px; }
 
 .ml-items { max-height: calc(100vh - 270px); }

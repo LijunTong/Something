@@ -387,6 +387,10 @@ async function save() {
     }
     showModal.value = false
     editingId.value = null
+    // 新建/编辑到「当前隐藏的分组」时，自动把该分组恢复显示：
+    // 否则刚写完的日程会被显隐筛选挡住，看起来像「新增完不显示」。
+    const target = calendars.value.find((c) => c.id === payload.calendarId)
+    if (target && !target.visible) await setCalVisible(target, true)
     await load()
   } catch (err) { message.error((err as Error).message) }
 }

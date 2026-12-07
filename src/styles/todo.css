@@ -1,6 +1,6 @@
 /* 待办页布局：仅布局属性，外观走 src/theme/naive.ts */
 /* 左栏清单导航 + 主列：与信息流/邮件/日程同一套左栏宽度（--rail-w） */
-.td-layout { display: grid; grid-template-columns: var(--rail-w) minmax(0, 1fr); gap: 40px; align-items: start; }
+.td-layout { display: grid; grid-template-columns: var(--rail-w) minmax(0, 1fr); gap: 16px; align-items: start; }
 
 /* 左栏清单导航 */
 .td-side { display: flex; flex-direction: column; gap: 2px; padding: 12px; position: sticky; top: 16px; grid-column: 1; grid-row: 1; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--shadow-card); }

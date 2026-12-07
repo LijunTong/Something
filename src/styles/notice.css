@@ -1,5 +1,7 @@
 /* 通知中心：只写布局与刻度，颜色/字号取自主题令牌 */
 .nt-card { min-height: 420px; }
+/* 与项目页一致：页头与筛选栏之间不再画分隔线（仅本页页头去掉底边框） */
+.nt-head.nt-head { border-bottom: 0; padding-bottom: 0; margin-bottom: 4px; }
 .nt-toolbar { margin-bottom: 8px; }
 .nt-toolbar-end { margin-left: auto; display: flex; align-items: center; gap: 10px; }
 .nt-module.nt-module { width: 148px; flex: 0 0 auto; }

@@ -72,7 +72,7 @@
 .fd-edit-foot { display: flex; justify-content: flex-end; gap: 6px; }
 @media (max-width: 1180px) { .fd-layout { grid-template-columns: var(--rail-w) minmax(0,1fr); } }
 /* 窄一点的栏距：卡片壳的内边距已在上方统一 */
-.fd-layout { grid-template-columns: var(--rail-w) minmax(0, 1fr); gap: 36px; }
+.fd-layout { grid-template-columns: var(--rail-w) minmax(0, 1fr); gap: 16px; }
 .fd-items { max-height: calc(100vh - 250px); }
-@media (max-width: 1180px) { .fd-layout { grid-template-columns: var(--rail-w) minmax(0, 1fr); gap: 24px; } }
+@media (max-width: 1180px) { .fd-layout { grid-template-columns: var(--rail-w) minmax(0, 1fr); gap: 16px; } }
 @media (max-width: 900px) { .fd-layout { grid-template-columns: minmax(0, 1fr); } .fd-side { min-height: 0; } }
