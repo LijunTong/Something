@@ -38,6 +38,8 @@ input, textarea { caret-color: var(--primary); }
 /* 页面底色画在 app-shell 上：body 在主题变量作用域之外，深色时不能靠 body 背景 */
 .app-shell { display: grid; grid-template-columns: minmax(0, 1fr); height: 100vh; overflow: hidden; background: var(--bg); color: var(--text); }
 /* 侧栏已删：全站走顶栏导航（bare 外壳），无左栏 */
+/* 品牌标随强调色变色：三段条用 currentColor，这里统一给主色 */
+.brand-mark { color: var(--primary); }
 .workspace { position: relative; z-index: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 /* 自绘标题栏：整条顶栏是拖动区，交互元素单独排除 */
 .topbar { position: relative; display: flex; align-items: center; gap: 8px; height: var(--topbar-h); padding: 0 8px 0 13px; background: var(--surface); border-bottom: 1px solid var(--border-strong); -webkit-app-region: drag; }
