@@ -33,7 +33,10 @@ window.addEventListener('error', (e) => {
 
 app.use(pinia)
 app.use(router)
-app.mount('#app')
+// 等首次路由解析完再挂载：此前先挂载，此刻 route.meta 还是空（bare 未定），
+// Shell 会按「非 bare」渲染出侧栏，在加载期闪现一屏侧栏骨架（用户可见）。
+// isReady 失败也要兜底挂载，别让应用永远白屏。
+router.isReady().then(() => app.mount('#app'), () => app.mount('#app'))
 
 // 启动耗时探针：dev 下把三段（模块就绪 / 已挂载 / 数据就绪）打到控制台，
 // 便于分辨「慢在 vite 逐个下发模块」还是「慢在本地数据」。生产构建不输出。
