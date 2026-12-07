@@ -7,6 +7,7 @@ import {
   NButton, NCard, NEmpty, NH2, NH3, NInput, NModal, NTag, NText, useMessage
 } from 'naive-ui'
 import PageHead from '@/components/PageHead.vue'
+import EmptyArt from '@/components/EmptyArt.vue'
 import AppTabs from '@/components/ui/AppTabs.vue'
 import type { TabItem } from '@/components/ui/types'
 import { call, hasBridge } from '@/lib/ipc'
@@ -218,14 +219,14 @@ onMounted(async () => {
 
     <div class="rp-toolbar ui-toolbar">
       <AppTabs v-model="kindTab" variant="line" :items="KIND_TABS" aria-label="报告类型" />
-      <n-text depth="3" class="rp-period">{{ current ? periodText : '还没有生成过' + KIND_LABEL[kind] }}</n-text>
+      <n-text v-if="current" depth="3" class="rp-period">{{ periodText }}</n-text>
       <div class="rp-toolbar-right">
         <n-button size="small" :disabled="!current" @click="copyMarkdown">复制</n-button>
       </div>
     </div>
 
     <div v-if="!current" class="rp-empty">
-      <n-empty :description="`还没有${KIND_LABEL[kind]}，点右上角生成一份。先在待办、项目与番茄钟里积累数据，日报会自动汇总。`" />
+      <n-empty :description="`还没有${KIND_LABEL[kind]}，点右上角生成一份。先在待办、项目与番茄钟里积累数据，日报会自动汇总。`"><template #icon><EmptyArt kind="report" /></template></n-empty>
     </div>
 
     <div v-else class="rp-split">

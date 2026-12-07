@@ -723,7 +723,7 @@ const subtitle = computed(() => {
               </n-dropdown>
             </div>
           </div>
-          <p class="proj-desc">{{ p.description || '还没有说明，打开项目补充目标与范围。' }}</p>
+          <p v-if="p.description" class="proj-desc">{{ p.description }}</p>
           <div class="proj-meta">
             <span class="proj-tag">{{ p.archivedAt ? '已归档' : p.status }}</span>
             <span class="dot">·</span>

@@ -6,6 +6,7 @@ import {
   useMessage, useDialog
 } from 'naive-ui'
 import PageHead from '@/components/PageHead.vue'
+import EmptyArt from '@/components/EmptyArt.vue'
 import HtmlBodyFrame from '@/components/HtmlBodyFrame.vue'
 import MailAccountsPanel from '@/components/settings/MailAccountsPanel.vue'
 import { call, bridge, plain, hasBridge } from '@/lib/ipc'
@@ -103,10 +104,10 @@ const lastSync = computed(() => {
 const autoSyncMin = ref(15)
 const autoSyncOptions = [
   { label: '关闭自动同步', value: 0 },
-  { label: '每 5 分钟自动同步', value: 5 },
-  { label: '每 15 分钟自动同步', value: 15 },
-  { label: '每 30 分钟自动同步', value: 30 },
-  { label: '每 60 分钟自动同步', value: 60 }
+  { label: '每 5 分钟', value: 5 },
+  { label: '每 15 分钟', value: 15 },
+  { label: '每 30 分钟', value: 30 },
+  { label: '每 1 小时', value: 60 }
 ]
 const autoSyncLabel = computed(() => (autoSyncMin.value ? '每 ' + autoSyncMin.value + ' 分钟自动同步' : '自动同步已关闭'))
 const subtitle = computed(() =>
@@ -701,7 +702,7 @@ async function reloadAll() {
                 </div>
               </div>
             </div>
-            <div v-if="!mails.length" class="ml-empty"><n-empty description="此文件夹暂无邮件" /></div>
+            <div v-if="!mails.length" class="ml-empty"><n-empty description="此文件夹暂无邮件"><template #icon><EmptyArt kind="mail" /></template></n-empty></div>
           </n-scrollbar>
         </n-spin>
       </section>
@@ -797,7 +798,7 @@ async function reloadAll() {
         <template #footer>
           <n-button size="small" type="primary" block @click="openRule">+ 新建规则</n-button>
         </template>
-        <n-empty v-if="!rules.length" description="暂无收件规则" />
+        <n-empty v-if="!rules.length" description="暂无收件规则"><template #icon><EmptyArt kind="inbox" /></template></n-empty>
         <n-card v-for="r in rules" :key="String(r.id || r.name)" size="small" class="rule-card">
           <div class="rule-row">
             <div class="rule-main">

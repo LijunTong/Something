@@ -259,7 +259,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <PageHead back large>
+  <PageHead back large class="nt-head">
     <template #crumb><RouterLink to="/">首页</RouterLink><span class="sl">/</span><span>{{ $route.meta.title }}</span></template>
     <template #subtitle>{{ subtitle }}</template>
     <template #actions>

@@ -8,6 +8,7 @@ import {
 } from 'naive-ui'
 import type { UploadCustomRequestOptions } from 'naive-ui'
 import PageHead from '@/components/PageHead.vue'
+import EmptyArt from '@/components/EmptyArt.vue'
 import FeedPanel from '@/components/settings/FeedPanel.vue'
 import HtmlBodyFrame from '@/components/HtmlBodyFrame.vue'
 import { call, bridge, plain } from '@/lib/ipc'
@@ -815,6 +816,7 @@ watch(unreadCount, (n) => store.setFeedUnread(n), { immediate: true })
               </n-list-item>
             </n-list>
             <n-empty v-else class="fd-list-empty" size="small" :description="keyword ? '没有匹配的文章' : '这里还没有文章'">
+              <template #icon><EmptyArt kind="feed" :size="48" /></template>
               <template #extra>
                 <div class="fd-empty-actions">
                   <n-button v-if="keyword" size="small" @click="clearSearch">清除搜索</n-button>
@@ -883,7 +885,7 @@ watch(unreadCount, (n) => store.setFeedUnread(n), { immediate: true })
                   <n-button v-if="selectedItem.link" size="small" type="primary" @click="openOriginal">打开原文</n-button>
                 </div>
               </template>
-              <div v-else class="fd-reader-empty"><n-empty description="选择文章开始阅读" /></div>
+              <div v-else class="fd-reader-empty"><n-empty description="选择文章开始阅读"><template #icon><EmptyArt kind="feed" /></template></n-empty></div>
             </div>
           </n-scrollbar>
         </div>

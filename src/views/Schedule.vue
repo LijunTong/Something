@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, watch } from 'vue'
+import { ref, computed, nextTick, onMounted, watch } from 'vue'
 import { useMessage, useDialog, NButton, NInput, NSelect, NModal, NForm, NFormItem, NDrawer, NDrawerContent, NSpace, NTag, NCheckbox, NEmpty, NDatePicker, NAlert, NDropdown } from 'naive-ui'
 import { useAppStore } from '@/stores/app'
 import PageHead from '@/components/PageHead.vue'
@@ -604,6 +604,23 @@ const nowTop = computed(() => {
   if (mins < 0 || mins > (timelineEndHour.value - timelineStartHour.value) * 60) return null
   return (mins / 60) * ROW_H
 })
+
+/** 时间轴默认滚动到「现在」附近：空的早晚时段不再占满首屏 */
+const tlScrolled = ref(false)
+watch(nowTop, (v) => {
+  if (tlScrolled.value || v === null) return
+  tlScrolled.value = true
+  // 布局可能晚于首次触发（视口/卡片挂载时序）：短轮询几帧直到时间轴有高度
+  const t0 = Date.now()
+  const iv = setInterval(() => {
+    const el = document.querySelector('.sc-timeline')
+    if (el && el.clientHeight > 120) {
+      clearInterval(iv)
+      el.scrollTop = Math.max(0, v - el.clientHeight / 2)
+    } else if (Date.now() - t0 > 6000) clearInterval(iv)
+  }, 120)
+}, { immediate: true })
+
 const nowLabel = computed(() => fmtTime(Date.now()))
 
 function pad2(n: number) { return String(n).padStart(2, '0') }
@@ -729,7 +746,6 @@ useRefreshOnActivate(() => load())
 
       <div class="sc-day-note">
         <span>{{ dayTitle }} · 北京时间 GMT+8</span>
-        <span class="sc-legend"><span><i></i>已选中</span><span><i class="live"></i>进行中</span></span>
       </div>
 
       <div class="sc-timeline">

@@ -59,7 +59,7 @@
 .td-meta-dot { color: var(--muted-2); }
 .td-due { overflow: hidden; font-size: var(--fs-11); text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
 .td-due.is-overdue { color: var(--danger); }
-.td-tags { display: flex; gap: 5px; align-items: center; justify-content: flex-end; }
+.td-tags { display: flex; gap: 5px; align-items: center; justify-content: flex-start; }
 /* 列表行内子待办：跨满整行、缩进到标题下方；只写布局，文字样式交给 n-text */
 .td-subs { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 2px; padding: 2px 0 4px 33px; }
 .td-sub-row { display: flex; align-items: center; gap: 8px; min-height: 24px; }
@@ -227,3 +227,11 @@
 .td-filter-menu { top: 32px; }
 .td-filter-menu button { font-size: var(--fs-11); }
 .td-quad-cell { border-radius: 2px; }
+
+/* 快速添加按钮：描边弱化（原 primary 大色块权重压过页面标题） */
+.td-add.td-add { background: transparent; border: 1px solid var(--primary); color: var(--primary); }
+.td-add.td-add:hover { background: var(--primary-soft); }
+/* 清单栏底部当日统计：贴底、发丝线分隔 */
+.td-rail-foot { margin-top: auto; padding-top: 10px; border-top: 1px solid var(--border-soft); display: flex; flex-direction: column; gap: 3px; font-size: var(--fs-11); color: var(--muted); }
+.td-rail-foot b { font-family: var(--font-mono); font-weight: 400; color: var(--text); }
+.td-rail-foot .warn b { color: var(--danger); }

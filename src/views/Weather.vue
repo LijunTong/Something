@@ -7,6 +7,7 @@ import {
   NDescriptions, NDescriptionsItem, NConfigProvider, NDropdown, useMessage
 } from 'naive-ui'
 import PageHead from '@/components/PageHead.vue'
+import EmptyArt from '@/components/EmptyArt.vue'
 import AppTabs from '@/components/ui/AppTabs.vue'
 import AppSelect from '@/components/ui/AppSelect.vue'
 import type { TabItem } from '@/components/ui/types'
@@ -417,14 +418,11 @@ onBeforeUnmount(() => { if (refreshTimer) { clearInterval(refreshTimer); refresh
 
     <div class="wx-body">
       <!-- 数据来源提示条：取数失败会带上具体原因，有缓存时仍展示缓存内容 -->
-      <n-alert
-        v-if="fetchError"
-        class="wx-offline"
-        :type="weather?.source === 'qweather' ? 'info' : 'warning'"
-        :title="weather?.now ? '当前为' + sourceLabel + '数据，最后更新于 ' + fetchedAgo : '暂时没有可展示的天气数据'"
-      >
-        {{ fetchError }}
-      </n-alert>
+      <div v-if="fetchError" class="wx-offline wx-offline-inline">
+        <span class="dotc" style="background: var(--warn)"></span>
+        <span class="wx-offline-text">{{ weather?.now ? '当前为' + sourceLabel + '数据，最后更新于 ' + fetchedAgo : '暂时没有可展示的天气数据' }}</span>
+        <span class="wx-offline-err">{{ fetchError }}</span>
+      </div>
 
       <!-- Hero：外壳用 n-card，与其余卡片同一边框/圆角/阴影；内部渐变随天气现象变化 -->
       <n-card v-if="wxNow || loading" class="wx-hero-card" size="small" :content-style="'padding:0'">
@@ -496,6 +494,7 @@ onBeforeUnmount(() => { if (refreshTimer) { clearInterval(refreshTimer); refresh
 
       <n-card v-if="!wxNow && !loading" size="small" class="wx-full">
         <n-empty description="还没有天气数据：先在设置里填写和风天气的 API Host 与 Key，再添加城市">
+          <template #icon><EmptyArt kind="weather" :size="52" /></template>
           <div class="wx-head-actions">
             <n-button size="small" type="primary" @click="openSourceSettings">配置数据源</n-button>
             <n-button size="small" @click="openDrawer">添加城市</n-button>

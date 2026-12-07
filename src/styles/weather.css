@@ -111,3 +111,7 @@ html[data-theme='dark'] .wx-hero { background: linear-gradient(135deg, color-mix
 .wx-hour-tag { flex: none; }
 @media (max-width: 1180px) { .wx-hero-top { flex-direction: column; align-items: flex-start; } .wx-hero-metric { padding-left: 0; } }
 @media (max-width: 860px) { .wx-grid { grid-template-columns: 1fr; } .wx-full { grid-column: span 1; } .wx-days { grid-template-columns: repeat(4, 1fr); } .wx-head-actions { flex-wrap: wrap; } }
+/* 未配置/取数失败的行内提示：替代原整条 alert（降为次级信息，不占首屏） */
+.wx-offline-inline { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; font-size: var(--fs-12); color: var(--muted); }
+.wx-offline-inline .wx-offline-text { color: var(--text); }
+.wx-offline-inline .wx-offline-err { opacity: .7; }

@@ -96,9 +96,9 @@ const BASE_TOKENS: Record<string, number> = {
  */
 function palette(dark: boolean, accent: string): Record<string, string> {
   const surface = dark ? '#171410' : '#fffaf3'
-  const canvas = dark ? '#101216' : '#fdf8f0'
+  const canvas = dark ? '#101216' : '#eeebe2'
   // 深色下主色需要「提亮」才能在本体灰蓝底上够对比；提亮后主色底上的文字改用深墨色
-  const primary = dark ? blendColor(accent, 0.42) : accent
+  const primary = dark ? blendColor(accent, 0.42) : blendColor(accent, -0.3)
   return {
     '--bg': canvas,
     '--surface': surface,
@@ -226,7 +226,7 @@ function graphitePalette(dark: boolean, accent: string): Record<string, string> 
   const lightPrimary = blendColor(accent, -0.42)
   if (!dark) {
     return {
-      '--bg': '#f3f1ea',
+      '--bg': '#eeece4',
       '--surface': '#faf9f4',
       '--surface-2': '#efede5',
       '--surface-3': '#e6e3da',

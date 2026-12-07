@@ -90,7 +90,7 @@ const dateText = computed(() => {
 })
 const greeting = computed(() => {
   const h = now.value.getHours()
-  if (h < 5) return '夜深了'
+  if (h < 5) return '凌晨好'
   if (h < 11) return '早上好'
   if (h < 13) return '中午好'
   if (h < 18) return '下午好'
@@ -241,11 +241,9 @@ onBeforeUnmount(() => {
       </n-empty>
     </div>
 
-    <div class="inst-status">
-      <span><b>本机数据库</b> · 仅本地</span>
+    <div class="inst-status inst-status-one">
       <span>更新 {{ updatedAt || '—' }}</span>
       <span v-if="hiddenCount">已隐藏 {{ hiddenCount }} 区块</span>
-      <span class="sp"></span>
       <button class="st-link" type="button" @click="router.push('/reports')">本周报告</button>
       <button class="st-link" type="button" @click="showCards = true">卡片设置</button>
       <button class="st-link" type="button" @click="manualRefresh">刷新</button>

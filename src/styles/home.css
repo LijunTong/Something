@@ -650,3 +650,10 @@
 .hc-card-notice .nd.off { background: var(--border-strong); }
 .hc-card-notice .nd.off.blue, .hc-card-notice .nd.off.green { background: var(--border-strong); }
 .hc-card-notice h3.read { color: var(--muted); font-weight: 400; }
+
+/* 番茄卡未绑定任务的轻引导：小字按钮，不做大色块 */
+.b-pomo .task .bind-tip { flex: none; align-self: flex-start; padding: 0 6px; border: 0; background: none; color: var(--primary); font-size: var(--fs-11); cursor: pointer; }
+.b-pomo .task .bind-tip:hover { text-decoration: underline; }
+/* 底栏状态合并为居中一行：去左右两端对齐，弱化存在感 */
+.inst-status-one { justify-content: center; gap: 18px; color: var(--muted-2); }
+.inst-status-one .sp { display: none; }
