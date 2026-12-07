@@ -41,3 +41,7 @@
 .nt-page { display: flex; flex-direction: column; min-height: 520px; padding-top: 14px; border-top: 1px solid var(--border); }
 .nt-page .n-spin-container, .nt-page .n-spin-content { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
 @media (max-width: 900px) { .nt-page { min-height: 0; } }
+
+/* 通知列表卡片壳：与其他模块页同一张卡（圆角/边框/底色/阴影走同一令牌） */
+.nt-card { border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--shadow-card); padding: 6px 18px 14px; }
+.nt-card .nt-group-title { padding: 10px 0 2px; }

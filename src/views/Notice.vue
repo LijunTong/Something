@@ -302,7 +302,7 @@ onBeforeUnmount(() => {
           </template>
         </n-empty>
 
-        <template v-else>
+        <div v-else class="nt-card">
           <div v-for="g in groups" :key="g.key" class="nt-group">
             <div class="nt-group-title">{{ g.label }}</div>
             <div
@@ -343,7 +343,7 @@ onBeforeUnmount(() => {
           <div v-if="hasMore" class="nt-more">
             <n-button size="small" :loading="loading" @click="load(true)">加载更多</n-button>
           </div>
-        </template>
+        </div>
       </n-spin>
     </section>
   </PageHead>

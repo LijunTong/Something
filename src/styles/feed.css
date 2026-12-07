@@ -1,9 +1,9 @@
 /* 信息流页样式：只写布局；阅读器正文排版属产品独占视觉，字号统一走变量 */
 .fd-layout { display: grid; grid-template-columns: var(--rail-w) minmax(0,1fr); gap: 16px; align-items: start; }
-.fd-side { display: flex; flex-direction: column; padding: 12px; }
+.fd-side { display: flex; flex-direction: column; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--shadow-card); }
 /* 左栏导航统一走 side-nav.css（与待办/邮件同形），这里只留「分类管理」入口的排布 */
 .fd-group-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.fd-list { min-width: 0; padding: 12px; }
+.fd-list { min-width: 0; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--shadow-card); }
 /* 订阅行首图标：固定尺寸，不参与挤压 */
 .fd-sub-icon { flex: 0 0 auto; }
 /* 首字占位：NAvatar 的 fallback 槽不经过它的文字居中逻辑（那套 transform 只作用于默认槽），
@@ -73,7 +73,7 @@
 @media (max-width: 1180px) { .fd-layout { grid-template-columns: var(--rail-w) minmax(0,1fr); } }
 /* 无卡片版式：分类列与文章列用发丝线分开，阅读器仍为右侧抽屉 */
 .fd-layout { grid-template-columns: var(--rail-w) minmax(0, 1fr); gap: 36px; }
-.fd-side { padding: 0 24px 0 0; border-right: 1px solid var(--border); min-height: calc(100vh - 250px); }
+.fd-side { padding: 0; }
 .fd-list { padding: 0; }
 .fd-items { max-height: calc(100vh - 250px); }
 @media (max-width: 1180px) { .fd-layout { grid-template-columns: var(--rail-w) minmax(0, 1fr); gap: 24px; } }

@@ -11,7 +11,7 @@
 .sc-cal-nav { display: flex; gap: 2px; }
 .sc-cal-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); padding-bottom: 6px; }
 .sc-cal-wd { padding-left: 9px; font-size: var(--fs-11); color: var(--muted); }
-.sc-cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-auto-rows: minmax(92px, auto); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--surface); }
+.sc-cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-auto-rows: minmax(92px, auto); border: 1px solid var(--border); border-radius: var(--radius-card); overflow: hidden; background: var(--surface); }
 .sc-cal-cell { display: flex; flex-direction: column; gap: 3px; min-width: 0; padding: 6px 7px; cursor: pointer; }
 /* 网格线：左边境线跳过每行首格，上边境线跳过第一行 */
 .sc-cal-cell:not(:nth-child(7n+1)) { border-left: 1px solid var(--border); }
@@ -134,7 +134,7 @@
 
 .sc-graphite .sc-week {
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-card);
   background: var(--surface);
   overflow: hidden;
   margin-bottom: 12px;
@@ -156,7 +156,7 @@
 .sc-graphite .sc-timeline {
   max-height: calc(100vh - 300px);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-card);
   background: var(--surface);
   overflow: auto;
   padding: 8px 14px 12px;
@@ -196,7 +196,7 @@
 .sc-graphite .sc-month-main,
 .sc-graphite .sc-month-side .card {
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-card);
   background: var(--surface);
   box-shadow: none;
 }

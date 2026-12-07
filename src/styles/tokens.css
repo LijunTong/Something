@@ -25,7 +25,7 @@
   --on-hero: #1a1a17;
   --overlay: rgba(20, 20, 20, .38);
   --chip: #ebe9e2;
-  --radius-card: 4px;
+  --radius-card: 2px;
   --radius-btn: 4px;
   --shadow-card: 0 1px 0 rgba(20,20,20,.04);
   --shadow-hover: 0 2px 0 rgba(20,20,20,.08);

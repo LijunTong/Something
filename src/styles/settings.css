@@ -8,7 +8,7 @@
 
 /* 右侧只读摘要：宽屏时把页面右半边用起来，窄屏自动落到表单下方 */
 .set-side { display: flex; flex-direction: column; gap: 22px; padding-top: 4px; }
-.set-side-block { display: flex; flex-direction: column; gap: 10px; padding-top: 14px; border-top: 1px solid var(--border); }
+.set-side-block { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px 16px; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--shadow-card); }
 .set-side-block h3 { margin: 0; font-size: var(--fs-12); font-weight: 600; color: var(--text); }
 .set-side-list { display: flex; flex-direction: column; gap: 8px; margin: 0; }
 .set-side-list > div { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
@@ -106,7 +106,7 @@ p.set-muted { margin: 12px 0 0; max-width: 52em; line-height: 1.65; }
 /* 设置页顶部横向面板导航走 AppTabs + .ui-toolbar，页面不再自定义 */
 
 /* 外观面板：无卡片，主题用三张可视化缩略卡 */
-.ap-panel { padding: 2px 0 12px; max-width: 760px; }
+.ap-panel { padding: 16px 18px 20px; max-width: 760px; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--shadow-card); }
 .ap-head { display: flex; align-items: baseline; justify-content: space-between; padding-bottom: 14px; border-bottom: 1px solid var(--border); font-size: var(--fs-15); font-weight: 600; }
 .ap-hint { color: var(--muted); font-size: var(--fs-12); font-weight: 400; }
 .ap-themes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; max-width: 560px; }

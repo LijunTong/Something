@@ -548,7 +548,7 @@
   min-height: 0;
   overflow: hidden;
   border: 1px solid var(--border-strong);
-  border-radius: 2px;
+  border-radius: var(--radius-card);
   background: var(--surface);
   container-type: size;
   container-name: card;

@@ -86,8 +86,8 @@ const isGraphite = computed(() => GRAPHITE_PATHS.includes(route.path))
 // 「中」为默认档：正文 14px。小/大按同一比例缩放，保证任何页面都不会出现局部字号不跟手
 const FONT_SCALE: Record<'小' | '中' | '大', number> = { 小: 0.92, 中: 1, 大: 1.1 }
 const BASE_TOKENS: Record<string, number> = {
-  '--fs-11': 13, '--fs-12': 14, '--fs-13': 15, '--fs-14': 16, '--fs-control': 14,
-  '--fs-title': 24, '--fs-page': 30, '--fs-hero': 48
+  '--fs-11': 12, '--fs-12': 13, '--fs-13': 14, '--fs-14': 15, '--fs-control': 13,
+  '--fs-title': 22, '--fs-page': 28, '--fs-hero': 44
 }
 
 /**

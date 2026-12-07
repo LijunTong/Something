@@ -159,7 +159,7 @@ export const darkOverrides: GlobalThemeOverrides = {
 }
 
 /** 字号三档：由设置页驱动，改 common.fontSize 即全站生效。中档正文 15px。 */
-export const fontSizes = { 小: '14px', 中: '15px', 大: '16px' } as const
+export const fontSizes = { 小: '13px', 中: '14px', 大: '15px' } as const
 export type FontKey = keyof typeof fontSizes
 
 /* ---------- 强调色：设置页可换，主色派生 hover/pressed 保证深浅一致 ---------- */
@@ -206,7 +206,7 @@ export function buildOverrides(theme: '浅色' | '深色' | '跟随系统', font
   const base = dark || theme === '深色' ? darkOverrides : lightOverrides
   // 深色下把强调色提亮，否则深底上的主色文字/描边对比度不足
   const tunedAccent = dark ? blendColor(accent, 0.42) : accent
-  const fs = fontSizes[font] ?? '15px'
+  const fs = fontSizes[font] ?? '14px'
   const fsNum = Number.parseFloat(fs) || 15
   const fsSmall = Math.max(12, fsNum - 1) + 'px'
   const fsLarge = (fsNum + 1) + 'px'

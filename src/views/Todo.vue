@@ -729,10 +729,6 @@ watch(activeListId, () => { void refreshPlanMeta() })
     <template #crumb><a href="#/" @click.prevent="router.push('/')">首页</a><span>/</span><span>待办</span></template>
     <template #subtitle>{{ todayCount }} 项未完成 · 今日已完成 {{ doneCount }} 项 · 逾期 {{ overdueCount }} 项</template>
     <template #actions>
-      <n-button quaternary @click="showListManage = true">
-        <template #icon><svg viewBox="0 0 24 24"><use href="#i-list"/></svg></template>
-        清单管理
-      </n-button>
       <n-button type="primary" @click="openCreate">新建任务</n-button>
     </template>
 
@@ -747,7 +743,10 @@ watch(activeListId, () => { void refreshPlanMeta() })
       <div class="td-layout">
         <!-- 左栏：智能清单 + 我的清单 -->
         <aside class="td-side">
-          <div class="side-nav-group">我的清单</div>
+          <div class="side-nav-group td-rail-head">
+            <span>我的清单</span>
+            <n-button text size="tiny" @click="showListManage = true">清单管理</n-button>
+          </div>
           <a v-for="l in store.todoLists" :key="l.id" class="side-nav" :class="{ on: activeListId === l.id }" href="#" @click.prevent="pickList(l.id)">
             <span class="side-nav-dot" :style="{ background: l.color || 'var(--muted-2)' }"></span><span class="side-nav-label">{{ l.name }}</span>
             <span class="side-nav-count">{{ listCount(l.id) }}</span>
