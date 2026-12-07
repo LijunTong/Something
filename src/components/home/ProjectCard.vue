@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useHomeCardRefresh } from '@/composables/useHomeRefresh'
 import HomeCardMenu from '@/components/home/HomeCardMenu.vue'
+import ProgressSegments from '@/components/ProgressSegments.vue'
 import HomeCardTitle from '@/components/home/HomeCardTitle.vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
@@ -119,7 +120,7 @@ watch(refreshTick, () => {
             <h3>{{ p.name }}</h3>
             <span class="pct">{{ p.progress }}%</span>
           </div>
-          <div class="bar"><i :style="{ width: p.progress + '%', background: p.color || undefined }" /></div>
+          <ProgressSegments :done="p.doneCount" :total="p.taskCount - p.canceledCount" :color="p.color" />
           <p>{{ p.doneCount }}/{{ p.taskCount - p.canceledCount }} 已完成 · {{ p.doingCount }} 个进行中</p>
         </div>
       </div>

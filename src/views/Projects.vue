@@ -11,6 +11,7 @@ import {
   NColorPicker, useMessage, useDialog
 } from 'naive-ui'
 import PageHead from '@/components/PageHead.vue'
+import ProgressSegments from '@/components/ProgressSegments.vue'
 import AppTabs from '@/components/ui/AppTabs.vue'
 import type { TabItem } from '@/components/ui/types'
 import TaskBoard from '@/components/project/TaskBoard.vue'
@@ -731,7 +732,7 @@ const subtitle = computed(() => {
             <span :class="{ late: p.overdueCount }">{{ p.archivedAt ? '只读' : dueShort(p) }}</span>
           </div>
           <div class="proj-prog">
-            <span class="proj-track"><i :style="{ width: p.progress + '%' }" /></span>
+            <ProgressSegments :done="p.doneCount" :total="p.taskCount - p.canceledCount" :color="p.color" class="proj-segs" />
             <span class="proj-pct">{{ p.progress }}%</span>
           </div>
           <div class="proj-item-foot">

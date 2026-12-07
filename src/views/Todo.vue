@@ -26,11 +26,11 @@ const router = useRouter()
 const message = useMessage()
 const dialog = useDialog()
 
-type SmartFilter = '今天' | '本周' | '已完成'
+type SmartFilter = '今天' | '本周' | '未完成'
 // 默认选中「今天」，与原型一致；收件箱选项已去掉
 const smart = ref<SmartFilter | null>('今天')
 const activeListId = ref<string | null>(null)
-const filter = ref<'全部' | '未完成' | '重要' | '紧急' | '有截止时间'>('全部')
+const filter = ref<'全部' | '未完成' | '重要' | '紧急' | '有截止时间' | '已完成'>('全部')
 /** 列表 / 四象限 两个视图，数据源同为 visible（智能清单 + 清单 + 筛选三层叠加） */
 const view = ref<'list' | 'quad'>('list')
 const selectedId = ref<string | null>(null)
@@ -86,7 +86,7 @@ const remindOptions = [
   { label: '提前 1 小时', value: '60' }
 ]
 const listOptions = computed(() => store.todoLists.map((l) => ({ label: l.name, value: l.id })))
-const filters: Array<'全部' | '未完成' | '重要' | '紧急' | '有截止时间'> = ['全部', '未完成', '重要', '紧急', '有截止时间']
+const filters: Array<'全部' | '未完成' | '重要' | '紧急' | '有截止时间' | '已完成'> = ['全部', '未完成', '重要', '紧急', '有截止时间', '已完成']
 const filterOpen = ref(false)
 
 /** 快捷键：N 新建任务（组合键可在设置里改） */
@@ -119,8 +119,9 @@ const visible = computed<TodoRow[]>(() => {
   if (activeListId.value) rows = rows.filter((t) => t.listId === activeListId.value)
   if (smart.value === '今天') rows = rows.filter((t) => t.dueAt !== null && t.dueAt < startOfToday() + 86400000)
   else if (smart.value === '本周') rows = rows.filter((t) => t.dueAt !== null && t.dueAt <= endOfWeek())
-  else if (smart.value === '已完成') rows = rows.filter((t) => t.status === '已完成')
+  else if (smart.value === '未完成') rows = rows.filter((t) => t.status !== '已完成')
   if (filter.value === '未完成') rows = rows.filter((t) => t.status !== '已完成')
+  else if (filter.value === '已完成') rows = rows.filter((t) => t.status === '已完成')
   if (filter.value === '重要') rows = rows.filter((t) => isImportant(t.priority))
   if (filter.value === '紧急') rows = rows.filter((t) => isUrgent(t.priority))
   if (filter.value === '有截止时间') rows = rows.filter((t) => t.dueAt !== null)
@@ -166,8 +167,8 @@ const groups = computed(() => {
 // 同样生效：选了智能清单就按那份日期范围收窄，和列表视图口径一致。
 const quadBase = computed<TodoRow[]>(() => {
   let rows = store.todos
-  if (smart.value === '已完成') rows = rows.filter((t) => t.status === '已完成')
-  else rows = rows.filter((t) => t.status !== '已完成')
+  // 智能清单已无「已完成」档：四象限恒为未完成口径
+  rows = rows.filter((t) => t.status !== '已完成')
   if (smart.value === '今天') rows = rows.filter((t) => t.dueAt !== null && t.dueAt < startOfToday() + 86400000)
   else if (smart.value === '本周') rows = rows.filter((t) => t.dueAt !== null && t.dueAt <= endOfWeek())
   if (activeListId.value) rows = rows.filter((t) => t.listId === activeListId.value)
@@ -250,6 +251,7 @@ async function setQuadrantFlag(t: TodoRow, which: 'important' | 'urgent', on: bo
 const selected = computed(() => store.todos.find((t) => t.id === selectedId.value) ?? null)
 const todayCount = computed(() => store.todos.filter((t) => t.status !== '已完成' && t.dueAt !== null && t.dueAt < startOfToday() + 86400000).length)
 const doneCount = computed(() => store.todos.filter((t) => t.status === '已完成').length)
+const notDoneCount = computed(() => store.todos.filter((t) => t.status !== '已完成').length)
 const overdueCount = computed(() => store.todos.filter((t) => t.status !== '已完成' && t.dueAt !== null && t.dueAt < now()).length)
 const allCount = computed(() => store.todos.length)
 const weekCount = computed(() => store.todos.filter((t) => t.status !== '已完成' && t.dueAt !== null && t.dueAt <= endOfWeek()).length)
@@ -257,7 +259,7 @@ const smartItems = computed<TabItem[]>(() => [
   { key: '全部', label: '全部', count: allCount.value },
   { key: '今天', label: '今天', count: todayCount.value },
   { key: '本周', label: '即将到期', count: weekCount.value },
-  { key: '已完成', label: '已完成', count: doneCount.value }
+  { key: '未完成', label: '未完成', count: notDoneCount.value }
 ])
 function listCount(id: string) {
   return store.todos.filter((t) => t.listId === id && t.status !== '已完成').length
