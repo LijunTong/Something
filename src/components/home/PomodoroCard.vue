@@ -104,11 +104,25 @@ async function resume() {
   }
 }
 
-function tick() {
-  const st = state.value
-  if (!st || st.phase !== 'running') return
-  remain.value = Math.max(0, remain.value - 1)
-  if (remain.value === 0) { void load() }
+/** 每秒向主进程要一次状态（服务端 tick 按墙钟判定结束，幂等）：
+ *  之前只在卡片里本地减秒，页面/主进程完成会话或改状态时卡片不跟随，
+ *  按钮与剩余时间会一直停在旧阶段。 */
+async function tick() {
+  if (!hasBridge()) return
+  try {
+    const next = await call(() => bridge().pomodoro.tick(), null as unknown as PomodoroState)
+    if (next) {
+      const prevPhase = state.value?.phase
+      if (next.phase !== prevPhase || next.remainSec !== remain.value) {
+        state.value = next
+        remain.value = next.remainSec
+        // 阶段推进（专注结束/休息开始）伴随统计变化，顺带刷新一次
+        if (next.phase !== prevPhase) void load()
+      }
+    }
+  } catch (e) {
+    log.exception('home.pomodoro.tick', e)
+  }
 }
 
 /** 时长设置：入口在卡片菜单里，弹窗内改专注/休息分钟数与每日目标，保存即写配置 */
