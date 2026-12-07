@@ -16,6 +16,7 @@
       --boot-text: #1a1a17;
       --boot-skel: #e8e5dd;
       --boot-accent: #8a5a12;
+      --radius-card: 2px;
     }
     html { color-scheme: light; }
     html, body { margin: 0; height: 100%; background: #f3f1ea; }
@@ -26,42 +27,43 @@
       --boot-text: #e6e3dc;
       --boot-skel: #22262c;
       --boot-accent: #d2a24c;
+      --radius-card: 2px;
     }
     html[data-theme="dark"], html[data-theme="dark"] body { background: #111317; }
 
-    /* 与 app.css 的 .app-shell 同栅格（方向 C：无侧栏、42px 顶栏） */
+    /* 骨架形状 = 首页真实版式（顶栏 + 刊头 + 仪表板 3+4 单元格 + 底栏状态），不再是通用卡片栅格 */
     #boot {
       position: fixed; inset: 0; z-index: 9;
-      display: grid; grid-template-columns: minmax(0, 1fr);
+      display: flex; flex-direction: column;
       font: 15px/1.6 "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif;
       user-select: none;
     }
-    #boot .side { display: none; }
-    #boot .side::before { content: ""; position: absolute; right: 0; top: 0; bottom: 0; width: 1px; background: var(--boot-border); }
-    #boot .brand {
-      display: flex; align-items: center; gap: 9px; height: 60px; padding: 0 16px; margin-bottom: 10px;
-      border-bottom: 1px solid var(--boot-border); color: var(--boot-text); font-weight: 650;
-    }
-    /* 品牌标占位：与 .brand-mark 同尺寸（34px），真标接上时不发生位移 */
-    #boot .mark { width: 34px; height: 34px; border-radius: 8px; background: var(--boot-accent); opacity: .16; }
-    #boot .nav { display: flex; flex-direction: column; gap: 2px; padding: 0 8px; }
-    #boot .row { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 10px; }
-    #boot .dot { width: 17px; height: 17px; border-radius: 4px; }
-    #boot .bar { height: 11px; border-radius: 4px; }
-    #boot .dot, #boot .bar { background: var(--boot-skel); animation: boot-pulse 1.5s ease-in-out infinite; }
-    #boot .main { display: flex; flex-direction: column; min-width: 0; }
     #boot .top {
-      display: flex; align-items: center; justify-content: flex-end; gap: 10px;
-      height: 42px; padding: 0 12px; background: var(--boot-surface); border-bottom: 1px solid var(--boot-border);
+      display: flex; align-items: center; gap: 6px; flex: none;
+      height: 42px; padding: 0 8px 0 13px; background: var(--boot-surface); border-bottom: 1px solid var(--boot-border);
     }
-    #boot .sq { width: 22px; height: 22px; border-radius: 3px; background: var(--boot-skel); animation: boot-pulse 1.5s ease-in-out infinite; }
-    #boot .content { padding: 12px 20px 22px; }
-    #boot .head { display: flex; flex-direction: column; gap: 9px; margin-bottom: 12px; }
-    #boot .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
-    #boot .card {
-      display: flex; flex-direction: column; gap: 9px; padding: 14px;
-      border: 1px solid var(--boot-border); border-radius: 4px; background: var(--boot-surface);
-    }
+    #boot .brand { display: flex; align-items: center; gap: 8px; margin-right: 10px; }
+    #boot .mark { width: 22px; height: 22px; border-radius: 6px; background: var(--boot-accent); opacity: .2; }
+    #boot .brand .bar { width: 46px; height: 11px; }
+    #boot .pill { width: 40px; height: 10px; border-radius: 3px; }
+    #boot .pill.on { background: var(--boot-accent); opacity: .35; }
+    #boot .sq { width: 22px; height: 22px; border-radius: 3px; }
+    #boot .dot, #boot .bar, #boot .pill, #boot .sq, #boot .strip { background: var(--boot-skel); animation: boot-pulse 1.5s ease-in-out infinite; }
+    #boot .content { flex: 1; min-height: 0; padding: 14px 20px 12px; display: flex; flex-direction: column; gap: 12px; }
+    #boot .mast { display: flex; align-items: flex-end; gap: 14px; flex: none; }
+    #boot .clock { width: 96px; height: 40px; border-radius: 4px; }
+    #boot .mast .lines { display: flex; flex-direction: column; gap: 7px; padding-bottom: 3px; }
+    #boot .wx { margin-left: auto; display: flex; gap: 16px; padding-bottom: 3px; }
+    #boot .wx i { display: block; width: 34px; height: 8px; border-radius: 3px; }
+    #boot .board { flex: 1; min-height: 0; border: 1px solid var(--boot-border); border-radius: var(--radius-card); background: var(--boot-surface); display: grid; grid-template-rows: minmax(0, 1fr) 190px 24px; overflow: hidden; }
+    #boot .r1 { display: grid; grid-template-columns: 5.2fr 4fr 2.8fr; border-bottom: 1px solid var(--boot-border); }
+    #boot .r2 { display: grid; grid-template-columns: repeat(4, 1fr); border-bottom: 1px solid var(--boot-border); }
+    #boot .cell { display: flex; flex-direction: column; min-width: 0; }
+    #boot .cell + .cell { border-left: 1px solid var(--boot-border); }
+    #boot .strip { height: 27px; flex: none; opacity: .8; }
+    #boot .cell .body { flex: 1; padding: 12px 14px; display: flex; flex-direction: column; gap: 9px; }
+    #boot .status { display: flex; align-items: center; justify-content: space-between; padding: 0 14px; }
+    #boot .status i { display: block; width: 120px; height: 8px; border-radius: 3px; background: var(--boot-skel); animation: boot-pulse 1.5s ease-in-out infinite; }
     @keyframes boot-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
   </style>
   <script>
@@ -79,33 +81,34 @@
 <body>
   <div id="app"></div>
   <div id="boot" role="status" aria-label="正在准备本地数据">
-    <div class="side">
-      <div class="brand"><span class="mark"></span>几件事</div>
-      <div class="nav">
-        <div class="row"><span class="dot"></span><span class="bar" style="width: 62%"></span></div>
-        <div class="row"><span class="dot"></span><span class="bar" style="width: 52%"></span></div>
-        <div class="row"><span class="dot"></span><span class="bar" style="width: 58%"></span></div>
-        <div class="row"><span class="dot"></span><span class="bar" style="width: 46%"></span></div>
-        <div class="row"><span class="dot"></span><span class="bar" style="width: 62%"></span></div>
-        <div class="row"><span class="dot"></span><span class="bar" style="width: 50%"></span></div>
-        <div class="row"><span class="dot"></span><span class="bar" style="width: 56%"></span></div>
-        <div class="row"><span class="dot"></span><span class="bar" style="width: 44%"></span></div>
-      </div>
+    <div class="top">
+      <span class="brand"><span class="mark"></span><span class="bar"></span></span>
+      <span class="pill on"></span><span class="pill"></span><span class="pill"></span><span class="pill"></span><span class="pill"></span><span class="pill"></span><span class="pill"></span>
+      <span style="flex:1"></span>
+      <span class="sq"></span><span class="sq"></span><span class="sq"></span>
     </div>
-    <div class="main">
-      <div class="top"><span class="sq"></span><span class="sq"></span><span class="sq"></span><span class="sq"></span></div>
-      <div class="content">
-        <div class="head"><span class="bar" style="width: 152px; height: 22px"></span><span class="bar" style="width: 236px"></span></div>
-        <div class="grid">
-          <div class="card"><span class="bar" style="width: 44%; height: 13px"></span><span class="bar" style="width: 78%"></span><span class="bar" style="width: 58%"></span><span class="bar" style="width: 68%"></span></div>
-          <div class="card"><span class="bar" style="width: 44%; height: 13px"></span><span class="bar" style="width: 64%"></span><span class="bar" style="width: 72%"></span><span class="bar" style="width: 46%"></span></div>
-          <div class="card"><span class="bar" style="width: 44%; height: 13px"></span><span class="bar" style="width: 78%"></span><span class="bar" style="width: 58%"></span><span class="bar" style="width: 68%"></span></div>
-          <div class="card"><span class="bar" style="width: 44%; height: 13px"></span><span class="bar" style="width: 64%"></span><span class="bar" style="width: 72%"></span><span class="bar" style="width: 46%"></span></div>
-          <div class="card"><span class="bar" style="width: 44%; height: 13px"></span><span class="bar" style="width: 78%"></span><span class="bar" style="width: 58%"></span><span class="bar" style="width: 68%"></span></div>
-          <div class="card"><span class="bar" style="width: 44%; height: 13px"></span><span class="bar" style="width: 64%"></span><span class="bar" style="width: 72%"></span><span class="bar" style="width: 46%"></span></div>
+    <div class="content">
+      <div class="mast">
+        <span class="clock"></span>
+        <span class="lines"><span class="bar" style="width: 132px; height: 9px"></span><span class="bar" style="width: 88px; height: 14px"></span></span>
+        <span class="wx"><i></i><i></i><i></i><i></i></span>
+      </div>
+      <div class="board">
+        <div class="r1">
+          <div class="cell"><span class="strip"></span><div class="body"><span class="bar" style="width: 62%"></span><span class="bar" style="width: 84%"></span><span class="bar" style="width: 71%"></span><span class="bar" style="width: 45%"></span></div></div>
+          <div class="cell"><span class="strip"></span><div class="body"><span class="bar" style="width: 52%"></span><span class="bar" style="width: 74%"></span><span class="bar" style="width: 63%"></span></div></div>
+          <div class="cell"><span class="strip"></span><div class="body"><span class="bar" style="width: 56%"></span><span class="bar" style="width: 40px; height: 26px"></span><span class="bar" style="width: 68%"></span></div></div>
         </div>
+        <div class="r2">
+          <div class="cell"><span class="strip"></span><div class="body"><span class="bar" style="width: 58%"></span><span class="bar" style="width: 76%"></span><span class="bar" style="width: 49%"></span></div></div>
+          <div class="cell"><span class="strip"></span><div class="body"><span class="bar" style="width: 48%"></span><span class="bar" style="width: 70%"></span></div></div>
+          <div class="cell"><span class="strip"></span><div class="body"><span class="bar" style="width: 61%"></span><span class="bar" style="width: 55%"></span></div></div>
+          <div class="cell"><span class="strip"></span><div class="body"><span class="bar" style="width: 50%"></span><span class="bar" style="width: 66%"></span></div></div>
+        </div>
+        <div class="status"><i></i><i style="width: 90px"></i></div>
       </div>
     </div>
+  </div>
   </div>
   <script>
     // 骨架的 DOM 已经解析完（这段脚本就在 #boot 之后），等它真的画进合成器再让窗口露面：
