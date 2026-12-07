@@ -884,3 +884,4 @@
 | 2026-12-06 | 按确认更新：设置改 8 tab（快捷键/Agent 独立）、信息流/邮件改全尺寸抽屉、首页隐藏保留空槽、报告 KPI 前端聚合 |
 | 2026-12-06 | 视觉方向改为「C 深色仪表」：石墨 + 琥珀、共享边框仪表格、等宽数字。第 2 节色彩表以 `design/directions/dark.css` 与 `src/App.vue` 的 `graphitePalette()` 为准；第 7 节页面结构保留，外观统一按 C。首页改为两条横排 + 底栏状态（`design/directions/dark.html`）。 |
 | 2026-12-06 | 统一控件与字号铺开：待办/项目/日程/报告/设置 = AppTabs line；通知/天气/项目状态 = AppTabs pill；长列表筛选 = AppSelect；信息流/邮件/待办左栏 = side-nav；邮件/天气低频操作收进「更多」。中档字号调整为正文 15 / 次要 14 / 元信息 13 / 控件 14。 |
+| 2026-12-07 | 视觉方向定稿 **D「现代工具」** 并全量施工（15 任务 + 终审回归全绿）；同日用户实机对比后决定**改回 C「深色仪表」**：分支回到基线 `3d3e5b5`（C 落地 + 统一控件 + 字号基线），D 全量工作存档于 `archive/dev-d-redesign` 分支；方向无关缺陷修复（挂件路由守卫）已移植回 C 线。第 2 节色彩与外观基准以 `design/directions/dark.css` / `src/App.vue`（graphitePalette）为准；AGENTS.md §5 沿用 C 基准值。 |
