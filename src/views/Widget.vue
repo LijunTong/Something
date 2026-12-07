@@ -378,12 +378,16 @@ let unsubscribe: (() => void) | null = null
 
 onMounted(() => {
   document.documentElement.classList.add('is-widget')
-  // 卡片里的 router.push 一律转给主窗口：挂件窗口只显示这一张卡
-  removeGuard = router.beforeEach((to) => {
-    if (to.name === 'widget') return true
-    void openInApp(to.fullPath)
-    return false
-  })
+  // 卡片里的 router.push 一律转给主窗口：挂件窗口只显示这一张卡。
+  // 守卫只装在真挂件窗口（widget.rs 拉起时 hash 带 surface=widget）；
+  // 主窗口调试性访问 /widget/:card 时不装——否则它会拦死主窗口之后的一切导航。
+  if (String(route.query.surface || '') === 'widget') {
+    removeGuard = router.beforeEach((to) => {
+      if (to.name === 'widget') return true
+      void openInApp(to.fullPath)
+      return false
+    })
+  }
   void (async () => {
     await reload()
     const b = await call(
