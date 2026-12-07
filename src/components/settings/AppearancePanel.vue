@@ -21,7 +21,9 @@ const customInk = computed(() => {
   return (r * 299 + g * 587 + b * 114) / 1000 > 150 ? '#111827' : '#fff'
 })
 
-const ACCENTS = ['#141414', '#2563eb', '#7c3aed', '#0f766e', '#db2777', '#0ea5e9']
+// 石墨主题的强调色候选：与深底/mono 数字同气质，深色画布上对比 ≥3:1。
+// 琥珀为默认（即原型 d-home 的主色）；#141414 墨黑保留为无彩选项。
+const ACCENTS = ['#d2a24c', '#35c44d', '#4ea1ff', '#d47a6b', '#7fa98b', '#8a7ff0', '#141414']
 const THEMES: Array<AppearanceSetting['theme']> = ['浅色', '深色', '跟随系统']
 const FONTS: Array<AppearanceSetting['font']> = ['小', '中', '大']
 

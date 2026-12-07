@@ -69,14 +69,16 @@
   --font: "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Hiragino Sans GB", system-ui, -apple-system, sans-serif;
   /* 字号令牌以「中」档为基准，App.vue 会按设置里的 小/中/大 等比缩放
      中档基准（2026-12-06 可读性调整）：正文 15、次要 14、元信息 13、控件 14 */
-  --fs-11: 13px;
-  --fs-12: 14px;
-  --fs-13: 15px;
-  --fs-14: 16px;
-  --fs-control: 14px;
-  --fs-title: 24px;
-  --fs-page: 30px;
-  --fs-hero: 48px;
+  --fs-11: 12px;
+  --fs-12: 13px;
+  --fs-13: 14px;
+  --fs-14: 15px;
+  --fs-control: 13px;
+  --fs-title: 22px;
+  --fs-page: 28px;
+  --fs-hero: 44px;
   --tr: 150ms cubic-bezier(.2,.8,.2,1);
+  /* 模块页左栏统一宽度：信息流 / 邮件 / 待办 / 日程的清单·分组导航同宽 */
+  --rail-w: 248px;
 }
 

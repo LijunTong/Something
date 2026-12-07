@@ -5,7 +5,7 @@
 .mail-layout {
   display: grid;
   /* 两栏：账户与文件夹 / 邮件列表；阅读器改为点开后的右侧抽屉 */
-  grid-template-columns: 200px minmax(0, 1fr);
+  grid-template-columns: var(--rail-w) minmax(0, 1fr);
   gap: 16px;
   align-items: start;
 }
@@ -99,7 +99,7 @@
 }
 
 /* 无卡片版式：文件夹与列表用发丝线分开，阅读仍走右侧抽屉 */
-.mail-layout { grid-template-columns: 200px minmax(0, 1fr); gap: 40px; }
+.mail-layout { grid-template-columns: var(--rail-w) minmax(0, 1fr); gap: 40px; }
 .ml-side { padding: 4px 24px 0 0; border-right: 1px solid var(--border); min-height: calc(100vh - 250px); }
 .ml-list { padding: 0; }
 .ml-items { max-height: calc(100vh - 270px); }

@@ -1,7 +1,7 @@
 /* 日程页样式：布局走本文件；颜色/圆角等外观一律取 src/App.vue palette() 注入的 --* 变量（AGENTS.md 2.3） */
 
-/* 月视图：左侧日历 + 右侧侧栏（用 areas 固定两列，避免子元素宽度反向撑破栅格） */
-.sc-month-layout { display: grid; grid-template-columns: minmax(0,1fr) 288px; grid-template-areas: 'main side'; gap: 16px; align-items: start; }
+/* 月视图：左侧清单/分组导航（与其他模块页同一左栏宽度）+ 右侧日历 */
+.sc-month-layout { display: grid; grid-template-columns: var(--rail-w) minmax(0,1fr); grid-template-areas: 'side main'; gap: 16px; align-items: start; }
 .sc-month-main { grid-area: main; min-width: 0; max-width: 100%; overflow: hidden; padding: 14px 14px 12px; }
 .sc-month-side { grid-area: side; display: flex; flex-direction: column; gap: 16px; }
 

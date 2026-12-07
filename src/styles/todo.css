@@ -1,9 +1,9 @@
 /* 待办页布局：仅布局属性，外观走 src/theme/naive.ts */
-/* 主列 + 右侧清单栏（不再用左栏）：与模块页「内容在左、详情/摘要抽屉在右」一致 */
-.td-layout { display: grid; grid-template-columns: minmax(0, 1fr) 336px; gap: 40px; align-items: start; }
+/* 左栏清单导航 + 主列：与信息流/邮件/日程同一套左栏宽度（--rail-w） */
+.td-layout { display: grid; grid-template-columns: var(--rail-w) minmax(0, 1fr); gap: 40px; align-items: start; }
 
 /* 左栏清单导航 */
-.td-side { display: flex; flex-direction: column; gap: 2px; padding: 6px 0 0; position: sticky; top: 16px; grid-column: 2; grid-row: 1; }
+.td-side { display: flex; flex-direction: column; gap: 2px; padding: 6px 0 0; position: sticky; top: 16px; grid-column: 1; grid-row: 1; }
 /* 右侧摘要块：只画分隔线，颜色走主题变量 */
 .td-rail-block { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border); }
 .td-rail-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; color: var(--muted); font-size: var(--fs-11); }
@@ -23,7 +23,7 @@
 .lm-add { display: flex; gap: 8px; margin-top: 12px; }
 
 /* 中栏 */
-.td-mid { padding: 0; min-width: 0; grid-column: 1; grid-row: 1; }
+.td-mid { padding: 0; min-width: 0; grid-column: 2; grid-row: 1; }
 .td-viewbar { display: flex; align-items: center; gap: 10px; padding: 0 0 12px; }
 .td-view-label { color: var(--muted); font-size: var(--fs-11); }
 .td-quick { display: flex; gap: 8px; padding: 0 0 12px; }

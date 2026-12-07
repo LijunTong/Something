@@ -1,5 +1,5 @@
 /* 信息流页样式：只写布局；阅读器正文排版属产品独占视觉，字号统一走变量 */
-.fd-layout { display: grid; grid-template-columns: 288px minmax(0,1fr); gap: 16px; align-items: start; }
+.fd-layout { display: grid; grid-template-columns: var(--rail-w) minmax(0,1fr); gap: 16px; align-items: start; }
 .fd-side { display: flex; flex-direction: column; padding: 12px; }
 /* 左栏导航统一走 side-nav.css（与待办/邮件同形），这里只留「分类管理」入口的排布 */
 .fd-group-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -70,11 +70,11 @@
 .fd-edit { display: flex; flex-direction: column; gap: 8px; width: 100%; }
 .fd-edit-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .fd-edit-foot { display: flex; justify-content: flex-end; gap: 6px; }
-@media (max-width: 1180px) { .fd-layout { grid-template-columns: 240px minmax(0,1fr); } }
+@media (max-width: 1180px) { .fd-layout { grid-template-columns: var(--rail-w) minmax(0,1fr); } }
 /* 无卡片版式：分类列与文章列用发丝线分开，阅读器仍为右侧抽屉 */
-.fd-layout { grid-template-columns: 248px minmax(0, 1fr); gap: 36px; }
+.fd-layout { grid-template-columns: var(--rail-w) minmax(0, 1fr); gap: 36px; }
 .fd-side { padding: 0 24px 0 0; border-right: 1px solid var(--border); min-height: calc(100vh - 250px); }
 .fd-list { padding: 0; }
 .fd-items { max-height: calc(100vh - 250px); }
-@media (max-width: 1180px) { .fd-layout { grid-template-columns: 220px minmax(0, 1fr); gap: 24px; } }
+@media (max-width: 1180px) { .fd-layout { grid-template-columns: var(--rail-w) minmax(0, 1fr); gap: 24px; } }
 @media (max-width: 900px) { .fd-layout { grid-template-columns: minmax(0, 1fr); } .fd-side { border-right: 0; padding-right: 0; min-height: 0; } }
