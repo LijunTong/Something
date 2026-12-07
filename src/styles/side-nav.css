@@ -74,3 +74,6 @@
   flex: 0 0 8px;
   border-radius: 999px;
 }
+
+/* 日历分组行尾的「已显示」对勾：与计数同位、同淡色 */
+.side-nav-check { width: 14px; height: 14px; flex: 0 0 auto; color: var(--muted-2); }

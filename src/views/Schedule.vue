@@ -648,7 +648,52 @@ useRefreshOnActivate(() => load())
       </div>
     </n-alert>
 
-    <section v-if="viewMode === 'week'" class="sc-week-wrap">
+    <!-- 左栏（周/月共用）：日历分组筛选 + 当日日程，宽度与信息流/邮件/待办一致 -->
+    <div class="sc-view-layout">
+      <aside class="sc-month-side">
+        <div class="card" style="padding:12px">
+          <div class="card-head" style="margin-bottom:8px;justify-content:space-between">
+            <div class="card-title">我的日历</div>
+            <n-button text size="tiny" @click="showCalManage = true">分组管理</n-button>
+          </div>
+          <!-- 与待办「我的清单」同构：side-nav 行，选中(=勾选显示)态主色反白，点行切换显隐 -->
+          <a
+            v-for="c in calendars"
+            :key="c.id"
+            class="side-nav"
+            :class="{ on: c.visible }"
+            href="#"
+            :aria-label="(c.visible ? '显示' : '隐藏') + c.name"
+            @click.prevent="toggleCal(c)"
+          >
+            <span class="side-nav-dot" :style="{ background: c.color }"></span>
+            <span class="side-nav-label">{{ c.name }}</span>
+            <svg v-if="c.visible" class="side-nav-check" viewBox="0 0 24 24"><use href="#i-check" /></svg>
+          </a>
+        </div>
+
+        <div class="card" style="padding:12px">
+          <div class="card-head" style="margin-bottom:8px"><div class="card-title">当日日程</div><n-tag size="tiny">{{ dayList.length }}</n-tag></div>
+          <div
+            v-for="e in dayList"
+            :key="e.id"
+            class="sc-side-row"
+            :class="{ 'focus-flash': isFocused(e) }"
+            :data-focus-id="e.id"
+            :data-focus-at="String(e.instanceAt ?? e.startAt)"
+            @click="openEvent(e)"
+          >
+            <span class="dotc" :style="{ background: e.calendarColor || 'var(--primary)', marginTop: '6px' }"></span>
+            <div style="flex:1;min-width:0">
+              <div style="font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ e.title }}</div>
+              <div style="font-size:11px;color:var(--muted)">{{ fmtRange(e) }}{{ e.place ? ' · ' + e.place : '' }}</div>
+            </div>
+          </div>
+          <n-empty v-if="!dayList.length" size="small" description="当日暂无日程" style="padding:16px 0" />
+        </div>
+      </aside>
+
+      <section v-if="viewMode === 'week'" class="sc-week-wrap">
       <section class="sc-week" aria-label="本周">
         <button
           v-for="d in weekDays"
@@ -699,8 +744,7 @@ useRefreshOnActivate(() => load())
       <div class="sc-tl-foot"><span>双击空白处新建日程</span><span>{{ dayDurationText }}</span></div>
     </section>
 
-    <div v-else class="sc-month-layout">
-      <section class="card sc-month-main">
+      <section v-else class="card sc-month-main">
         <!--
           月视图自写 7 列网格（AGENTS.md 1.1.1 降级第 4 级）：n-calendar 的周名只渲染在
           第一行 7 个单元格内部（Calendar.mjs:280），主题键里没有「非本月 / 今日」的文字色
@@ -748,39 +792,7 @@ useRefreshOnActivate(() => load())
         </div>
       </section>
 
-      <aside class="sc-month-side">
-        <div class="card" style="padding:14px">
-          <div class="card-head" style="margin-bottom:8px;justify-content:space-between">
-            <div class="card-title">我的日历</div>
-            <n-button text size="tiny" @click="showCalManage = true">分组管理</n-button>
-          </div>
-          <label v-for="c in calendars" :key="c.id" class="cal-check" style="display:flex;align-items:center;gap:8px;min-height:28px">
-            <n-checkbox :checked="c.visible" @update:checked="toggleCal(c)" />
-            <span class="dotc" :style="{ background: c.color }"></span>
-            <span style="font-size:13px">{{ c.name }}</span>
-          </label>
-        </div>
-
-        <div class="card" style="padding:14px">
-          <div class="card-head" style="margin-bottom:8px"><div class="card-title">当日日程</div><n-tag size="tiny">{{ dayList.length }}</n-tag></div>
-          <div
-            v-for="e in dayList"
-            :key="e.id"
-            class="sc-side-row"
-            :class="{ 'focus-flash': isFocused(e) }"
-            :data-focus-id="e.id"
-            :data-focus-at="String(e.instanceAt ?? e.startAt)"
-            @click="openEvent(e)"
-          >
-            <span class="dotc" :style="{ background: e.calendarColor || 'var(--primary)', marginTop: '6px' }"></span>
-            <div style="flex:1;min-width:0">
-              <div style="font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ e.title }}</div>
-              <div style="font-size:11px;color:var(--muted)">{{ fmtRange(e) }}{{ e.place ? ' · ' + e.place : '' }}</div>
-            </div>
-          </div>
-          <n-empty v-if="!dayList.length" size="small" description="当日暂无日程" style="padding:16px 0" />
-        </div>
-      </aside>
+      
     </div>
 
     <n-drawer v-model:show="showDrawer" class="sc-drawer" :width="424" :mask="false" placement="right" :style="{ top: 'var(--topbar-h)', height: 'calc(100vh - var(--topbar-h))' }">
