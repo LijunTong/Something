@@ -208,7 +208,8 @@ onBeforeUnmount(() => { if (timer) clearInterval(timer) })
         <i v-for="i in goal" :key="i" :class="{ on: i <= doneCount }" />
       </div>
       <div class="task hc-row-link" role="button" tabindex="0" :title="'当前绑定任务：' + (boundTask?.title || '未绑定任务')" @click="router.push('/pomodoro')" @keydown.enter="router.push('/pomodoro')">
-        <div class="task-line"><span class="lab">当前任务</span><b>{{ boundTask?.title || '未绑定任务' }}</b><button v-if="!boundTask" class="bind-tip" type="button" @click.stop="router.push('/pomodoro')">绑定</button></div>
+        <b v-if="boundTask" :title="boundTask.title">{{ boundTask.title }}</b>
+        <a v-else class="bind-link" href="#" :title="'去番茄钟页绑定任务'" @click.prevent="router.push('/pomodoro')">未绑定任务</a>
       </div>
       <button class="act" type="button" @click="primaryAction">
         <svg class="i" viewBox="0 0 24 24"><use :href="state?.phase === 'running' ? '#i-pause' : '#i-play'" /></svg>
