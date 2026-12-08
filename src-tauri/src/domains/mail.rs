@@ -328,12 +328,15 @@ fn to_todo_info(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
 }
 
 /// 侧栏角标用的未读计数：只返回数字，不把 body_html / body_text 这类正文通过 IPC 拉一遍。
-/// 口径与托盘 counts() 一致：只数启用账户。
+/// 口径与托盘 counts()、首页邮件卡一致：只数**启用账户的收件箱**（kind = 'inbox'）。
+/// 已发送/草稿/垃圾箱里的 read = 0 不算未读邮件——别的设备发出的邮件同步进「已发送」常是未读，
+/// 若按全表 read = 0 数，托盘会比首页卡片多出几封，两个数字永远对不上。
 fn unread_count(conn: &Connection) -> Result<Value, ApiError> {
     Ok(json!(db::scalar_i64(
         conn,
-        "SELECT COUNT(*) FROM mail WHERE read = 0 \
-         AND account_id IN (SELECT id FROM mail_account WHERE enabled = 1)",
+        "SELECT COUNT(*) FROM mail m JOIN mail_folder fo ON fo.id = m.folder_id \
+         WHERE m.read = 0 AND fo.kind = 'inbox' \
+         AND m.account_id IN (SELECT id FROM mail_account WHERE enabled = 1)",
         &[],
     )?))
 }

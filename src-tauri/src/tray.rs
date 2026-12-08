@@ -111,14 +111,17 @@ fn scalar(conn: &Connection, sql: &str, args: &[serde_json::Value]) -> i64 {
 }
 
 /// 通知未读数走 unified 视图（200 行真实通知 + 多条派生 SQL），而托盘每秒刷新一次。
-/// 这里缓存 30 秒：侧栏角标仍走 IPC 实时计算，托盘最多滞后半分钟。
-static NOTICE_CACHE: std::sync::Mutex<Option<(std::time::Instant, i64)>> =
+/// 这里缓存 30 秒：侧栏角标仍走 IPC 实时计算。
+/// 缓存额外记下写入序号：库里刚有写操作（标记已读、新通知进来）时立刻作废，
+/// 否则用户点完「全部已读」，托盘还会显示旧的未读数，和首页卡片对不上。
+static NOTICE_CACHE: std::sync::Mutex<Option<(u64, std::time::Instant, i64)>> =
     std::sync::Mutex::new(None);
 
 fn notice_count(conn: &Connection) -> i64 {
+    let seq = crate::db::write_seq();
     if let Ok(guard) = NOTICE_CACHE.lock() {
-        if let Some((at, n)) = *guard {
-            if at.elapsed() < std::time::Duration::from_secs(30) {
+        if let Some((cached_seq, at, n)) = *guard {
+            if cached_seq == seq && at.elapsed() < std::time::Duration::from_secs(30) {
                 return n;
             }
         }
@@ -130,7 +133,7 @@ fn notice_count(conn: &Connection) -> i64 {
         .map(|v| v.get("unread").and_then(|n| n.as_i64()).unwrap_or(0))
         .unwrap_or(0);
     if let Ok(mut guard) = NOTICE_CACHE.lock() {
-        *guard = Some((std::time::Instant::now(), n));
+        *guard = Some((seq, std::time::Instant::now(), n));
     }
     n
 }
@@ -173,11 +176,14 @@ pub fn counts(conn: &Connection) -> Counts {
     .unwrap_or(0);
     c.notice = notice_count(conn);
     c.feed = scalar(conn, "SELECT COUNT(*) FROM feed_item WHERE read = 0", &[]);
-    // 与侧栏「邮件」角标同口径：只数启用账户，已禁用账户的未读不能算进来。
+    // 与首页邮件卡、侧栏「邮件」角标同口径：只数启用账户的**收件箱**未读。
+    // 已发送/草稿/垃圾箱里的 read = 0 不算——别的设备发出的邮件同步进来常是未读，
+    // 按全表 read = 0 数会让托盘多出几封，和首页卡片对不上。
     c.mail = scalar(
         conn,
-        "SELECT COUNT(*) FROM mail WHERE read = 0 \
-         AND account_id IN (SELECT id FROM mail_account WHERE enabled = 1)",
+        "SELECT COUNT(*) FROM mail m JOIN mail_folder fo ON fo.id = m.folder_id \
+         WHERE m.read = 0 AND fo.kind = 'inbox' \
+         AND m.account_id IN (SELECT id FROM mail_account WHERE enabled = 1)",
         &[],
     );
     if let Ok(Some(row)) = crate::db::query_one(

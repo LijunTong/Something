@@ -26,8 +26,10 @@ function asRows(v: unknown): NotificationItem[] {
   return Array.isArray(v) ? (v as NotificationItem[]) : []
 }
 const visibleRows = useAutoRows(root, { rowPx: 38, chromePx: 54, fallback: 5 })
-const list = computed(() => asRows(items.value).slice(0, visibleRows.value))
-const unread = computed(() => asRows(items.value).filter((i) => !i.read).length)
+/** 卡片只列未读：读过的留在通知页里，首页/挂件不再占位。 */
+const unreadItems = computed(() => asRows(items.value).filter((i) => !i.read))
+const list = computed(() => unreadItems.value.slice(0, visibleRows.value))
+const unread = computed(() => unreadItems.value.length)
 
 function onMenu(key: string) {
   if (key === 'readAll') void markAll()
@@ -94,7 +96,7 @@ function dotClass(moduleName: string): string {
     </header>
 
     <n-spin :show="loading">
-      <n-empty :show-icon="false" v-if="!list.length" size="small" description="暂无新提醒" />
+      <n-empty :show-icon="false" v-if="!list.length" size="small" description="暂无未读提醒" />
       <ul v-else class="b-notice">
         <li
           v-for="n in list"
@@ -105,9 +107,9 @@ function dotClass(moduleName: string): string {
           @click="router.push({ path: '/notice', query: { focus: n.id } })"
           @keydown.enter="router.push({ path: '/notice', query: { focus: n.id } })"
         >
-          <i class="nd" :class="[dotClass(n.module), { off: n.read }]" />
+          <i class="nd" :class="dotClass(n.module)" />
           <div class="body">
-            <h3 :class="{ read: n.read }">{{ n.title }}</h3>
+            <h3>{{ n.title }}</h3>
             <p>{{ n.body || n.module }}</p>
           </div>
           <time>{{ timeText(n.at) }}</time>
