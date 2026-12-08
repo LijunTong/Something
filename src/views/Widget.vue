@@ -426,7 +426,7 @@ onBeforeUnmount(() => {
   >
     <Icons />
     <div class="widget-body">
-      <div v-if="cardOk" class="home-editorial home-instrument inst-board widget-board">
+      <div v-if="cardOk" class="home-instrument inst-board widget-board">
         <component :is="cardView(card)" />
       </div>
       <n-empty v-else description="这张卡片不认识" />
