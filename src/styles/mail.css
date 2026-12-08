@@ -18,10 +18,12 @@
 /* 左栏导航行与分组标题统一走 side-nav.css（与待办页同形），这里只留侧栏自身布局 */
 .ml-side-foot { margin-top: 10px; padding: 0 4px; }
 
-/* 工具栏与搜索 */
-.ml-tools { display: flex; align-items: center; gap: 4px; padding: 6px 4px 10px; min-height: 36px; }
+/* 工具栏与搜索：与信息流列表同形（间距、高度、搜索图标一致），外观交给 Naive 主题 */
+.ml-tools { display: flex; align-items: center; gap: 4px; padding: 2px 2px 8px; min-height: 32px; }
 .ml-spacer { flex: 1; }
-.ml-search { margin: 6px 0 10px; width: 100%; }
+.ml-search { display: flex; align-items: center; gap: 8px; padding-bottom: 8px; }
+.ml-search > :first-child { flex: 1; min-width: 0; }
+.ml-search-ico { width: 14px; height: 14px; }
 .mi { width: 15px; height: 15px; flex: none; }
 
 /* 邮件列表行 */
@@ -39,7 +41,8 @@
   padding: 9px 6px;
   cursor: pointer;
 }
-.ml-dot { width: 6px; height: 6px; margin-top: 8px; }
+/* 未读标识：主题色圆点，绝对定位到星标列与正文之间的 6px 间隙，不挤占文字宽度 */
+.ml-unread { position: absolute; left: -12px; top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%; background: var(--primary); }
 .ml-star { min-width: 24px; min-height: 24px; }
 .ml-flag { flex: none; }
 .ml-body { min-width: 0; }
@@ -47,7 +50,7 @@
 .ml-line strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ml-line time { flex: none; white-space: nowrap; }
 /* 主题行：可带一个「重要」圆点标记，文字仍在剩余宽度内单行省略 */
-.ml-subj { display: flex; align-items: center; gap: 6px; margin-top: 2px; min-width: 0; }
+.ml-subj { position: relative; display: flex; align-items: center; gap: 6px; margin-top: 2px; min-width: 0; }
 .ml-subj > :last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ml-sum { display: flex; align-items: center; gap: 4px; margin-top: 2px; min-width: 0; overflow: hidden; }
 .ml-sum span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

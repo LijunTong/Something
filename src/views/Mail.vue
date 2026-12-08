@@ -646,15 +646,18 @@ async function reloadAll() {
           </n-button>
         </div>
 
-        <n-input
-          v-model:value="search"
-          class="ml-search"
-          size="small"
-          clearable
-          placeholder="在当前文件夹中搜索"
-          @keyup.enter="loadMails"
-          @clear="loadMails"
-        />
+        <div class="ml-search">
+          <n-input
+            v-model:value="search"
+            size="small"
+            clearable
+            placeholder="在当前文件夹中搜索"
+            @keyup.enter="loadMails"
+            @clear="loadMails"
+          >
+            <template #prefix><svg class="ml-search-ico" aria-hidden="true"><use href="#i-search" /></svg></template>
+          </n-input>
+        </div>
 
         <n-alert v-if="hint" :type="hint.type" closable :bordered="false" class="focus-hint" @close="dismissHint">
           <div class="focus-hint-row">
@@ -693,6 +696,8 @@ async function reloadAll() {
                   <time>{{ fmtTime(m.sentAt) }}</time>
                 </div>
                 <div class="ml-subj">
+                  <!-- 未读标识：圆点挂在主题行左侧的 6px 间隙里（绝对定位），不挤占文字，未读/已读的主题都从同一条竖线起排 -->
+                  <span v-if="!m.read" class="ml-unread" title="未读" aria-label="未读" />
                   <span v-if="m.important" class="hc-status ml-flag"><i class="hc-dot is-warn" />重要</span>
                   <n-text :depth="m.read ? 3 : 1" :strong="!m.read">{{ m.subject || '（无主题）' }}</n-text>
                 </div>
