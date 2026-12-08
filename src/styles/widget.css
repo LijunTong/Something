@@ -13,18 +13,28 @@ html.is-widget body,
 html.is-widget #app { background: transparent; }
 
 .widget-shell { position: relative; display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
-.widget-body { display: flex; flex: 1 1 auto; min-height: 0; }
-
-/* 挂件卡壳 = 应用内卡片样式（AGENTS 2.2：颜色全走令牌）：
-   与首页 .card 同一底板/边框/圆角/阴影；透明窗口下圆角外露出桌面 */
-.widget-body > .sec {
+.widget-body {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
   background: var(--surface-solid);
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
   box-shadow: var(--shadow-card);
   overflow: hidden;
-  padding-top: 10px;
 }
+/* 中和 home.css 里 .inst-board/.home-instrument 的板级样式：
+   挂件只需要它们对 .sec/.b-* 的仪表板变体，不要 560px 最小高与板级网格 */
+.widget-body .inst-board {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+}
+.widget-body .home-instrument { min-height: 0; padding: 0; }
 
 /* 卡片吃满窗口：内容区可滚动，缩到最小尺寸也不会把窗口撑开 */
 .widget-body > .n-card { display: flex; flex-direction: column; flex: 1 1 auto; height: 100%; min-height: 0; }

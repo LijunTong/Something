@@ -14,6 +14,7 @@ import '@/styles/widget.css'
 // 卡片内部排版（圆环/状态点/脚注/列表行）与首页共用同一份：挂件窗口原来只载入
 // widget.css，卡片组件的 .hc-* 排版全部缺失，字号与分隔跟着塌掉（见 cards.css 注释）
 import '@/styles/cards.css'
+import '@/styles/home.css'
 
 /**
  * 桌面挂件窗口的渲染入口。
@@ -425,7 +426,9 @@ onBeforeUnmount(() => {
   >
     <Icons />
     <div class="widget-body">
-      <component :is="cardView(card)" v-if="cardOk" />
+      <div v-if="cardOk" class="home-editorial home-instrument inst-board widget-board">
+        <component :is="cardView(card)" />
+      </div>
       <n-empty v-else description="这张卡片不认识" />
     </div>
 
