@@ -17,6 +17,10 @@ html.is-widget #app { background: transparent; }
   display: flex;
   flex: 1 1 auto;
   min-height: 0;
+  /* 首页的窄卡规则挂在 @container card 上（容器是网格项），挂件没有那层容器。
+     这里登记一个独立名字的容器，只复用「宽度」规则，见文件末尾的 @container wcard。 */
+  container-type: size;
+  container-name: wcard;
   background: var(--surface-solid);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-card);
@@ -85,3 +89,16 @@ html.is-widget #app { background: transparent; }
 .widget-handle-nw { top: 0; left: 0; cursor: nwse-resize; }
 .widget-handle-se { bottom: 0; right: 0; cursor: nwse-resize; }
 .widget-handle-sw { bottom: 0; left: 0; cursor: nesw-resize; }
+
+
+/* 窄挂件只借首页的宽度规则：窄了收掉状态/头像/优先标，正文才有位置。
+   高度规则不借 —— 首页矮卡会藏页脚，挂件是常驻窗口，页脚（下一个/今日统计）要留着。 */
+@container wcard (max-width: 330px) {
+  /* 每条都带 .widget-body 前缀：widget.css 可能先于 home.css 加载，
+     同优先级下后加载的首页规则会把这里覆盖掉。 */
+  .widget-body .b-tl .st { display: none; }
+  .widget-body .b-mail .avatar { display: none; }
+  .widget-body .inst-board .b-mail li { grid-template-columns: minmax(0, 1fr) auto; }
+  .widget-body .b-todo .hi { display: none; }
+  .widget-body .b-pomo .b-ring .txt span { display: none; }
+}

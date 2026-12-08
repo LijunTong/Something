@@ -182,6 +182,11 @@
 .sec .n-empty { flex: 1 1 auto; justify-content: center; padding: 8px 0; }
 .b-foot { margin-top: auto; padding-top: 8px; border-top: 1px solid var(--border-soft); display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 12px; color: var(--faint); }
 .b-foot b { font-weight: 400; color: var(--text-2); }
+/* 页脚两段都单行省略：窄卡里「下一个 + 日程标题」换行会把页脚撑成两行 */
+.b-foot > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 只让左边那段（下一个/最近同步）被截，右边的统计保持完整 */
+.b-foot > span:first-child { flex: 1 1 auto; }
+.b-foot > span:last-child { flex: 0 0 auto; }
 
 /* 日程 */
 .b-tl { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; min-height: 0; overflow: auto; }
@@ -591,8 +596,11 @@
 /* 卡片尺寸自适应：窄卡收掉次要列，矮卡收掉页脚与日志 */
 @container card (max-width: 330px) {
   .b-tl .st { display: none; }
+  /* 收掉头像时列数必须同步从三轨改成两轨：.inst-board .b-mail li 的三轨规则
+     优先级高于这里的 .b-mail li，若不带上 .inst-board 前缀，头像隐藏后正文会被
+     挤进 24px 的头像轨（窄卡上正文只剩一个字加省略号）。 */
   .b-mail .avatar { display: none; }
-  .b-mail li { grid-template-columns: minmax(0, 1fr) auto; }
+  .inst-board .b-mail li { grid-template-columns: minmax(0, 1fr) auto; }
   .b-todo .hi { display: none; }
   .b-pomo .b-ring .txt span { display: none; }
 }
