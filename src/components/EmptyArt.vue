@@ -12,6 +12,7 @@ withDefaults(defineProps<{ kind?: string; size?: number }>(), { kind: 'list', si
     class="empty-art"
     :width="size"
     :height="size"
+    :style="{ width: size + 'px', height: size + 'px', color: 'var(--primary)' }"
     viewBox="0 0 48 48"
     fill="none"
     xmlns="http://www.w3.org/2000/svg"
@@ -54,3 +55,9 @@ withDefaults(defineProps<{ kind?: string; size?: number }>(), { kind: 'list', si
     </g>
   </svg>
 </template>
+
+<style>
+/* Naive 空态槽会把图标压到 18px 且继承很淡的颜色：双类选择器压过其规则，锁定尺寸与主题色 */
+.empty-art.empty-art { display: block; width: 64px; height: 64px; margin: 0 auto 10px; color: var(--primary); }
+.empty-art.empty-art g { opacity: .85; }
+</style>
