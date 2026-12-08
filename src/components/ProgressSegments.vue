@@ -26,10 +26,10 @@ const pct = computed(() => (props.total ? Math.round((props.done / props.total) 
 </template>
 
 <style scoped>
-.segs { display: flex; gap: 2px; height: 4px; align-items: stretch; }
-.segs i { flex: 1 1 0; min-width: 2px; border-radius: 1px; background: var(--border-soft); }
+.segs { display: flex; gap: 3px; height: 8px; align-items: stretch; }
+.segs i { flex: 1 1 0; min-width: 3px; border-radius: 2px; background: var(--border-soft); }
 .segs i.on { background: var(--primary); }
-.segs i:first-child { border-radius: 2px 0 0 2px; }
-.segs i:last-child { border-radius: 0 2px 2px 0; }
-.segs i:only-child { border-radius: 2px; }
+.segs i:first-child { border-radius: 3px 0 0 3px; }
+.segs i:last-child { border-radius: 0 3px 3px 0; }
+.segs i:only-child { border-radius: 3px; }
 </style>

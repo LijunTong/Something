@@ -180,3 +180,6 @@ h1 { margin: 0; font-size: var(--fs-title); line-height: 1.3; font-weight: 650; 
 
 /* 无侧栏页面：整页滚动条也隐藏，滚轮/触控板仍可滚动 */
 .shell-bare main.content .n-scrollbar-rail { display: none !important; }
+
+/* 空态插画槽：居中 + 与文字留出间隔（EmptyArt 各页通用） */
+.n-empty .n-empty__icon { display: flex; justify-content: center; margin-bottom: 6px; }

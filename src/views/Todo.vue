@@ -758,11 +758,6 @@ watch(activeListId, () => { void refreshPlanMeta() })
             <span class="side-nav-dot" :style="{ background: l.color || 'var(--muted-2)' }"></span><span class="side-nav-label">{{ l.name }}</span>
             <span class="side-nav-count">{{ listCount(l.id) }}</span>
           </a>
-          <!-- 清单栏底部当日统计：复用页面副标题的数据，填充栏内空白 -->
-          <div class="td-rail-foot">
-            <span><b>{{ todayCount }}</b> 项未完成</span>
-            <span v-if="overdueCount" class="warn"><b>{{ overdueCount }}</b> 项逾期</span>
-          </div>
         </aside>
 
         <!-- 中栏：快速添加 + 筛选 + 任务列表 -->

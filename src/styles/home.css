@@ -468,7 +468,7 @@
 .inst-board .b-proj .row { gap: 8px; }
 .inst-board .b-proj h3 { font-size: 11px; font-weight: 400; }
 .inst-board .b-proj .pct { font-family: var(--font-mono); font-size: 8.5px; }
-.inst-board .b-proj .bar { height: 3px; border-radius: 0; background: var(--border); }
+
 .inst-board .b-proj p { font-family: var(--font-mono); font-size: 8.5px; letter-spacing: .02em; }
 
 /* 专注块：大号等宽计时 + 分段进度 + 统计，尽量贴近 C 原型 */
@@ -652,7 +652,9 @@
 .hc-card-notice h3.read { color: var(--muted); font-weight: 400; }
 
 /* 番茄卡未绑定任务的轻引导：小字按钮，不做大色块 */
-.b-pomo .task .bind-tip { flex: none; align-self: flex-start; padding: 0 6px; border: 0; background: none; color: var(--primary); font-size: var(--fs-11); cursor: pointer; }
+.b-pomo .task .task-line { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.b-pomo .task .task-line b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.b-pomo .task .bind-tip { flex: none; padding: 0 6px; border: 0; background: none; color: var(--primary); font-size: var(--fs-11); cursor: pointer; }
 .b-pomo .task .bind-tip:hover { text-decoration: underline; }
 /* 底栏状态合并为居中一行：去左右两端对齐，弱化存在感 */
 .inst-status-one { justify-content: center; gap: 18px; color: var(--muted-2); }
