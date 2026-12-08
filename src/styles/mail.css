@@ -33,24 +33,26 @@
 .ml-row {
   position: relative;
   display: grid;
-  /* 三轨定宽：勾选 / 星标 / 正文。行内时间贴正文右沿，所有行的右轨因此一致；
-     「重要」改用行内圆点标记，不再单独占一列（原 auto 轨在有标记的行上把时间推歪 44px）。 */
-  grid-template-columns: 16px 24px minmax(0, 1fr);
+  /* 三轨定宽：未读点 / 勾选 / 正文。行内时间贴正文右沿，所有行的右轨因此一致；
+     「重要」用行内圆点标记，不单独占列。 */
+  grid-template-columns: 12px 16px minmax(0, 1fr);
   gap: 6px;
   align-items: start;
   padding: 9px 6px;
   cursor: pointer;
 }
-/* 未读标识：主题色圆点，绝对定位到星标列与正文之间的 6px 间隙，不挤占文字宽度 */
-.ml-unread { position: absolute; left: -12px; top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%; background: var(--primary); }
-.ml-star { min-width: 24px; min-height: 24px; }
+/* 未读标识：行首窄列里的主题色圆点，纵向对齐发件人那一行。
+   三列显式落位：已读行没有圆点时，勾选与正文不会左移一格、把正文压进 16px 的勾选列。 */
+.ml-unread { grid-column: 1; justify-self: center; width: 6px; height: 6px; margin-top: 7px; border-radius: 50%; background: var(--primary); }
+.ml-check { grid-column: 2; }
+.ml-body { grid-column: 3; }
 .ml-flag { flex: none; }
 .ml-body { min-width: 0; }
 .ml-line { display: flex; justify-content: space-between; gap: 8px; min-width: 0; }
 .ml-line strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ml-line time { flex: none; white-space: nowrap; }
 /* 主题行：可带一个「重要」圆点标记，文字仍在剩余宽度内单行省略 */
-.ml-subj { position: relative; display: flex; align-items: center; gap: 6px; margin-top: 2px; min-width: 0; }
+.ml-subj { display: flex; align-items: center; gap: 6px; margin-top: 2px; min-width: 0; }
 .ml-subj > :last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ml-sum { display: flex; align-items: center; gap: 4px; margin-top: 2px; min-width: 0; overflow: hidden; }
 .ml-sum span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

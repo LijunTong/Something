@@ -119,9 +119,6 @@ fn list(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
     if truthy(p.get("unread")) {
         where_.push("m.read = 0".into());
     }
-    if truthy(p.get("starred")) {
-        where_.push("m.starred = 1".into());
-    }
     let sql = format!(
         "SELECT m.*, fo.name AS folder_name, fo.kind AS folder_kind FROM mail m LEFT JOIN mail_folder fo ON fo.id = m.folder_id WHERE {} ORDER BY m.sent_at DESC",
         where_.join(" AND ")
@@ -182,23 +179,6 @@ fn mark(conn: &Connection, p: &Value, unread: bool) -> Result<Value, ApiError> {
         }
         recount_folder(c, folder_id.as_deref())?;
         Ok(json!(true))
-    })
-}
-
-fn toggle_star(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
-    let id = opt_id(p);
-    db::with_tx(conn, |c| {
-        let row = match db::query_one(c, "SELECT starred FROM mail WHERE id = ?", &[db::arg(Some(id.clone()))])? {
-            None => return Ok(Value::Null),
-            Some(r) => r,
-        };
-        let on = db::boolv(&row, "starred").unwrap_or(false);
-        db::exec(
-            c,
-            "UPDATE mail SET starred = ? WHERE id = ?",
-            &[db::argi(Some(if on { 0 } else { 1 })), db::arg(Some(id))],
-        )?;
-        Ok(json!(!on))
     })
 }
 
@@ -350,7 +330,6 @@ pub fn handle(conn: &Connection, method: &str, p: &Value) -> Result<Value, ApiEr
         "read" => read(conn, p),
         "markRead" => mark(conn, p, false),
         "markUnread" => mark(conn, p, true),
-        "toggleStar" => toggle_star(conn, p),
         "remove" => remove(conn, p),
         "rules" => rules(conn),
         "saveRule" => save_rule(conn, p),

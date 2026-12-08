@@ -677,7 +677,7 @@ export interface MailApi {
   testAccount(dto: Record<string, unknown>): Promise<IpcResult<{ ok: boolean; code?: string; message?: string; imap?: { ok: boolean; message?: string } | null; smtp?: { ok: boolean; message?: string } | null }>>
   sync(dto: { accountId: string; limit?: number; unseenLimit?: number }): Promise<IpcResult<{ ok: boolean; accountId: string; added: number; updated: number; total: number }>>
   folders(dto?: { accountId?: string }): Promise<IpcResult<MailFolder[]>>
-  list(filter?: { accountId?: string; folderId?: string; kind?: string; search?: string; unread?: boolean; starred?: boolean }): Promise<IpcResult<MailRow[]>>
+  list(filter?: { accountId?: string; folderId?: string; kind?: string; search?: string; unread?: boolean }): Promise<IpcResult<MailRow[]>>
   /** 侧栏角标用：只返回未读条数（不含已禁用账户），不传正文 */
   unreadCount(): Promise<IpcResult<number>>
   read(id: string): Promise<IpcResult<MailRow>>
@@ -686,7 +686,6 @@ export interface MailApi {
   markRead(id: string): Promise<IpcResult<boolean>>
   /** 主进程 schema 是 z.object({ id })，这里必须传对象 */
   markUnread(dto: { id: string }): Promise<IpcResult<boolean>>
-  toggleStar(id: string): Promise<IpcResult<boolean>>
   remove(id: string): Promise<IpcResult<boolean>>
   rules(): Promise<IpcResult<Array<Record<string, unknown>>>>
   saveRule(dto: Record<string, unknown>): Promise<IpcResult<boolean>>

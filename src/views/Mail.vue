@@ -336,16 +336,6 @@ function removeSelected() {
     }
   })
 }
-async function toggleStar(row: MailRow) {
-  try {
-    const starred = await call(() => mailApi().toggleStar(plain(row.id)), false)
-    row.starred = Boolean(starred)
-    if (selected.value?.id === row.id) selected.value = { ...selected.value, starred: Boolean(starred) }
-  } catch (e) {
-    log.exception('mail.toggleStar', e)
-    message.error('操作失败')
-  }
-}
 async function markUnread() {
   if (!selected.value) return
   try {
@@ -677,27 +667,17 @@ async function reloadAll() {
               :style="selected?.id === m.id && highlightId !== m.id ? { background: 'var(--primary-softer)' } : undefined"
               @click="openMail(m)"
             >
-              <span @click.stop>
+              <!-- 未读标识：行首独立窄列的主题色圆点，勾选列与正文都不因未读状态位移 -->
+              <span v-if="!m.read" class="ml-unread" title="未读" aria-label="未读" />
+              <span @click.stop class="ml-check">
                 <n-checkbox :checked="selectedIds.includes(m.id)" @update:checked="(v: boolean) => toggleRow(m.id, v)" />
               </span>
-              <n-button
-                class="ml-star"
-                size="tiny"
-                quaternary
-                :type="m.starred ? 'warning' : 'default'"
-                title="星标"
-                @click.stop="toggleStar(m)"
-              >
-                <template #icon><svg class="mi" aria-hidden="true"><use href="#i-star" /></svg></template>
-              </n-button>
               <div class="ml-body">
                 <div class="ml-line">
                   <strong>{{ m.fromName || m.fromAddr || '未知发件人' }}</strong>
                   <time>{{ fmtTime(m.sentAt) }}</time>
                 </div>
                 <div class="ml-subj">
-                  <!-- 未读标识：圆点挂在主题行左侧的 6px 间隙里（绝对定位），不挤占文字，未读/已读的主题都从同一条竖线起排 -->
-                  <span v-if="!m.read" class="ml-unread" title="未读" aria-label="未读" />
                   <span v-if="m.important" class="hc-status ml-flag"><i class="hc-dot is-warn" />重要</span>
                   <n-text :depth="m.read ? 3 : 1" :strong="!m.read">{{ m.subject || '（无主题）' }}</n-text>
                 </div>
@@ -723,9 +703,6 @@ async function reloadAll() {
             <n-button size="tiny" quaternary title="在网页邮箱中打开" @click="openWebmail(selected.accountId)">
               <template #icon><svg class="mi" aria-hidden="true"><use href="#i-mail" /></svg></template>
               网页邮箱
-            </n-button>
-            <n-button size="tiny" quaternary title="星标" :type="selected.starred ? 'warning' : 'default'" @click="toggleStar(selected)">
-              <template #icon><svg class="mi" aria-hidden="true"><use href="#i-star" /></svg></template>
             </n-button>
             <n-button size="tiny" quaternary title="删除" @click="removeSelected">
               <template #icon><svg class="mi" aria-hidden="true"><use href="#i-trash" /></svg></template>
