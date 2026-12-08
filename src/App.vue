@@ -78,7 +78,9 @@ const graphiteOverrides = computed(() => {
 // 石墨控制台页面固定深色皮肤：顶栏、浮层、页面变量一起切，避免只黑一半
 const route = useRoute()
 const GRAPHITE_PATHS = ['/', '/schedule', '/todo', '/projects', '/pomodoro', '/reports', '/feed', '/mail', '/notice', '/weather', '/settings']
-const isGraphite = computed(() => GRAPHITE_PATHS.includes(route.path))
+// 挂件窗口复用首页的仪表板卡片变体（.inst-board），皮肤必须和首页一致；
+// /widget/<card> 不在白名单里时会退回「编辑式」皮肤，--surface-2/--border/--primary 全和首页对不上。
+const isGraphite = computed(() => GRAPHITE_PATHS.includes(route.path) || route.path.startsWith('/widget/'))
 
 // 把主题主色同步到 CSS 变量，供少量自写布局容器使用（AGENTS.md 2.3）
 // 字号三档：Naive 组件由 common.fontSize 控制，页面排版用的是 tokens.css 的 --fs-* 令牌，
@@ -330,10 +332,14 @@ function applyRootVars(vars: Record<string, string>) {
 
 const rootVars = computed(() => {
   const scale = FONT_SCALE[store.fontMode] ?? 1
+  const base = isGraphite.value
+    ? graphitePalette(isDark.value, accent.value)
+    : editorialPalette(isDark.value, accent.value)
   const vars: Record<string, string> = {
-    ...(isGraphite.value
-      ? graphitePalette(isDark.value, accent.value)
-      : editorialPalette(isDark.value, accent.value)),
+    ...base,
+    // 挂件窗口要一块不透明底色（窗口是 transparent 的），但 tokens.css 里的
+    // --surface-solid 只有深色兜底值，浅色主题下挂件会整块发黑；跟随皮肤 surface 走。
+    '--surface-solid': base['--surface'] ?? '#171a1f',
     '--app-primary': isGraphite.value
       ? (isDark.value ? accent.value : blendColor(accent.value, -0.42))
       : overrides.value.common?.primaryColor || accent.value,

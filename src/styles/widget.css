@@ -18,35 +18,44 @@ html.is-widget #app { background: transparent; }
   flex: 1 1 auto;
   min-height: 0;
   background: var(--surface-solid);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-card);
   box-shadow: var(--shadow-card);
   overflow: hidden;
 }
 /* 中和 home.css 里 .inst-board/.home-instrument 的板级样式：
-   挂件只需要它们对 .sec/.b-* 的仪表板变体，不要 560px 最小高与板级网格 */
+   挂件只需要它们对 .sec/.b-* 的仪表板变体，不要 560px 最小高与板级网格。
+   这里只能是一层「撑满」的弹性容器：卡片 .sec 自己就是 auto/minmax(0,1fr)/auto
+   三行网格，这层若也写三行网格，.sec 会落进第一行 auto，卡片只占内容高度、
+   底部空出一大块（挂件窗口里看到的「卡片撑不满」就是这个）。 */
 .widget-body .inst-board {
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
   height: 100%;
   min-height: 0;
   margin: 0;
   border: 0;
   background: transparent;
 }
+.widget-body .inst-board > .sec { flex: 1 1 auto; min-height: 0; }
 .widget-body .home-instrument { min-height: 0; padding: 0; }
 
-/* 卡片吃满窗口：内容区可滚动，缩到最小尺寸也不会把窗口撑开 */
-.widget-body > .n-card { display: flex; flex-direction: column; flex: 1 1 auto; height: 100%; min-height: 0; }
-.widget-body > .n-card > .n-card-content { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; overflow: auto; }
-.widget-body > .n-card .n-spin-container,
-.widget-body > .n-card .n-spin-content { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
-.widget-body > .n-card .n-empty { flex: 1 1 auto; justify-content: center; }
+/* 卡片吃满窗口：内容区可滚动，缩到最小尺寸也不会把窗口撑开。
+   同样不能写 .widget-body > .n-card —— 卡片在 .home-instrument.inst-board 里面；
+   .n-card-content 才是 Naive 的内容区类名（.n-card__content 是错的，从来没命中过） */
+.widget-body > .inst-board > .n-card { display: flex; flex-direction: column; flex: 1 1 auto; height: 100%; min-height: 0; }
+.widget-body > .inst-board > .n-card > .n-card-content { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; overflow: auto; }
+.widget-body > .inst-board > .n-card .n-spin-container,
+.widget-body > .inst-board > .n-card .n-spin-content { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+.widget-body > .inst-board > .n-card .n-empty { flex: 1 1 auto; justify-content: center; }
 
-/* 卡片标题区是拖动把手（与首页 drag-allow-from 一致）；锁定时恢复默认光标 */
-.widget-body > .n-card > .n-card-header, .widget-body > .sec > .sec-h { cursor: grab; }
-.widget-shell.is-dragging .widget-body > .n-card > .n-card-header, .widget-shell.is-dragging .widget-body > .sec > .sec-h { cursor: grabbing; }
-.widget-shell.is-locked .widget-body > .n-card > .n-card-header, .widget-shell.is-locked .widget-body > .sec > .sec-h { cursor: default; }
+/* 卡片标题区是拖动把手（与首页 drag-allow-from 一致）；锁定时恢复默认光标。
+   选择器不能用 > 直子：卡片外面还套着 .home-instrument.inst-board，
+   原先写 .widget-body > .sec > .sec-h 永远匹配不到，手掌光标一直不出现。 */
+.widget-body .sec-h, .widget-body .n-card-header { cursor: grab; }
+.widget-shell.is-dragging .widget-body .sec-h, .widget-shell.is-dragging .widget-body .n-card-header { cursor: grabbing; }
+.widget-shell.is-locked .widget-body .sec-h, .widget-shell.is-locked .widget-body .n-card-header { cursor: default; }
 
 /* 不透明模式：透明窗口在某些显卡/远程桌面上合成异常时，用整块 surface 兜底（圆角与卡片一致） */
 .widget-shell.is-opaque { background: var(--surface-solid); border-radius: var(--radius-card); }
@@ -54,10 +63,6 @@ html.is-widget #app { background: transparent; }
 /* 缩放手势期间临时铺底：透明窗口放大时新暴露的像素在重排前是黑的（窗口合成例外，2.2.1）；
    铺底改成与卡片同圆角，避免缩放时出现方形黑边 */
 .widget-shell.is-sized { background: var(--surface-solid); border-radius: var(--radius-card); }
-
-/* 缩放手势期间临时铺底：透明窗口放大时新暴露的那几像素在页面重排前是黑的
-   （同样是窗口合成问题，属 2.2.1 例外，颜色只取主题变量） */
-
 
 /* 贴边提示：右下角浮一条，不挡鼠标也不挡手柄 */
 .widget-hint { position: absolute; right: 8px; bottom: 8px; z-index: 3; pointer-events: none; }
