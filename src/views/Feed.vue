@@ -820,10 +820,6 @@ watch(unreadCount, (n) => store.setFeedUnread(n), { immediate: true })
               <template #extra>
                 <div class="fd-empty-actions">
                   <n-button v-if="keyword" size="small" @click="clearSearch">清除搜索</n-button>
-                  <template v-else>
-                    <n-button size="small" :loading="busy" :disabled="busy" @click="refreshAll">刷新</n-button>
-                    <n-button size="small" type="primary" @click="openManagePanel">管理订阅</n-button>
-                  </template>
                 </div>
               </template>
             </n-empty>
