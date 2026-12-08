@@ -431,6 +431,11 @@ fn main() {
                             continue;
                         }
                         next = now + std::time::Duration::from_secs(minutes as u64 * 60);
+                        // 同步前的 sent_at 水位：同步完只把晚于它的收件箱未读算作新邮件。
+                        let since = match state.conn.lock() {
+                            Ok(conn) => crate::domains::mail_notify::watermark(&conn),
+                            Err(_) => continue,
+                        };
                         let (added, updated, failed) = crate::mail_net::auto_sync_all(state.inner(), 50);
                         if failed.is_empty() {
                             if added + updated > 0 {
@@ -442,6 +447,12 @@ fn main() {
                         }
                         if added + updated > 0 {
                             let _ = handle_bg.emit("data-changed", json!({ "domain": "mail", "action": "sync", "at": crate::db::now_ms() }));
+                        }
+                        // 有新邮件就按通知设置提醒一次（免打扰、模块开关、隐私摘要由 notify::push 判断）。
+                        if added > 0 {
+                            if let Ok(conn) = state.conn.lock() {
+                                let _ = crate::domains::mail_notify::notify_new(Some(&handle_bg), &conn, since);
+                            }
                         }
                     }
                 });

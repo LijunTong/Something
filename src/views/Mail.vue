@@ -2,6 +2,7 @@
 import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue'
 import {
   NButton, NCheckbox, NInput, NSelect, NTag, NText, NAvatar, NEmpty, NSpin, NScrollbar,
+  NList, NListItem,
   NModal, NForm, NFormItem, NInputNumber, NDrawer, NDrawerContent, NCard, NAlert, NDropdown,
   useMessage, useDialog
 } from 'naive-ui'
@@ -658,35 +659,34 @@ async function reloadAll() {
 
         <n-spin :show="loading">
           <n-scrollbar class="ml-items">
-            <div
-              v-for="m in mails"
-              :key="m.id"
-              class="ml-row"
-              :class="{ 'focus-flash': highlightId === m.id }"
-              :data-focus-id="m.id"
-              :style="selected?.id === m.id && highlightId !== m.id ? { background: 'var(--primary-softer)' } : undefined"
-              @click="openMail(m)"
-            >
-              <!-- 未读标识：行首独立窄列的主题色圆点，勾选列与正文都不因未读状态位移 -->
-              <span v-if="!m.read" class="ml-unread" title="未读" aria-label="未读" />
-              <span @click.stop class="ml-check">
-                <n-checkbox :checked="selectedIds.includes(m.id)" @update:checked="(v: boolean) => toggleRow(m.id, v)" />
-              </span>
-              <div class="ml-body">
-                <div class="ml-line">
-                  <strong>{{ m.fromName || m.fromAddr || '未知发件人' }}</strong>
-                  <time>{{ fmtTime(m.sentAt) }}</time>
+            <!-- 行结构与信息流列表一致：勾选列 + 内容块（标记行 / 两行标题 / 两行摘要） -->
+            <n-list v-if="mails.length" hoverable clickable>
+              <n-list-item
+                v-for="m in mails"
+                :key="m.id"
+                :class="{ 'focus-flash': highlightId === m.id }"
+                :data-focus-id="m.id"
+                :style="selected?.id === m.id && highlightId !== m.id ? { background: 'var(--primary-softer)' } : undefined"
+                @click="openMail(m)"
+              >
+                <div class="ml-row">
+                  <span @click.stop class="ml-check">
+                    <n-checkbox :checked="selectedIds.includes(m.id)" @update:checked="(v: boolean) => toggleRow(m.id, v)" />
+                  </span>
+                  <div class="ml-item">
+                    <div class="ml-meta">
+                      <n-tag v-if="!m.read" size="tiny" type="primary" round>未读</n-tag>
+                      <span v-if="m.important" class="hc-status ml-flag"><i class="hc-dot is-warn" />重要</span>
+                      <span class="ml-from">{{ m.fromName || m.fromAddr || '未知发件人' }}</span>
+                      <span class="ml-time">{{ fmtTime(m.sentAt) }}</span>
+                      <svg v-if="m.hasAttach" class="mi ml-paperclip" aria-label="含附件"><use href="#i-paperclip" /></svg>
+                    </div>
+                    <n-text strong class="ml-subj">{{ m.subject || '（无主题）' }}</n-text>
+                    <n-text v-if="m.snippet" depth="3" class="ml-sum">{{ m.snippet }}</n-text>
+                  </div>
                 </div>
-                <div class="ml-subj">
-                  <span v-if="m.important" class="hc-status ml-flag"><i class="hc-dot is-warn" />重要</span>
-                  <n-text :depth="m.read ? 3 : 1" :strong="!m.read">{{ m.subject || '（无主题）' }}</n-text>
-                </div>
-                <div class="ml-sum">
-                  <span>{{ m.snippet || '' }}</span>
-                  <svg v-if="m.hasAttach" class="mi" aria-hidden="true"><use href="#i-paperclip" /></svg>
-                </div>
-              </div>
-            </div>
+              </n-list-item>
+            </n-list>
             <div v-if="!mails.length" class="ml-empty"><n-empty description="此文件夹暂无邮件"><template #icon><EmptyArt kind="mail" /></template></n-empty></div>
           </n-scrollbar>
         </n-spin>

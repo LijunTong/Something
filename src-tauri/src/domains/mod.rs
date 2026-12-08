@@ -1,6 +1,7 @@
 pub mod feed;
 pub mod log;
 pub mod mail;
+pub mod mail_notify;
 pub mod mcp;
 pub mod notification;
 pub mod notify;
