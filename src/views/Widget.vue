@@ -170,7 +170,8 @@ function onShellPointerDown(e: PointerEvent) {
   const seq = ++gestureSeq
   const px = e.screenX
   const py = e.screenY
-  ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
+  // 指针捕获失败不应中断拖动（捕获只是顺手的优化；无活动指针时 setPointerCapture 会抛 NotFoundError）
+  try { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId) } catch { /* 忽略 */ }
   void freshRect().then((r) => {
     if (seq !== gestureSeq || !dragging.value) return
     dragBase = { px: px, py: py, x: r.x, y: r.y }
@@ -231,7 +232,7 @@ function onHandleDown(e: PointerEvent, dir: string) {
   sizeBase = null
   handleActive = true
   sizing.value = true
-  ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
+  try { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId) } catch { /* 忽略 */ }
   // 基准矩形同样以主进程为准，避免本地缓存把上一次的尺寸当起点
   void freshRect().then((r) => {
     if (seq !== gestureSeq || !handleActive) return
