@@ -243,8 +243,11 @@ onActivated(() => {
   if (!hasBridge()) return
   offNotify?.()
   offNotify = bridge().onDataChanged((p) => {
-    if (p.domain === 'notification') void load(false)
+    // settings 也算：关掉「通知 › 某模块」后，该模块的历史行与派生条目要立刻从本页消失。
+    if (p.domain === 'notification' || p.domain === 'settings') void load(false)
   })
+  // 离开期间日程/待办/天气可能已经推了新提醒，回来时先补一次，别等下一次写库才刷新。
+  void load(false)
 })
 onDeactivated(() => {
   if (offNotify) { offNotify(); offNotify = null }

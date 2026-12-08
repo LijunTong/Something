@@ -216,7 +216,13 @@ fn write_geo(conn: &Connection, city_id: &str, geo: &Value) -> Result<(), ApiErr
     Ok(())
 }
 
-fn store_ok(conn: &Connection, resolved: &Value, city_id: &str, mut data: Value) -> Result<Value, ApiError> {
+fn store_ok(
+    app: Option<&tauri::AppHandle>,
+    conn: &Connection,
+    resolved: &Value,
+    city_id: &str,
+    mut data: Value,
+) -> Result<Value, ApiError> {
     let fetched_at = db::now_ms();
     data["meta"] = json!({
         "source": "qweather",
@@ -224,7 +230,10 @@ fn store_ok(conn: &Connection, resolved: &Value, city_id: &str, mut data: Value)
         "fetchedAt": fetched_at
     });
     write_cache(conn, city_id, &data)?;
-    Ok(snapshot_view(resolved, &data, fetched_at, false, None))
+    let view = snapshot_view(resolved, &data, fetched_at, false, None);
+    // 新预警随这波取数一起推出去；同一条预警靠 id 去重，不会因为每 5 分钟刷新一次而重复提醒。
+    push_alerts(app, conn, &view);
+    Ok(view)
 }
 
 fn store_err(conn: &Connection, city: &Value, city_id: &str, err: ApiError) -> Result<Value, ApiError> {
@@ -254,14 +263,18 @@ fn fetch(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
         write_geo(conn, &city_id, geo)?;
     }
     match crate::qweather::fetch_weather_with(&cfg, &auth, &resolved) {
-        Ok(data) => store_ok(conn, &resolved, &city_id, data),
+        Ok(data) => store_ok(None, conn, &resolved, &city_id, data),
         Err(err) => store_err(conn, &city, &city_id, err),
     }
 }
 
 /// 放掉库锁再联网的取数：和风一次要 3~5 秒，整段攥着全局 DB 锁时，
 /// 所有 IPC（点菜单、加载列表）都堵在锁上，界面就像卡死。
-pub fn fetch_detached(state: &crate::AppState, p: &Value) -> Result<Value, ApiError> {
+pub fn fetch_detached(
+    app: &tauri::AppHandle,
+    state: &crate::AppState,
+    p: &Value,
+) -> Result<Value, ApiError> {
     let city_id = p.get("cityId").and_then(|v| v.as_str()).unwrap_or("").to_string();
     let force = p.get("force").and_then(|v| v.as_bool()).unwrap_or(false);
 
@@ -296,7 +309,7 @@ pub fn fetch_detached(state: &crate::AppState, p: &Value) -> Result<Value, ApiEr
         write_geo(&conn, &city_id, geo)?;
     }
     match fetched {
-        Ok(data) => store_ok(&conn, &resolved, &city_id, data),
+        Ok(data) => store_ok(Some(app), &conn, &resolved, &city_id, data),
         Err(err) => store_err(&conn, &city, &city_id, err),
     }
 }
@@ -323,6 +336,107 @@ fn cache_status(conn: &Connection, p: &Value) -> Result<Value, ApiError> {
         "kinds": kinds,
         "fetchedAt": fetched_at,
     }))
+}
+
+/// 天气预警的去重窗口（小时）。预警从发布到解除常常跨一两天，用派生提醒那套
+/// 12 小时口径会在第二天重复提醒同一条，按天级窗口判重更贴近实际。
+const ALERT_DEDUPE_HOURS: i64 = 72;
+
+/// 预警的落库/去重 id：接口给了 id 就用它，没给就用「城市 + 标题 + 发布时间」算稳定键，
+/// 否则每次刷新都会算出一条新提醒。
+fn alert_key(city_id: &str, alert: &Value) -> String {
+    let raw_id = alert.get("id").and_then(|v| v.as_str()).unwrap_or("").trim();
+    if !raw_id.is_empty() {
+        return format!("weather:alert:{}", raw_id);
+    }
+    let mut raw = String::from(city_id);
+    for k in ["title", "type", "time"] {
+        raw.push('|');
+        raw.push_str(alert.get(k).and_then(|v| v.as_str()).unwrap_or(""));
+    }
+    // FNV-1a：不引依赖，只为把一段文本压成稳定短键
+    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+    for b in raw.as_bytes() {
+        h ^= u64::from(*b);
+        h = h.wrapping_mul(0x1000_0000_01b3);
+    }
+    format!("weather:alert:{:016x}", h)
+}
+
+/// 预警等级到推送强度：红色/橙色这类要提醒的走 strong（浮层更醒目、系统 toast 不静音）。
+fn alert_level(alert: &Value) -> &'static str {
+    let level = alert.get("level").and_then(|v| v.as_str()).unwrap_or("");
+    let strong = level.contains('红')
+        || level.contains('橙')
+        || level.eq_ignore_ascii_case("severe")
+        || level.eq_ignore_ascii_case("extreme");
+    if strong {
+        "strong"
+    } else {
+        "normal"
+    }
+}
+
+/// 把快照里的预警逐条推进通知中心。
+///
+/// 只在 `store_ok`（真正取到新数据）里调用：断网降级走缓存时不推，频繁刷新也只会被去重挡掉。
+/// 两道开关分别管「只关预警」(`weather.alertPush`) 与「整个天气模块」(`notify.weather`)，
+/// 免打扰、隐私、系统 toast 等细节统一交给 `notify::push`。
+fn push_alerts(app: Option<&tauri::AppHandle>, conn: &Connection, snap: &Value) {
+    let Some(list) = snap.get("alerts").and_then(|v| v.as_array()) else {
+        return;
+    };
+    if list.is_empty() {
+        return;
+    }
+    let all = match crate::domains::settings::read_all(conn) {
+        Ok(v) => v,
+        Err(_) => return,
+    };
+    let weather = all.get("weather").cloned().unwrap_or_else(|| json!({}));
+    if !weather.get("alertPush").and_then(|v| v.as_bool()).unwrap_or(true) {
+        return;
+    }
+    let city = snap.get("name").and_then(|v| v.as_str()).unwrap_or("");
+    let city_id = snap.get("cityId").and_then(|v| v.as_str()).unwrap_or("");
+    for a in list {
+        let title = a.get("title").and_then(|v| v.as_str()).unwrap_or("天气预警");
+        let mut body = String::new();
+        if !city.is_empty() {
+            body.push_str(city);
+        }
+        let level = a.get("level").and_then(|v| v.as_str()).unwrap_or("");
+        if !level.is_empty() {
+            if !body.is_empty() {
+                body.push_str(" · ");
+            }
+            body.push_str(level);
+        }
+        let time = a.get("time").and_then(|v| v.as_str()).unwrap_or("");
+        if !time.is_empty() {
+            if !body.is_empty() {
+                body.push_str(" · ");
+            }
+            body.push_str(time);
+        }
+        let text = a.get("text").and_then(|v| v.as_str()).unwrap_or("");
+        if !text.is_empty() {
+            if !body.is_empty() {
+                body.push('\n');
+            }
+            body.push_str(text);
+        }
+        let dto = json!({
+            "id": alert_key(city_id, a),
+            "module": "weather",
+            "level": alert_level(a),
+            "title": title,
+            "body": body,
+            "dedupeHours": ALERT_DEDUPE_HOURS,
+        });
+        // 推送失败（例如库忙）不该让取数整体失败：预警只是附带产出
+        let _ = crate::domains::notify::push(app, conn, &dto);
+    }
 }
 
 /// 定时播报的时间点：每天 9 / 12 / 17 / 20 点各一次（整点后的第一次检查触发）。
@@ -566,6 +680,69 @@ mod tests {
         conn.execute("DELETE FROM app_setting WHERE key = 'weatherBroadcastAt'", []).unwrap();
         assert!(broadcast_tick_at(&conn, nine).unwrap().is_none(), "关掉开关后不推");
 
+        drop(conn);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// 预警推送：同一条预警反复刷新只推一次；关掉「天气 › 预警推送」后不再推。
+    #[test]
+    fn alerts_push_once_and_respect_switch() {
+        let (dir, conn) = temp_db();
+
+        let city = add_city(&conn, &json!({ "name": "测试城" })).expect("加城市");
+        let city_id = city.get("id").and_then(|v| v.as_str()).expect("城市 id").to_string();
+        let snap = snapshot_view(
+            &city,
+            &json!({
+                "now": {}, "hourly": [], "daily": [], "aqi": {}, "indices": [],
+                "alerts": [
+                    { "id": "w1", "title": "暴雨橙色预警", "level": "橙色", "text": "未来3小时降雨量将达50毫米", "time": "2026-01-01T10:00+08:00" },
+                    { "id": "w2", "title": "大风蓝色预警", "level": "蓝色", "text": "阵风7级", "time": "2026-01-01T11:00+08:00" }
+                ],
+                "meta": {}
+            }),
+            1,
+            false,
+            None,
+        );
+
+        push_alerts(None, &conn, &snap);
+        let rows = db::query(&conn, "SELECT module, level, title FROM notification ORDER BY title ASC", &[]).unwrap();
+        assert_eq!(rows.len(), 2, "两条预警各落一行：{:?}", rows);
+        assert_eq!(rows.iter().filter(|r| r.get("module").and_then(|v| v.as_str()) == Some("weather")).count(), 2);
+        let strong = rows
+            .iter()
+            .find(|r| r.get("title").and_then(|v| v.as_str()) == Some("暴雨橙色预警"))
+            .expect("橙色预警那一行");
+        assert_eq!(strong.get("level").and_then(|v| v.as_str()), Some("strong"), "橙色预警走 strong");
+
+        // 同一份数据再取一次：去重挡住，不新增行
+        push_alerts(None, &conn, &snap);
+        let n = db::scalar_i64(&conn, "SELECT COUNT(*) FROM notification", &[]).unwrap_or(0);
+        assert_eq!(n, 2, "同一条预警不重复推");
+
+        // 关掉预警推送：新预警也不推
+        conn.execute(
+            "INSERT OR REPLACE INTO app_setting (key,value) VALUES ('weather', ?)",
+            rusqlite::params![json!({ "alertPush": false }).to_string()],
+        )
+        .unwrap();
+        let snap2 = snapshot_view(
+            &city,
+            &json!({
+                "now": {}, "hourly": [], "daily": [], "aqi": {}, "indices": [],
+                "alerts": [{ "id": "w3", "title": "高温黄色预警", "level": "黄色", "text": "37℃", "time": "2026-01-02T10:00+08:00" }],
+                "meta": {}
+            }),
+            1,
+            false,
+            None,
+        );
+        push_alerts(None, &conn, &snap2);
+        let n = db::scalar_i64(&conn, "SELECT COUNT(*) FROM notification", &[]).unwrap_or(0);
+        assert_eq!(n, 2, "alertPush 关掉后不推");
+
+        let _ = city_id;
         drop(conn);
         let _ = std::fs::remove_dir_all(&dir);
     }

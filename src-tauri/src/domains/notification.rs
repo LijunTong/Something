@@ -242,6 +242,9 @@ fn ids_of(list: &[Value]) -> Vec<String> {
 }
 
 /// 真实行 + 派生提醒，同 id 前缀只保留一条，按时间倒序。
+///
+/// 这里统一按「通知 › 模块开关」过滤：关掉某个模块后，它既不再弹窗，
+/// 也已经推过的历史行与规则派生条目都不再出现在通知中心、也不计入未读。
 fn unified(conn: &Connection) -> Result<Vec<Value>, ApiError> {
     let real = rows(conn, 200)?;
     let real_ids = ids_of(&real);
@@ -253,6 +256,12 @@ fn unified(conn: &Connection) -> Result<Vec<Value>, ApiError> {
             merged.push(d);
         }
     }
+    // 设置只读一次：上面两个来源各自独立取数，逐条重读会把几十次同一条 app_setting 查询摊到每帧
+    let cfg = crate::domains::notify::notify_config(conn);
+    merged.retain(|i| {
+        let m = i.get("module").and_then(|v| v.as_str()).unwrap_or("system");
+        crate::domains::notify::module_allowed_with(&cfg, m)
+    });
     merged.sort_by_key(|i| -(i.get("at").and_then(|v| v.as_i64()).unwrap_or(0)));
     Ok(merged)
 }
@@ -495,5 +504,71 @@ pub fn handle_with(
         ),
         "push" => crate::domains::notify::push(Some(app), conn, p),
         other => handle(conn, other, p),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn temp_db() -> (std::path::PathBuf, Connection) {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("target")
+            .join(format!("tk-notice-{}", db::uid("t")));
+        std::fs::create_dir_all(&dir).expect("建临时目录");
+        let (conn, _applied) = db::open(&dir.join("toolkit.db")).expect("开临时库");
+        (dir, conn)
+    }
+
+    fn set_notify(conn: &Connection, cfg: Value) {
+        conn.execute(
+            "INSERT OR REPLACE INTO app_setting (key,value) VALUES ('notify', ?)",
+            rusqlite::params![cfg.to_string()],
+        )
+        .unwrap();
+    }
+
+    /// 关掉「通知 › 天气」：已经推过的天气行也不该再出现在通知中心、不计数、不计未读。
+    #[test]
+    fn module_off_hides_pushed_rows_and_unread() {
+        let (dir, conn) = temp_db();
+        for (id, module) in [("n1", "weather"), ("n2", "todo")] {
+            conn.execute(
+                "INSERT INTO notification (id,module,level,title,body,created_at,read) VALUES (?,?,?,?,?,?,0)",
+                rusqlite::params![id, module, "normal", "标题", "正文", db::now_ms()],
+            )
+            .unwrap();
+        }
+
+        let all = unified(&conn).unwrap();
+        assert_eq!(all.len(), 2, "两个模块都开着时都在");
+        assert_eq!(counts(&conn).unwrap().get("unread").and_then(|v| v.as_i64()), Some(2));
+
+        set_notify(&conn, json!({ "weather": false }));
+
+        let all = unified(&conn).unwrap();
+        assert_eq!(all.len(), 1, "天气关掉后只剩待办：{:?}", all);
+        assert!(all.iter().all(|i| i.get("module").and_then(|v| v.as_str()) != Some("weather")));
+        let c = counts(&conn).unwrap();
+        assert_eq!(c.get("unread").and_then(|v| v.as_i64()), Some(1), "未读数同步减少");
+        assert!(c.get("byModule").and_then(|v| v.get("weather")).is_none(), "按模块统计里没有天气");
+
+        // 列表接口也走同一处过滤
+        let listed = list(&conn, &json!({})).unwrap();
+        assert_eq!(listed.get("total").and_then(|v| v.as_i64()), Some(1));
+        // 显式按天气筛也一样是空
+        let weather = list(&conn, &json!({ "module": "weather" })).unwrap();
+        assert_eq!(weather.get("total").and_then(|v| v.as_i64()), Some(0));
+
+        // system 没有开关位，永远放行
+        conn.execute(
+            "INSERT INTO notification (id,module,level,title,body,created_at,read) VALUES ('n3','system','normal','测试','',?,0)",
+            rusqlite::params![db::now_ms()],
+        )
+        .unwrap();
+        assert!(unified(&conn).unwrap().iter().any(|i| i.get("id").and_then(|v| v.as_str()) == Some("n3")));
+
+        drop(conn);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

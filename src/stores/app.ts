@@ -110,7 +110,8 @@ export const useAppStore = defineStore('app', {
         }, 60_000)
         // 这些域写库后会改变「通知」的派生条目（日程提醒、逾期待办、重要邮件、天气播报），
         // 只刷 todo 不够，角标会停在旧数字。
-        const noticeSources = new Set(['notification', 'schedule', 'todo', 'mail', 'weather', 'pomodoro'])
+        // settings 也要算：关掉「通知 › 某模块」后，该模块的历史行与派生条目会被过滤掉，角标得跟着降。
+        const noticeSources = new Set(['notification', 'schedule', 'todo', 'mail', 'weather', 'pomodoro', 'settings'])
         bridge().onDataChanged((p) => {
           if (p.domain === 'todo') void this.refreshTodos()
           if (p.domain === 'settings') void this.refreshSettings()

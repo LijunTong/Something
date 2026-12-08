@@ -17,6 +17,9 @@ use tauri::{Emitter, Manager};
 const SEEN_KEY: &str = "notifySeen";
 /// 同一条提醒在这段时间内只推一次（毫秒）。派生条目的 id 是稳定的，靠它做去重。
 const DEDUPE_MS: i64 = 12 * 3_600_000;
+/// 已推记录的保留时长：必须长于调用方可选的最长去重窗口（天气预警按 3 天算），
+/// 否则记录被提前剪掉，一条持续生效的预警会反复重推。
+const SEEN_KEEP_MS: i64 = 7 * 24 * 3_600_000;
 /// 单次后台扫描最多推几条，避免开机瞬间一屏 toast。
 const SCAN_LIMIT: usize = 3;
 
@@ -105,7 +108,7 @@ fn remember(conn: &Connection, id: &str, t: i64) -> Result<(), ApiError> {
     let mut map = seen_map(conn);
     map.retain(|_, v| {
         v.as_i64()
-            .map(|ts| t - ts < DEDUPE_MS)
+            .map(|ts| t - ts < SEEN_KEEP_MS)
             .unwrap_or(false)
     });
     map.insert(id.to_string(), json!(t));
@@ -120,15 +123,41 @@ fn remember(conn: &Connection, id: &str, t: i64) -> Result<(), ApiError> {
 }
 
 pub fn already_seen(conn: &Connection, id: &str) -> bool {
+    already_seen_within(conn, id, DEDUPE_MS)
+}
+
+/// 自定义去重窗口：天气预警这类「持续生效」的提醒要按天级窗口判重，
+/// 不能用派生提醒那份 12 小时口径。
+pub fn already_seen_within(conn: &Connection, id: &str, window_ms: i64) -> bool {
     let t = db::now_ms();
     let mut map = seen_map(conn);
     match map.get(id).and_then(Value::as_i64) {
-        Some(ts) if t - ts < DEDUPE_MS => true,
+        Some(ts) if t - ts < window_ms => true,
         _ => {
             map.remove(id);
             false
         }
     }
+}
+
+/// 模块是否允许出现在通知里。通知中心与推送引擎共用这一处口径：
+/// 用户关掉「通知 › 待办」之后，不只是不弹窗，通知中心里也不该再留着这一条。
+pub fn module_allowed(conn: &Connection, module: &str) -> bool {
+    module_allowed_with(&notify_cfg(conn), module)
+}
+
+/// 同上，但配置由调用方给：通知中心一次要判几十条，别每条都重读一遍设置。
+pub fn module_allowed_with(cfg: &Value, module: &str) -> bool {
+    match module_key(module) {
+        // system / 未知模块没有开关位，永远放行
+        None => true,
+        Some(key) => on(cfg, key, true),
+    }
+}
+
+/// 供通知中心读一次设置、批量判模块用。
+pub fn notify_config(conn: &Connection) -> Value {
+    notify_cfg(conn)
 }
 
 /// 推一条提醒。
@@ -152,6 +181,13 @@ pub fn push(
         _ => "normal",
     };
     let force = dto.get("force").and_then(Value::as_bool).unwrap_or(false);
+    // 可选自定义去重窗口（小时）。缺省走 DEDUPE_MS 那份 12 小时口径；
+    // 天气预警要先按接口给的「持续生效」时段去重，由调用方传进来。
+    let dedupe_ms = dto
+        .get("dedupeHours")
+        .and_then(Value::as_i64)
+        .map(|h| h.clamp(1, 24 * 7) * 3_600_000)
+        .unwrap_or(DEDUPE_MS);
     let explicit_id = dto.get("id").and_then(Value::as_str).unwrap_or("").to_string();
     let id = if explicit_id.is_empty() { db::uid("ntf") } else { explicit_id.clone() };
     if title.is_empty() {
@@ -164,7 +200,7 @@ pub fn push(
                 return Ok(json!({ "ok": true, "id": null, "inApp": false, "system": false, "reason": "MODULE_OFF" }));
             }
         }
-        if already_seen(conn, &id) {
+        if already_seen_within(conn, &id, dedupe_ms) {
             return Ok(json!({ "ok": true, "id": null, "inApp": false, "system": false, "reason": "DEDUPED" }));
         }
     }
