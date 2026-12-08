@@ -162,8 +162,8 @@ function onShellPointerDown(e: PointerEvent) {
   if (e.button !== 0 || locked.value) return
   const el = e.target as HTMLElement | null
   if (!el || el.closest(NO_DRAG)) return
-  // 只有卡片标题区可以起拖，和首页 drag-allow-from=".n-card-header" 保持一致
-  if (!el.closest('.n-card-header')) return
+  // 只有卡片标题区可以起拖（.sec-h = 仪表板卡头；.n-card-header 兼容旧 n-card 卡）
+  if (!el.closest('.n-card-header, .sec-h')) return
   e.preventDefault()
   dragBase = null
   dragging.value = true
