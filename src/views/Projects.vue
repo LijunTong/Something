@@ -3,7 +3,7 @@
 // 看板：项目任务按四列展示，拖拽换列即改状态；项目：卡片网格 + 详情面板。
 // 项目任务可以与待办、日程建立 0..1 关联，状态与时间双向同步由 Rust 侧 project 域负责，
 // 这里只负责发起调用并把结果合并回本地状态。
-import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { DropdownOption } from 'naive-ui'
 import { useRoute, useRouter } from 'vue-router'
 import {
@@ -628,7 +628,7 @@ let off: (() => void) | null = null
 
 /**
  * 深链参数：?project=<id> 打开详情、?new=1 打开新建表单、?tab=projects 切到项目视图。
- * 页面被 KeepAlive 缓存后 onMounted 只跑一次，必须抽出来给路由 query 的 watch 复用。
+ * 首次挂载时处理一次；同页面内 query 变化由下面的 watch 复用。
  */
 async function applyRouteQuery() {
   const id = route.query.project
@@ -648,30 +648,23 @@ async function applyRouteQuery() {
 onMounted(async () => {
   await refreshAll()
   await applyRouteQuery()
+  if (hasBridge()) {
+    off = bridge().onDataChanged((p) => {
+      if (p.domain === 'project') {
+        void loadProjects()
+        void loadBoard()
+        if (detail.value) void loadDetail(detail.value.id)
+      }
+    })
+  }
 })
 
-// 第二次进入走缓存，onMounted 不会再跑：跟着 query 变化重新处理深链。
+// 同一页面内 query 变化：重新处理深链
 watch(() => [route.query.project, route.query.new], () => { void applyRouteQuery() })
 watch(() => route.query.tab, (t) => {
   if ((t === 'board' || t === 'projects') && tab.value !== t) tab.value = t
 })
 
-/** 数据订阅随激活状态挂卸：缓存页隐藏时不该继续刷新看板与详情 */
-function bindDataChanged() {
-  if (!hasBridge()) return
-  off?.()
-  off = bridge().onDataChanged((p) => {
-    if (p.domain === 'project') {
-      void loadProjects()
-      void loadBoard()
-      if (detail.value) void loadDetail(detail.value.id)
-    }
-  })
-}
-onActivated(bindDataChanged)
-onDeactivated(() => {
-  if (off) { off(); off = null }
-})
 onBeforeUnmount(() => {
   if (off) { off(); off = null }
 })

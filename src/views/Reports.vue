@@ -11,7 +11,6 @@ import EmptyArt from '@/components/EmptyArt.vue'
 import AppTabs from '@/components/ui/AppTabs.vue'
 import type { TabItem } from '@/components/ui/types'
 import { call, hasBridge } from '@/lib/ipc'
-import { useRefreshOnActivate } from '@/composables/usePageCache'
 import { log } from '@/lib/logger'
 import type { ReportRow } from '@/types/api'
 import '@/styles/reports.css'
@@ -194,8 +193,7 @@ watch(kind, async () => {
   const latest = history.value[0]
   if (latest) await openReport(latest.id)
 })
-// 缓存回来时只重拉历史列表，当前选中的报告保持不动
-useRefreshOnActivate(() => loadHistory())
+// 页面不做缓存：每次进入走 onMounted 重新取数，不用再单独补一次
 
 onMounted(async () => {
   await loadHistory()

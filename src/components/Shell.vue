@@ -128,26 +128,19 @@ function scrollContainer(): HTMLElement | null {
 }
 
 /**
- * 每个页面记住自己的滚动位置：缓存页（列表）回来时回到原位，
- * 新页面（没有记录）从顶部开始。放在 Shell 里做，是因为滚动容器在这里。
+ * 页面不做缓存，切走即卸载：内容区每次都从顶部开始，不再按路径记忆滚动位置。
+ * 放在 Shell 里做，是因为滚动容器在这里。
  */
-const scrollTops = new Map<string, number>()
-let lastPath = route.path
 watch(
   () => route.path,
-  (to) => {
-    // 这里还在旧页面的渲染里（pre-flush），先记下当前页滚到哪
-    const el = scrollContainer()
-    if (el) scrollTops.set(lastPath, el.scrollTop)
-    lastPath = to
+  () => {
     nextTick(() => {
-      const top = scrollTops.get(to) ?? 0
       const apply = () => {
-        const next = scrollContainer()
-        if (next && Math.abs(next.scrollTop - top) > 1) next.scrollTop = top
+        const el = scrollContainer()
+        if (el && el.scrollTop !== 0) el.scrollTop = 0
       }
       apply()
-      // 页面内容刚插回来时高度可能还没定，下一帧再对齐一次
+      // 页面内容刚插进来时高度可能还没定，下一帧再对齐一次
       requestAnimationFrame(apply)
     })
   }

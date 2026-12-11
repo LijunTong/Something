@@ -15,12 +15,6 @@ const store = useAppStore()
 // 否则每个挂件窗口都会各查一次 GitHub 并各弹一条通知。widget.cjs 在 hash 里带 surface=widget。
 const isWidgetSurface = /[?&]surface=widget/.test(window.location.hash)
 
-/**
- * 需要保留现场（滚动位置 / 筛选条件 / 选中项）的列表页。
- * 仪表盘、天气、番茄钟、设置不进缓存：它们的定时器与数据在后台继续跑会更耗电，也没有「留在原位」的意义。
- */
-const CACHED_PAGES = ['Feed', 'Mail', 'Notice', 'Todo', 'Projects', 'Reports', 'Schedule']
-
 // 调试用：把最近一次运行时错误的完整信息显示在页面顶部。
 // 定位完可删掉这段以及下方 template 里的 <n-alert>。
 const lastError = ref<{ message: string; info?: string; stack?: string } | null>(null)
@@ -394,13 +388,9 @@ onBeforeUnmount(() => {
               <!-- 外壳（侧栏 + 顶栏 + 内容容器）只在这里挂一次：
                    以前每个视图各自包一层 <Shell>，切菜单会整块重建，每日一言、侧栏、顶栏都跟着重来 -->
               <Shell v-if="!isWidgetSurface">
-                <router-view v-slot="{ Component }">
-                  <!-- 列表页缓存：切走再回来保留滚动位置、筛选条件与已选中的条目。
-                       组件名取自 <script setup> 的文件名（Feed/Mail/…），名字对不上就不会被缓存。 -->
-                  <KeepAlive :include="CACHED_PAGES" :max="8">
-                    <component :is="Component" />
-                  </KeepAlive>
-                </router-view>
+                <!-- 页面不做缓存：切走即卸载，回来重新挂载取数。
+                     不再用 KeepAlive，页面里也就不要写 onActivated / onDeactivated。 -->
+                <router-view />
               </Shell>
               <router-view v-else />
               <!-- 全局更新弹窗：设置页按钮与启动通知复用这一个实例，挂件窗口不挂 -->

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import {
   NButton, NCheckbox, NInput, NSelect, NTag, NText, NAvatar, NEmpty, NSpin, NScrollbar,
   NList, NListItem,
@@ -512,7 +512,7 @@ async function changeAutoSync(v: number) {
 }
 
 /** 主进程自动同步完成后会广播 mail 变更；这里刷新账户/文件夹/列表让界面立刻反映。
-    页面被 KeepAlive 缓存，订阅必须随 onActivated / onDeactivated 挂卸，否则隐藏时仍在刷新。 */
+    页面不做缓存，组件挂载即订阅、卸载即退订。 */
 let stopDataChanged: (() => void) | null = null
 onMounted(async () => {
   await loadAccounts()
@@ -522,21 +522,12 @@ onMounted(async () => {
   await settings.load()
   const cfg = settings.settings.value
   autoSyncMin.value = Number(cfg.mail?.autoSyncMin ?? 15)
-})
-onActivated(() => {
-  if (!hasBridge()) return
-  stopDataChanged?.()
-  stopDataChanged = bridge().onDataChanged((p) => {
-    if (p.domain !== 'mail') return
-    void reloadAll()
-  })
-})
-onDeactivated(() => {
-  if (stopDataChanged) { stopDataChanged(); stopDataChanged = null }
-  // 抽屉 Teleport 到 body，KeepAlive 缓存后不会随页面隐藏，离开时必须显式收起。
-  showReader.value = false
-  showAccounts.value = false
-  showRules.value = false
+  if (hasBridge()) {
+    stopDataChanged = bridge().onDataChanged((p) => {
+      if (p.domain !== 'mail') return
+      void reloadAll()
+    })
+  }
 })
 // 同一页面里再从仪表盘点另一封时重新定位
 watch(focusKey, (v) => { void applyFocus(String(v || '')) })

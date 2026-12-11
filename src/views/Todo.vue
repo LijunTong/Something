@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, watch } from 'vue'
+import { ref, computed, onBeforeUnmount, onMounted, watch } from 'vue'
 import {
   useMessage, useDialog,
   NButton, NInput, NSelect, NCheckbox, NEmpty, NSpin, NAlert,
@@ -102,8 +102,8 @@ function onShortcut(e: KeyboardEvent) {
     return
   }
 }
-/* 全局快捷键与数据订阅：页面被 KeepAlive 缓存，onBeforeUnmount 不会再跑，
-   必须在 onActivated / onDeactivated 成对挂载与卸载，否则离开页面后按 N 仍会弹新建框。 */
+/* 全局快捷键与数据订阅：页面不做缓存，挂载时装、卸载时卸，
+   否则离开页面后按 N 仍会弹新建框。 */
 
 const now = () => Date.now()
 const startOfToday = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime() }
@@ -715,8 +715,7 @@ function unbindPage() {
   if (offPlan) { offPlan(); offPlan = null }
 }
 
-onActivated(bindPage)
-onDeactivated(unbindPage)
+onMounted(bindPage)
 onBeforeUnmount(unbindPage)
 
 // 同一页面里再从仪表盘点另一条：组件被复用，onMounted 不会再跑

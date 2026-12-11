@@ -8,7 +8,6 @@ import type { TabItem } from '@/components/ui/types'
 import { call, bridge, plain } from '@/lib/ipc'
 import { log } from '@/lib/logger'
 import { useFocusQuery } from '@/composables/useFocusQuery'
-import { useRefreshOnActivate } from '@/composables/usePageCache'
 import type { ScheduleRow, CalendarRow } from '@/types/api'
 import '@/styles/schedule.css'
 
@@ -648,8 +647,7 @@ onMounted(async () => {
 })
 // 同一页面里再从仪表盘点另一条日程时重新定位
 watch([focusKey, focusAtQuery], () => { void applyFocus(focusKey.value, focusAtQuery.value) })
-// 日程页没有订阅 data-changed，缓存回来时自己补一次，避免看到别处刚改过的旧数据
-useRefreshOnActivate(() => load())
+// 日程页没有订阅 data-changed；页面不做缓存，每次进入由 onMounted 重新取数
 </script>
 
 <template>
