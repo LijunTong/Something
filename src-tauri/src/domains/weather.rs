@@ -502,6 +502,7 @@ pub fn broadcast_tick(
 }
 
 /// 与 broadcast_tick 相同，但用传入的毫秒时间（单元测试可注入 9:00）。
+#[cfg(test)]
 pub fn broadcast_tick_at(conn: &Connection, now: i64) -> Result<Option<String>, ApiError> {
     broadcast_tick_inner(None, conn, now)
 }

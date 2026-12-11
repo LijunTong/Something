@@ -421,10 +421,7 @@ fn write_plan(conn: &Connection, dto: &Value) -> Result<Value, ApiError> {
     let mode = if dto.get("mode").and_then(|v| v.as_str()) == Some("replace") { "replace" } else { "merge" };
     let project_input = dto.get("project").cloned().unwrap_or_else(|| json!({}));
 
-    let mut completed: Vec<String> = Vec::new();
-    let mut deleted: Vec<String> = Vec::new();
-
-    let (plan, list, created, updated) = db::with_tx(conn, |c| {
+    let (plan, list, created, updated, deleted) = db::with_tx(conn, |c| {
         let (plan, list) = ensure_project(c, &project_input)?;
         let plan_key = plan.get("projectKey").and_then(|v| v.as_str()).unwrap_or("").to_string();
         let prefix = format!("{}:", plan_key);
@@ -432,7 +429,6 @@ fn write_plan(conn: &Connection, dto: &Value) -> Result<Value, ApiError> {
         let mut kept: Vec<String> = Vec::new();
         let mut created = 0i64;
         let mut updated = 0i64;
-        let mut completed: Vec<String> = Vec::new();
         let mut deleted: Vec<String> = Vec::new();
 
         for (index, item) in items.iter().enumerate() {
@@ -462,30 +458,23 @@ fn write_plan(conn: &Connection, dto: &Value) -> Result<Value, ApiError> {
                 fields["status"] = json!(if done { "已完成" } else { "未开始" });
             }
 
-            let (todo_id, status, was_status) = match exists {
+            let todo_id = match exists {
                 None => {
                     fields["listId"] = json!(list_id);
                     fields["sourceType"] = json!("plan");
                     fields["sourceRef"] = json!(reference);
                     let row = todo::create_raw(c, &fields)?;
                     created += 1;
-                    let id = row.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
-                    let st = row.get("status").and_then(|v| v.as_str()).unwrap_or("").to_string();
-                    (id, st, String::new())
+                    row.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string()
                 }
                 Some(row) => {
                     let id = row.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
                     fields["id"] = json!(id);
-                    let st_old = row.get("status").and_then(|v| v.as_str()).unwrap_or("").to_string();
-                    let updated_row = todo::update_raw(c, &fields)?;
+                    todo::update_raw(c, &fields)?;
                     updated += 1;
-                    let st = updated_row.get("status").and_then(|v| v.as_str()).unwrap_or("").to_string();
-                    (id, st, st_old)
+                    id
                 }
             };
-            if status == "已完成" && was_status != "已完成" {
-                completed.push(todo_id.clone());
-            }
             if item.has_subtasks {
                 sync_subtasks(c, &todo_id, item, mode)?;
             }
@@ -524,10 +513,9 @@ fn write_plan(conn: &Connection, dto: &Value) -> Result<Value, ApiError> {
         )?;
         let fresh = db::query_one(c, "SELECT * FROM project_plan WHERE id = ?", &[json!(pid)])?
             .ok_or_else(|| ApiError::not_found("project_plan"))?;
-        Ok((fresh, list, created, updated))
+        Ok((fresh, list, created, updated, deleted))
     })?;
 
-    let _ = &mut completed;
     let out = {
         let list_id = list.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
         let list_row = db::query_one(conn, "SELECT * FROM todo_list WHERE id = ?", &[json!(list_id)])?;

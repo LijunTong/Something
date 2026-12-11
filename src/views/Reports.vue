@@ -4,7 +4,7 @@
 // 人工补充单独存一列，重新汇总不会冲掉；导出时两者拼成一份 Markdown 落到数据目录 exports/。
 import { computed, onMounted, ref, watch } from 'vue'
 import {
-  NButton, NCard, NEmpty, NH2, NH3, NInput, NModal, NTag, NText, useMessage
+  NButton, NEmpty, NH2, NH3, NInput, NModal, NTag, NText, useMessage
 } from 'naive-ui'
 import PageHead from '@/components/PageHead.vue'
 import EmptyArt from '@/components/EmptyArt.vue'

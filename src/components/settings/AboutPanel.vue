@@ -2,10 +2,10 @@
 import SectionTitle from '@/components/settings/SectionTitle.vue'
 import BrandMark from '@/components/BrandMark.vue'
 import { computed, onMounted, ref } from 'vue'
-import { NCard, NButton, NTag, NModal, NDescriptions, NDescriptionsItem, NAlert, NList, NListItem, NProgress, NSwitch, useMessage } from 'naive-ui'
+import { NCard, NButton, NTag, NModal, NDescriptions, NDescriptionsItem, NList, NListItem, NProgress, NSwitch, useMessage } from 'naive-ui'
 import { call, bridge, hasBridge } from '@/lib/ipc'
 import { log } from '@/lib/logger'
-import { checkUpdate, formatBytes, ignoreUpdateVersion, initUpdate, restoreUpdateNotice, updatePrefsSnapshot, updateState } from '@/composables/useUpdate'
+import { checkUpdate, formatBytes, initUpdate, restoreUpdateNotice, updatePrefsSnapshot, updateState } from '@/composables/useUpdate'
 import { useAppStore } from '@/stores/app'
 
 const message = useMessage()
@@ -71,11 +71,6 @@ async function setAutoCheck(value: boolean) {
 async function remindNow() {
   await restoreUpdateNotice()
   message.info('已恢复更新提醒')
-}
-
-async function ignoreLatest() {
-  await ignoreUpdateVersion(s.info?.latest)
-  message.info('已忽略该版本的提示')
 }
 </script>
 

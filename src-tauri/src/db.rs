@@ -200,16 +200,6 @@ fn to_sq(v: &Value) -> SqValue {
     }
 }
 
-fn from_sq(v: SqValue) -> Value {
-    match v {
-        SqValue::Null => Value::Null,
-        SqValue::Integer(i) => json!(i),
-        SqValue::Real(f) => json!(f),
-        SqValue::Text(s) => Value::String(s),
-        SqValue::Blob(b) => Value::String(String::from_utf8_lossy(&b).to_string()),
-    }
-}
-
 /// 行内取值：ValueRef 是借用形态，直接映射成 JSON，避免额外 clone。
 fn from_ref(v: ValueRef<'_>) -> Value {
     match v {

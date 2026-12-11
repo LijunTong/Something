@@ -1,7 +1,6 @@
 <!-- 线性 SVG 图标符号集，与原型一致 -->
 <template>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol>
   <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5 19 19M19 5l-1.5 1.5M6.5 17.5 5 19"/></symbol>
   <symbol id="i-partly" viewBox="0 0 24 24"><circle cx="8" cy="8" r="3"/><path d="M8 1.8v1.6M2 8h1.6M3.8 3.8l1.2 1.2M13.2 3.8 12 5"/><path d="M8 18h9a3.2 3.2 0 0 0 .3-6.4 4.5 4.5 0 0 0-8.5-.9A3.7 3.7 0 0 0 8 18Z"/></symbol>
   <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18h10a3.5 3.5 0 0 0 .3-7 5 5 0 0 0-9.4-1A4 4 0 0 0 7 18Z"/></symbol>

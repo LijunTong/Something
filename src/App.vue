@@ -87,71 +87,8 @@ const BASE_TOKENS: Record<string, number> = {
 }
 
 /**
- * 自写样式统一使用的调色板：主题（浅/深）与强调色都在这里映射成 CSS 变量。
- * 组件库外观由 Naive 的 themeOverrides 负责，这两者必须同步，页面才不会「只变一半」。
- */
-function palette(dark: boolean, accent: string): Record<string, string> {
-  const surface = dark ? '#171410' : '#fffaf3'
-  const canvas = dark ? '#101216' : '#eeebe2'
-  // 深色下主色需要「提亮」才能在本体灰蓝底上够对比；提亮后主色底上的文字改用深墨色
-  const primary = dark ? blendColor(accent, 0.42) : blendColor(accent, -0.3)
-  return {
-    '--bg': canvas,
-    '--surface': surface,
-    '--surface-2': dark ? '#1d1914' : '#faf1e4',
-    '--border': dark ? '#2a2722' : '#e9ddcb',
-    '--border-soft': dark ? '#211f1b' : '#f1e7d8',
-    '--border-strong': dark ? '#3a352d' : '#d8c8b2',
-    '--text': dark ? '#ece7dd' : '#1b1610',
-    '--text-2': dark ? '#cfc6b8' : '#4a4036',
-    '--muted': dark ? '#a0968a' : '#6f6458',
-    '--muted-2': dark ? '#736a5e' : '#a89a88',
-    '--primary': primary,
-    '--primary-2': dark ? blendColor(accent, 0.6) : '#e06a3f',
-    '--primary-hover': dark ? blendColor(accent, 0.55) : '#a3381a',
-    // 天气 Hero 用独立的深色渐变：深色下保持深底 + 白字，避免提亮主色导致对比度崩掉
-    '--hero-from': dark ? mixColor('#101216', accent, 0.45) : accent,
-    '--hero-to': dark ? mixColor('#101216', accent, 0.72) : '#e06a3f',
-    '--on-hero': '#ffffff',
-    '--primary-soft': mixColor(surface, primary, dark ? 0.34 : 0.2),
-    '--primary-softer': mixColor(surface, primary, dark ? 0.16 : 0.08),
-    // 深色下主色被提亮，主色底上的文字改用深墨色，保证对比度
-    '--on-primary': dark ? '#171008' : '#fffaf4',
-    '--switch-knob': '#ffffff',
-    '--accent': dark ? '#fb923c' : '#c2410c',
-    '--accent-soft': dark ? '#3a2412' : '#fff7ed',
-    '--accent-border': dark ? '#7c2d12' : '#fed7aa',
-    '--danger': dark ? '#f87171' : '#dc2626',
-    '--ok': dark ? '#4ade80' : '#16a34a',
-    '--ok-soft': dark ? '#123524' : '#dcfce7',
-    '--chip': dark ? '#2a241c' : '#f1f5f9',
-    // 待办四象限的格子底色：surface 混入语义色，深浅色与强调色切换时自动跟着变
-    '--quad-1-bg': mixColor(surface, dark ? '#fb923c' : '#c2410c', dark ? 0.16 : 0.09),
-    '--quad-2-bg': mixColor(surface, primary, dark ? 0.16 : 0.07),
-    '--quad-3-bg': mixColor(surface, dark ? '#f87171' : '#dc2626', dark ? 0.12 : 0.055),
-    '--quad-4-bg': dark ? '#221d17' : '#f6efe5',
-    // 四象限卡片底色：只做极轻的一层同色提示，避免整屏四色卡片晃眼（区块底色承担分区识别）
-    '--quad-1-card': mixColor(surface, dark ? '#fb923c' : '#c2410c', dark ? 0.08 : 0.025),
-    '--quad-2-card': mixColor(surface, primary, dark ? 0.08 : 0.025),
-    '--quad-3-card': mixColor(surface, dark ? '#f87171' : '#dc2626', dark ? 0.07 : 0.02),
-    '--quad-4-card': mixColor(surface, dark ? '#a89a88' : '#8a7a66', dark ? 0.05 : 0.015),
-    '--shadow-card': dark ? '0 1px 2px rgba(0,0,0,.4)' : '0 1px 2px rgba(0,0,0,.03)',
-    '--shadow-hover': dark ? '0 2px 10px rgba(0,0,0,.45)' : '0 2px 8px rgba(196,68,29,.08)',
-    '--overlay': dark ? 'rgba(8,6,4,.62)' : 'rgba(27,22,16,.38)',
-    // 品牌标里的「白色面板」：浅色下是白卡，深色下换成深底，避免整枚标在深色里发光
-    '--brand-plate': dark ? '#1d1914' : '#ffffff',
-    // 侧栏品牌标的容器：白/深底 + 品牌色柔和投影（见 styles/app.css .brand-mark 注释）
-    '--brand-shadow-1': mixColor(surface, primary, dark ? 0.4 : 0.2),
-    '--brand-shadow-2': mixColor(surface, primary, dark ? 0.34 : 0.16),
-    '--toast-bg': dark ? '#0b1220' : '#1f2937',
-    '--toast-text': '#ffffff',
-    '--focus-bg': '#0b1220'
-  }
-}
-
-/**
  * 设计系统 A「纸白 + 墨黑」：中性纸面、1px 细线、无卡片阴影。
- * 与暖纸版 palette() 并存，切换时只改 rootVars 的取值来源。
+ * 与石墨版 graphitePalette() 并存，切换时只改 rootVars 的取值来源。
  * 强调色只影响主色派生：浅色直接用，深色提亮后配深墨字。
  */
 function editorialPalette(dark: boolean, accent: string): Record<string, string> {

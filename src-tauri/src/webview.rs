@@ -26,21 +26,19 @@ pub fn disable_default_context_menu(win: &tauri::WebviewWindow) {
         };
         let handler = ContextMenuRequestedEventHandler::create(Box::new(|_sender, args| {
             let Some(args) = args else { return Ok(()) };
-            unsafe {
-                // 可编辑目标（输入框、textarea、contentEditable）保留原生菜单，
-                // 剪切/复制/粘贴仍然可用；其余区域直接拦掉，交给前端自绘菜单。
-                let editable = args
-                    .ContextMenuTarget()
-                    .ok()
-                    .map(|target| {
-                        let mut flag = windows_core::BOOL(0);
-                        let _ = target.IsEditable(&mut flag);
-                        flag.as_bool()
-                    })
-                    .unwrap_or(false);
-                if !editable {
-                    let _ = args.SetHandled(true);
-                }
+            // 可编辑目标（输入框、textarea、contentEditable）保留原生菜单，
+            // 剪切/复制/粘贴仍然可用；其余区域直接拦掉，交给前端自绘菜单。
+            let editable = args
+                .ContextMenuTarget()
+                .ok()
+                .map(|target| {
+                    let mut flag = windows_core::BOOL(0);
+                    let _ = target.IsEditable(&mut flag);
+                    flag.as_bool()
+                })
+                .unwrap_or(false);
+            if !editable {
+                let _ = args.SetHandled(true);
             }
             Ok(())
         }));

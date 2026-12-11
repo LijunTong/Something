@@ -3,7 +3,7 @@ import { ref, computed, onBeforeUnmount, onMounted, watch } from 'vue'
 import {
   useMessage, useDialog,
   NButton, NInput, NSelect, NCheckbox, NEmpty, NSpin, NAlert,
-  NModal, NForm, NFormItem, NTag, NDrawer, NDrawerContent, NSpace, NTooltip, NDatePicker, NText, NPopover,
+  NModal, NForm, NFormItem, NTag, NDrawer, NDrawerContent, NSpace, NDatePicker, NText, NPopover,
   NDropdown, NSwitch
 } from 'naive-ui'
 import type { DropdownOption } from 'naive-ui'

@@ -6,7 +6,6 @@ import { cardView, isCardKey } from '@/composables/useCardViews'
 import { provideWidgetContext, type WidgetContext } from '@/lib/widgetContext'
 import { call, hasBridge } from '@/lib/ipc'
 import { useSettings } from '@/composables/useSettings'
-import { triggerHomeRefresh } from '@/composables/useHomeRefresh'
 // 图标 sprite 平时由 Shell 挂载；挂件窗口不经过 Shell，缺了它所有 <use href="#i-…"> 都是空白
 import Icons from '@/components/Icons.vue'
 import type { WidgetBoundsResult, WidgetItem, WidgetListResult } from '@/types/api'

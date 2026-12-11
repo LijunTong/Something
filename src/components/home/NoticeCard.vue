@@ -17,10 +17,6 @@ const loading = ref(false)
 const root = ref<HTMLElement | null>(null)
 const marking = ref(false)
 
-const ICONS: Record<string, string> = {
-  schedule: '#i-clock', todo: '#i-check', mail: '#i-mail', weather: '#i-sun'
-}
-
 /** 接口返回非数组时（旧库/旧后端形状）不能让 computed 抛错：否则每次渲染都会抛一次 */
 function asRows(v: unknown): NotificationItem[] {
   return Array.isArray(v) ? (v as NotificationItem[]) : []
@@ -33,9 +29,6 @@ const unread = computed(() => unreadItems.value.length)
 
 function onMenu(key: string) {
   if (key === 'readAll') void markAll()
-}
-function idOf(moduleName: string): string {
-  return ICONS[moduleName] || '#i-bell'
 }
 function timeText(ts: number): string {
   return new Date(ts).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })

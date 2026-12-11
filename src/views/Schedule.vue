@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { ref, computed, nextTick, onMounted, watch } from 'vue'
-import { useMessage, useDialog, NButton, NInput, NSelect, NModal, NForm, NFormItem, NDrawer, NDrawerContent, NSpace, NTag, NCheckbox, NEmpty, NDatePicker, NAlert, NDropdown } from 'naive-ui'
+import { ref, computed, onMounted, watch } from 'vue'
+import { useMessage, useDialog, NButton, NInput, NSelect, NModal, NForm, NFormItem, NDrawer, NDrawerContent, NSpace, NTag, NEmpty, NDatePicker, NAlert, NDropdown } from 'naive-ui'
 import { useAppStore } from '@/stores/app'
 import PageHead from '@/components/PageHead.vue'
 import AppTabs from '@/components/ui/AppTabs.vue'
@@ -48,7 +48,6 @@ const showDrawer = ref(false)
 const showModal = ref(false)
 /** 有值表示正在编辑这条日程，为空表示新建 */
 const editingId = ref<string | null>(null)
-const showList = ref(false)
 const conflicts = ref<string[]>([])
 const form = ref({
   title: '',

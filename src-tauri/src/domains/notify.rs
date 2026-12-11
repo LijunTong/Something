@@ -140,12 +140,6 @@ pub fn already_seen_within(conn: &Connection, id: &str, window_ms: i64) -> bool 
     }
 }
 
-/// 模块是否允许出现在通知里。通知中心与推送引擎共用这一处口径：
-/// 用户关掉「通知 › 待办」之后，不只是不弹窗，通知中心里也不该再留着这一条。
-pub fn module_allowed(conn: &Connection, module: &str) -> bool {
-    module_allowed_with(&notify_cfg(conn), module)
-}
-
 /// 同上，但配置由调用方给：通知中心一次要判几十条，别每条都重读一遍设置。
 pub fn module_allowed_with(cfg: &Value, module: &str) -> bool {
     match module_key(module) {

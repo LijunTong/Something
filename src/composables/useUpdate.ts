@@ -12,7 +12,7 @@ import type { UpdateCheckResult, UpdateProgressEvent } from '@/types/api'
 
 export { describeUpdateError }
 
-export type UpdatePhase = 'idle' | 'checking' | 'details' | 'downloading' | 'ready' | 'installing' | 'error'
+type UpdatePhase = 'idle' | 'checking' | 'details' | 'downloading' | 'ready' | 'installing' | 'error'
 type LastAction = 'check' | 'download' | 'install'
 
 const state = reactive({

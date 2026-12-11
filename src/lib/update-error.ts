@@ -2,7 +2,7 @@
 //
 // 单独放在 lib 里而不是塞进组合式函数：这段是纯函数、没有 Vue 依赖，
 // 可以直接用 esbuild 打包后在 Node 里跑断言（IPC 抛出的形态和运行时一致）。
-export interface UpdateErrorText {
+interface UpdateErrorText {
   code: string
   text: string
 }

@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
 import {
-  NButton, NInput, NTag, NSpin, NSkeleton, NAlert, NCard,
+  NButton, NInput, NTag, NSkeleton, NAlert, NCard,
   NDrawer, NDrawerContent, NEmpty, NScrollbar, NModal,
   NDescriptions, NDescriptionsItem, NConfigProvider, NDropdown, useMessage
 } from 'naive-ui'
@@ -19,7 +18,6 @@ import type { AllSettings, NotificationItem, WeatherCity, WeatherCitySearchResul
 import '@/styles/weather.css'
 
 const message = useMessage()
-const router = useRouter()
 
 /* ---------- 状态 ---------- */
 const cities = ref<WeatherCity[]>([])

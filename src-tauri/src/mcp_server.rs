@@ -9,8 +9,6 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use crate::db::ApiError;
-
 const PROTOCOL: &str = "2025-06-18";
 const SUPPORTED: [&str; 3] = ["2025-06-18", "2025-03-26", "2024-11-05"];
 const MAX_BODY: usize = 1024 * 1024;
@@ -553,6 +551,3 @@ pub fn stats_snapshot(server: &Server) -> Value {
         "lastError": server.stats.last_error.lock().ok().and_then(|v| v.clone()),
     })
 }
-
-/// 转发给 tool 执行层用（保留给后续扩展：目前只用到项目计划四个工具）。
-pub type ToolResult = Result<Value, ApiError>;

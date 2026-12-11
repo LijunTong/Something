@@ -10,7 +10,6 @@ pub struct HttpResponse {
     pub status: u16,
     pub body: String,
     pub etag: Option<String>,
-    pub last_modified: Option<String>,
 }
 
 /// 代理设置（对应 settings 里的 network 段）：
@@ -265,9 +264,8 @@ pub fn proxy_in_use(url: &str) -> bool {
 fn read(resp: ureq::Response) -> HttpResponse {
     let status = resp.status();
     let etag = resp.header("etag").map(|s| s.to_string());
-    let last_modified = resp.header("last-modified").map(|s| s.to_string());
     let body = resp.into_string().unwrap_or_default();
-    HttpResponse { status, body, etag, last_modified }
+    HttpResponse { status, body, etag }
 }
 
 pub fn network_error(detail: &str) -> ApiError {

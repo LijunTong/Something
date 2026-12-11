@@ -4,7 +4,7 @@
 import { nextTick, onBeforeUnmount, ref, watch, type Ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
-export type FocusHintType = 'info' | 'warning'
+type FocusHintType = 'info' | 'warning'
 
 export interface FocusHint {
   type: FocusHintType

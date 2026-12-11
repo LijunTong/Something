@@ -98,12 +98,6 @@ fn quote(value: &str) -> String {
     format!("\"{}\"", value.replace('\\', "\\\\").replace('"', "\\\""))
 }
 
-/// SMTP 的 2xx 判定，等价 /^2[0-9][0-9][ ]/。
-fn is_2xx(line: &str) -> bool {
-    let b = line.as_bytes();
-    b.len() >= 4 && b[0] == b'2' && b[1].is_ascii_digit() && b[2].is_ascii_digit() && b[3] == b' '
-}
-
 /// 凭据解包：新版是 `{"plain":"..."}`；旧版可能是 JSON 字符串或裸明文（对齐 旧版服务/secret.cjs）。
 pub fn unpack_secret(raw: &str) -> String {
     let s = raw.trim();

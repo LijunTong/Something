@@ -7,7 +7,7 @@ import PageHead from '@/components/PageHead.vue'
 import { call, bridge } from '@/lib/ipc'
 import { log } from '@/lib/logger'
 import { isTypingTarget, matchesCombo } from '@/lib/shortcut'
-import type { PomodoroState, PomodoroStats, PomodoroConfig, PomodoroSessionRow } from '@/types/api'
+import type { PomodoroState, PomodoroStats, PomodoroConfig } from '@/types/api'
 import '@/styles/pomodoro.css'
 
 const store = useAppStore()
@@ -81,7 +81,6 @@ async function start() {
 }
 async function pause() { st.value = await call(() => bridge().pomodoro.pause(), st.value); message.info('已暂停') }
 async function resume() { st.value = await call(() => bridge().pomodoro.resume(), st.value); message.success('继续专注') }
-async function complete() { st.value = await call(() => bridge().pomodoro.complete(), st.value); await loadAll(); message.success('番茄完成，休息一下') }
 async function skipBreak() { st.value = await call(() => bridge().pomodoro.skipBreak(), st.value); message.info('已跳过休息') }
 /** 退出全屏：只收覆盖层与系统全屏，番茄计时继续；要中断本轮用「放弃」。 */
 function exitFocus() { focusMode.value = false }

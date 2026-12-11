@@ -3,7 +3,7 @@ import { computed, ref, type ComputedRef } from 'vue'
 import type { CardKey } from '@/composables/useHomeCards'
 
 /** 全量刷新：首页顶部「刷新」按钮与模块写库广播走这里 */
-export const homeRefreshToken = ref(0)
+const homeRefreshToken = ref(0)
 
 /** 单卡片刷新：卡片菜单里的「刷新」只动这一张，其余卡片不重排、不闪 */
 const cardTokens = ref<Partial<Record<CardKey, number>>>({})

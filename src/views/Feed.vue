@@ -48,7 +48,6 @@ const showReader = ref(false)
 const route = useRoute()
 // 深链定位：仪表盘点某篇文章 → /feed?focus=<id>（兼容旧 ?item=<id>）
 const {
-  focusId: focusKey,
   hint: hint,
   highlight: highlightId,
   locate: locateFocus,
@@ -82,12 +81,6 @@ const smartNav = [
   { kind: 'starred' as FeedKind, label: '收藏', icon: 'i-star' },
   { kind: 'later' as FeedKind, label: '稍后读', icon: 'i-clock' }
 ]
-const freqOptions = [
-  { label: '每小时', value: 60 },
-  { label: '每 6 小时', value: 360 },
-  { label: '每天', value: 1440 }
-]
-
 const unreadCount = computed(() => allItems.value.filter((i) => !i.read).length)
 /** 最后抓取时间：取所有订阅源里最新的 lastFetchAt */
 const lastFetchText = computed(() => {

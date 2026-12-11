@@ -5,7 +5,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import {
-  NBadge, NButton, NCard, NEmpty, NPopconfirm,
+  NBadge, NButton, NEmpty, NPopconfirm,
   NSpin, NTag, NText, NAlert, useMessage
 } from 'naive-ui'
 import PageHead from '@/components/PageHead.vue'

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { NButton, NSwitch, NTag, NEmpty, NSpin, NDropdown, useMessage } from 'naive-ui'
+import { NButton, NSwitch, NTag, NEmpty, NSpin, NDropdown } from 'naive-ui'
 import AppSelect from '@/components/ui/AppSelect.vue'
 import type { DropdownOption } from 'naive-ui'
 import type { ProjectBoardColumn, ProjectRow, ProjectTagRow, ProjectTaskRow } from '@/types/api'
@@ -32,7 +32,6 @@ const emit = defineEmits<{
   (e: 'convertSchedule', task: ProjectTaskRow): void
   (e: 'unlink', task: ProjectTaskRow, what: 'todo' | 'schedule'): void
 }>()
-const message = useMessage()
 
 const projectOptions = computed(() => props.projects.map((p) => ({ label: p.name, value: p.id })))
 const tagOptions = computed(() => props.tags.map((t) => ({ label: t.name, value: t.id })))

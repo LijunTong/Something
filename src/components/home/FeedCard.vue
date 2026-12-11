@@ -4,14 +4,13 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import HomeCardMenu from '@/components/home/HomeCardMenu.vue'
 import HomeCardTitle from '@/components/home/HomeCardTitle.vue'
-import { NEmpty, NSpin, useMessage } from 'naive-ui'
+import { NEmpty, NSpin } from 'naive-ui'
 import { call, bridge, hasBridge } from '@/lib/ipc'
 import { log } from '@/lib/logger'
 import { useAutoRows } from '@/composables/useAutoRows'
 import type { FeedItem, FeedSource } from '@/types/api'
 
 const router = useRouter()
-const message = useMessage()
 const root = ref<HTMLElement | null>(null)
 const items = ref<FeedItem[]>([])
 const sourceCount = ref(0)

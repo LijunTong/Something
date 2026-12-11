@@ -4,7 +4,7 @@ import { useRouter } from 'vue-router'
 import { NModal, NInput, NEmpty, NSpin, NTag } from 'naive-ui'
 import { call, bridge, hasBridge } from '@/lib/ipc'
 import { log } from '@/lib/logger'
-import type { SearchGroup, SearchItem } from '@/types/api'
+import type { SearchGroup } from '@/types/api'
 import '@/styles/search.css'
 
 const props = defineProps<{ show: boolean }>()

@@ -8,7 +8,6 @@ use std::time::Duration;
 
 use crate::db::ApiError;
 
-const OWNER_REPO: &str = "LijunTong/Something";
 const REPO_URL: &str = "https://github.com/LijunTong/Something";
 const RELEASES_URL: &str = "https://github.com/LijunTong/Something/releases";
 const LATEST_API: &str = "https://api.github.com/repos/LijunTong/Something/releases/latest";

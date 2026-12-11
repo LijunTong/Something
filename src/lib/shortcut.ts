@@ -1,5 +1,5 @@
 // 快捷键匹配：统一的组合键生成与比较，支持 Ctrl+1-2 这样的区间写法。
-export function comboOf(e: KeyboardEvent): string {
+function comboOf(e: KeyboardEvent): string {
   const parts: string[] = []
   if (e.ctrlKey) parts.push('Ctrl')
   if (e.altKey) parts.push('Alt')

@@ -5,7 +5,7 @@
  * 浅色下是淡淡的纸面染色，深色下是低亮度石墨染色，不再整块铺深棕。
  */
 
-export type SkyTone = { tone: string }
+type SkyTone = { tone: string }
 
 /** 晴→暖金、多云→灰褐、阴→中性灰、雨→雾蓝、雷→灰紫、雪→冷青、雾→灰绿、霾→暖灰、沙尘→土金 */
 export const SKY_TONES = {

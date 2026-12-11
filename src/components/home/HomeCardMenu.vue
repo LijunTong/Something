@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { useRouter } from 'vue-router'
 import { NDropdown, NButton, NTag, NTooltip, useMessage } from 'naive-ui'
 import { useHomeCards, CARD_META, type CardKey } from '@/composables/useHomeCards'
 import { triggerHomeRefresh } from '@/composables/useHomeRefresh'
@@ -13,22 +12,6 @@ const emit = defineEmits<{ (e: 'action', key: string): void }>()
 const { setVisible } = useHomeCards()
 const widgets = useWidgets()
 const message = useMessage()
-const router = useRouter()
-
-const MODULE_ROUTE: Record<CardKey, string> = {
-  weather: '/weather',
-  schedule: '/schedule',
-  todo: '/todo',
-  project: '/projects',
-  pomodoro: '/pomodoro',
-  feed: '/feed',
-  mail: '/mail',
-  notice: '/notice'
-}
-
-function openModule() {
-  void router.push(MODULE_ROUTE[props.module])
-}
 
 // 挂件窗口里这张卡已经在桌面上了，钉/藏都没有意义；
 // 窗口级操作（置顶/锁定/改尺寸/收回）也收进这个菜单，挂件窗口不再单独挂钩右键菜单

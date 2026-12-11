@@ -151,12 +151,6 @@ async function submitCreate() {
 const listOptions = computed(() => lists.value.map((l) => ({ label: l.name, value: l.id })))
 /** 弹窗一打开就把光标放进标题，避免出现「点了没反应」的错觉 */
 const titleInput = ref<{ focus: () => void } | null>(null)
-function fmtFull(ts: number | null): string {
-  if (!ts) return '未设置'
-  const d = new Date(ts)
-  const p = (v: number) => String(v).padStart(2, '0')
-  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes())
-}
 
 onMounted(load)
 const refreshTick = useHomeCardRefresh('todo')

@@ -49,10 +49,6 @@ const filterTag = ref<string | null>(null)
 const onlyOverdue = ref(false)
 const allDone = ref(false)
 const tags = ref<ProjectTagRow[]>([])
-/** 项目 tab 的「只看逾期」：按后端聚合的 overdueCount 过滤，不用再拉一次详情 */
-const visibleProjects = computed(() =>
-  onlyOverdue.value ? projects.value.filter((p) => (p.overdueCount || 0) > 0) : projects.value
-)
 
 /** 项目视图的状态分段：进行中 = 未归档且未完成 */
 const projFilter = ref<'active' | 'all' | 'archived'>('active')

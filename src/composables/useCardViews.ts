@@ -13,7 +13,7 @@ import type { CardKey } from '@/composables/useHomeCards'
  * 卡片组件映射：首页网格与桌面挂件共用同一份。
  * 挂件窗口也会渲染同一批卡片组件，两处各写一遍映射迟早会漏改（新增卡片只加了一边）。
  */
-export const CARD_VIEWS: Record<CardKey, Component> = {
+const CARD_VIEWS: Record<CardKey, Component> = {
   weather: WeatherCard,
   schedule: ScheduleCard,
   todo: TodoCard,

@@ -52,11 +52,6 @@ pub fn day_text(ts: i64, off: i64) -> String {
     format!("{}/{}", m, d)
 }
 
-fn hour_text(ts: i64, off: i64) -> String {
-    let (_, _, _, h, _) = parts(ts, off);
-    format!("{} 点", h)
-}
-
 pub fn gap_text(ms: i64) -> String {
     let min = ((ms.abs() as f64) / 60_000.0).round() as i64;
     if min < 1 {
@@ -81,15 +76,6 @@ fn place_suffix(place: Option<&str>) -> String {
     match place {
         Some(p) if !p.is_empty() => format!(" · {}", p),
         _ => String::new(),
-    }
-}
-
-fn join_bits(bits: Vec<Option<String>>) -> Option<String> {
-    let v: Vec<String> = bits.into_iter().flatten().filter(|s| !s.trim().is_empty()).collect();
-    if v.is_empty() {
-        None
-    } else {
-        Some(v.join(" · "))
     }
 }
 
@@ -159,19 +145,4 @@ pub fn mail_digest(count: i64, latest: i64, t: i64, off: i64) -> Copy {
             None
         },
     }
-}
-
-/// 天气预警文案（导出供 weather 域复用）
-pub fn weather_alert(title: &str, level: Option<&str>, text: Option<&str>) -> Copy {
-    let body = join_bits(vec![
-        level.map(|s| s.trim().to_string()),
-        text.map(|s| s.trim().to_string()),
-    ])
-    .map(|s| if s.chars().count() > 120 { s.chars().take(120).collect() } else { s });
-    Copy { level: "strong", title: title.to_string(), body }
-}
-
-#[allow(dead_code)]
-pub fn hour_label(ts: i64, off: i64) -> String {
-    hour_text(ts, off)
 }
