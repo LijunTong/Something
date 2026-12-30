@@ -1,0 +1,143 @@
+# 多平台安装包自动构建：
+#   - 推送 v* 标签：构建产物挂到该标签的 GitHub Release 草稿上，确认后手动 Publish。
+#   - 在 Actions 页手动触发（Run workflow）：只构建、产物存到本次运行的 Artifacts，
+#     不创建/修改 Release，用来验证 workflow 与安装包本身。
+#
+# 平台与产物：
+#   - Windows x64    Something_<ver>_x64-setup.exe      (NSIS)
+#   - macOS ARM64    Something_<ver>_aarch64.dmg
+#   - macOS Intel    Something_<ver>_x64.dmg
+#   - Linux x64      something_<ver>_amd64.deb / Something_<ver>_amd64.AppImage
+#
+# 说明：
+#   - Release 先建为草稿（draft），应用内「检查更新」只读 latest 正式版，不会误推半成品；
+#     在 GitHub Release 页面补齐更新说明、确认四个平台的产物都在后再点 Publish。
+#   - macOS 产物未签名/未公证，首次打开需右键 → 打开（或 xattr -dr com.apple.quarantine）；
+#     Windows 未签名会触发 SmartScreen 提示。要消除需另配证书 Secrets，目前未启用。
+#   - Linux 只出 x64（ubuntu-22.04 构建，glibc 兼容性更好），代码里 Linux 分支只做了最小兜底，
+#     未经实机验证。
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  create-release:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    outputs:
+      release_id: ${{ steps.create.outputs.id }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: 创建 Release 草稿（已存在则复用）
+        id: create
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          id="$(gh release view "$tag" --json databaseId -q .databaseId 2>/dev/null || true)"
+          if [ -z "$id" ]; then
+            # 上一个版本标签：按版本号降序取第一个不等于当前标签的
+            prev="$(git tag --list 'v*' --sort=-v:refname | grep -vx "$tag" | head -n 1 || true)"
+            range="${prev:+$prev..}$tag"
+            # 与历史 Release 说明同格式：按时间顺序列出功能提交，
+            # 排除发版提交与 Cargo.lock 更新，去掉 "wip(时间): " 前缀
+            items=()
+            while IFS= read -r line; do items+=("$line"); done < <(git log "$range" --no-merges --reverse --pretty=%s \
+              | grep -Ev '^(chore\(release\)|Update Cargo\.lock)' \
+              | sed -E 's/^wip\([^)]*\):[[:space:]]*//' || true)
+            notes="$RUNNER_TEMP/notes.md"
+            {
+              echo "本次更新（自 ${prev:-首个版本} 起，共 ${#items[@]} 个提交）："
+              echo
+              echo "【改动】"
+              for item in "${items[@]}"; do echo "- $item"; done
+            } > "$notes"
+            gh release create "$tag" --draft --title "something $tag" --notes-file "$notes"
+            id="$(gh release view "$tag" --json databaseId -q .databaseId)"
+          fi
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: create-release
+    # 标签推送时必须先建好草稿；手动触发时 create-release 被跳过，直接构建
+    if: ${{ always() && (github.event_name == 'workflow_dispatch' || needs.create-release.result == 'success') }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows x64
+            os: windows-latest
+            target: x86_64-pc-windows-msvc
+            bundles: nsis
+          - name: macOS Apple Silicon
+            os: macos-latest
+            target: aarch64-apple-darwin
+            bundles: dmg
+          - name: macOS Intel
+            os: macos-latest
+            target: x86_64-apple-darwin
+            bundles: dmg
+          - name: Linux x64
+            os: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+            bundles: deb,appimage
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 安装 Linux 构建依赖
+        if: startsWith(matrix.os, 'ubuntu')
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            libxdo-dev \
+            libssl-dev \
+            patchelf
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+          key: ${{ matrix.target }}
+
+      - run: npm ci
+
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          releaseId: ${{ needs.create-release.outputs.release_id }}
+          args: --target ${{ matrix.target }} --bundles ${{ matrix.bundles }}
+
+      - name: 手动触发时上传 Artifacts（不创建 Release）
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: something-${{ matrix.target }}
+          if-no-files-found: error
+          path: |
+            src-tauri/target/${{ matrix.target }}/release/bundle/nsis/*.exe
+            src-tauri/target/${{ matrix.target }}/release/bundle/dmg/*.dmg
+            src-tauri/target/${{ matrix.target }}/release/bundle/deb/*.deb
+            src-tauri/target/${{ matrix.target }}/release/bundle/appimage/*.AppImage
