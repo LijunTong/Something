@@ -3,8 +3,13 @@
 //
 // 不引入第三方 crate：windows-sys 已有，直接调 advapi32 的 RegGetValueW /
 // RegSetValueExW / RegDeleteValueW。命令行带 --autostart，主窗口启动时据此不进前置。
+//
+// macOS：写 ~/Library/LaunchAgents/com.something.desktop.plist（RunAtLoad + --autostart），
+// 同样只在登录时拉起应用、不弹主窗口。
 
+#[cfg(windows)]
 use std::ffi::OsStr;
+#[cfg(windows)]
 use std::os::windows::ffi::OsStrExt;
 
 #[cfg(windows)]
@@ -13,18 +18,23 @@ use windows_sys::Win32::System::Registry::{
     HKEY_CURRENT_USER, KEY_QUERY_VALUE, KEY_SET_VALUE, REG_SZ, RRF_RT_REG_SZ,
 };
 
+#[cfg(windows)]
 const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
 /// 我们自己的值名。
+#[cfg(windows)]
 const VALUE_NAME: &str = "Something";
 /// 旧 旧版用 appId 当值名（注册表里实测就是这一条）。
 /// 升级后如果留着它，开机时会把旧 exe 拉起来，所以读的时候算「已启用」、写的时候顺手删掉。
+#[cfg(windows)]
 const LEGACY_NAME: &str = "com.something.jijianshi";
 
+#[cfg(windows)]
 fn wide(text: &str) -> Vec<u16> {
     OsStr::new(text).encode_wide().chain(Some(0)).collect()
 }
 
 /// 写进注册表的命令行：带引号的可执行文件路径 + --autostart。
+#[cfg(windows)]
 pub fn command_line() -> String {
     let exe = std::env::current_exe().unwrap_or_default();
     format!("\"{}\" --autostart", exe.display())
@@ -74,6 +84,7 @@ fn read_value(name: &str) -> Option<String> {
     }
 }
 
+#[cfg(windows)]
 fn delete_value(name: &str) {
     unsafe {
         let mut hkey: HKEY = std::ptr::null_mut();
@@ -145,12 +156,84 @@ pub fn set_enabled(enabled: bool) -> Result<(), String> {
     Ok(())
 }
 
-#[cfg(not(windows))]
+#[cfg(target_os = "macos")]
+mod mac {
+    const LABEL: &str = "com.something.desktop";
+
+    fn plist_path() -> Option<std::path::PathBuf> {
+        let home = std::env::var("HOME").ok()?;
+        if home.is_empty() {
+            return None;
+        }
+        Some(
+            std::path::PathBuf::from(home)
+                .join("Library/LaunchAgents")
+                .join(format!("{}.plist", LABEL)),
+        )
+    }
+
+    fn xml_escape(s: &str) -> String {
+        s.replace('&', "&amp;")
+            .replace('<', "&lt;")
+            .replace('>', "&gt;")
+    }
+
+    pub fn is_enabled() -> bool {
+        plist_path().map(|p| p.exists()).unwrap_or(false)
+    }
+
+    pub fn set_enabled(enabled: bool) -> Result<(), String> {
+        let path = plist_path().ok_or_else(|| "取不到 HOME 目录".to_string())?;
+        if !enabled {
+            // 没有 bootstrap 过，登录前只需删掉 plist 即可
+            if path.exists() {
+                std::fs::remove_file(&path).map_err(|e| format!("删除开机启动项失败：{}", e))?;
+            }
+            return Ok(());
+        }
+        let exe = std::env::current_exe().map_err(|e| format!("取不到应用路径：{}", e))?;
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir).map_err(|e| format!("创建 LaunchAgents 目录失败：{}", e))?;
+        }
+        let xml = format!(
+            r#"<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>{label}</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>{exe}</string>
+    <string>--autostart</string>
+  </array>
+  <key>RunAtLoad</key><true/>
+  <key>ProcessType</key><string>Interactive</string>
+</dict>
+</plist>
+"#,
+            label = LABEL,
+            exe = xml_escape(&exe.to_string_lossy())
+        );
+        std::fs::write(&path, xml).map_err(|e| format!("写入开机启动项失败：{}", e))
+    }
+}
+
+#[cfg(target_os = "macos")]
+pub fn is_enabled() -> bool {
+    mac::is_enabled()
+}
+
+#[cfg(target_os = "macos")]
+pub fn set_enabled(enabled: bool) -> Result<(), String> {
+    mac::set_enabled(enabled)
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
 pub fn is_enabled() -> bool {
     false
 }
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "macos")))]
 pub fn set_enabled(_enabled: bool) -> Result<(), String> {
-    Err("只有 Windows 支持开机启动".into())
+    Err("当前平台不支持开机启动".into())
 }

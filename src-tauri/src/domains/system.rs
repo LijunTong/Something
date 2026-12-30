@@ -42,9 +42,52 @@ fn shell_open(target: &str) -> Result<(), ApiError> {
     }
 }
 
-#[cfg(not(windows))]
+/// macOS：交给系统 `open`（与 Finder 双击走同一入口，网址/文件/目录都能处理）。
+#[cfg(target_os = "macos")]
+fn shell_open(target: &str) -> Result<(), ApiError> {
+    // 防止把 --args 之类的选项当成目标参数传给 open
+    if target.starts_with('-') {
+        return Err(ApiError::new(
+            "SHELL_OPEN_FAILED",
+            format!("不支持打开以 - 开头的目标「{}」", target),
+        ));
+    }
+    let status = std::process::Command::new("open")
+        .arg(target)
+        .status()
+        .map_err(|e| ApiError::new("SHELL_OPEN_FAILED", format!("无法调用 open 打开「{}」：{}", target, e)))?;
+    if status.success() {
+        Ok(())
+    } else {
+        Err(ApiError::new(
+            "SHELL_OPEN_FAILED",
+            format!("系统拒绝打开「{}」（open 退出码 {:?}）", target, status.code()),
+        ))
+    }
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
 fn shell_open(target: &str) -> Result<(), ApiError> {
     Err(ApiError::not_migrated(&format!("system:open {}", target)))
+}
+
+/// 与前端约定的平台标识（原 Electron 的 process.platform 口径）。
+fn platform_id() -> &'static str {
+    if cfg!(windows) {
+        "win32"
+    } else if cfg!(target_os = "macos") {
+        "darwin"
+    } else {
+        std::env::consts::OS
+    }
+}
+
+fn arch_id() -> &'static str {
+    match std::env::consts::ARCH {
+        "x86_64" => "x64",
+        "aarch64" => "arm64",
+        other => other,
+    }
 }
 
 pub fn handle(app: &tauri::AppHandle, state: &crate::AppState, method: &str, p: &Value) -> Result<Value, ApiError> {
@@ -52,8 +95,8 @@ pub fn handle(app: &tauri::AppHandle, state: &crate::AppState, method: &str, p: 
         "info" => Ok(json!({
             "appVersion": app.package_info().version.to_string(),
             "version": app.package_info().version.to_string(),
-            "platform": "win32",
-            "arch": "x64",
+            "platform": platform_id(),
+            "arch": arch_id(),
             "engine": "tauri",
             "electronVersion": null,
             "dataDir": state.data_dir.to_string_lossy(),

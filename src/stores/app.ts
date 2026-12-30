@@ -20,7 +20,7 @@ interface State {
   todoLists: TodoListRow[]
   todoStats: TodoStats | null
   settings: AllSettings | null
-  runtime: { version: string; engine?: string; dataDir?: string; dbFile?: string; schemaVersion?: number } | null
+  runtime: { version: string; engine?: string; platform?: string; arch?: string; dataDir?: string; dbFile?: string; schemaVersion?: number } | null
   /** 信息流未读数：只做侧栏角标展示，正文列表仍归信息流页 */
   feedUnread: number
   /** 通知未读数：侧栏「通知」角标，与通知页、首页卡片同一口径 */

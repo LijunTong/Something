@@ -53,7 +53,8 @@ fn dev_data_dir() -> Option<PathBuf> {
     Some(root.join(".data"))
 }
 
-/// 安装版与 旧版 app.getPath('userData') 一致：%APPDATA%\Something。
+/// 安装版与 旧版 app.getPath('userData') 一致：Windows 是 %APPDATA%\Something，
+/// macOS 是 ~/Library/Application Support/Something。
 /// 开发（debug）默认用仓库 `.data`：与安装版数据隔离，也避开受限沙箱对 %APPDATA% 的写限制
 /// （那种情况下 SQLite 读得开、一写就报 "attempt to write a readonly database"）。
 /// TK_DATA_DIR 仍然优先，可指向任意目录（自测用临时库）。
@@ -66,6 +67,15 @@ pub(crate) fn data_dir() -> PathBuf {
     if cfg!(debug_assertions) {
         if let Some(dir) = dev_data_dir() {
             return dir;
+        }
+    }
+    #[cfg(target_os = "macos")]
+    if let Ok(home) = std::env::var("HOME") {
+        if !home.is_empty() {
+            return PathBuf::from(home)
+                .join("Library")
+                .join("Application Support")
+                .join("Something");
         }
     }
     match std::env::var("APPDATA") {
@@ -135,7 +145,22 @@ fn system_prefers_dark() -> bool {
     rc == 0 && data == 0
 }
 
-#[cfg(not(windows))]
+/// macOS：`defaults read -g AppleInterfaceStyle` 输出 Dark 即深色。
+#[cfg(target_os = "macos")]
+fn system_prefers_dark() -> bool {
+    std::process::Command::new("defaults")
+        .args(["read", "-g", "AppleInterfaceStyle"])
+        .output()
+        .map(|o| {
+            o.status.success()
+                && String::from_utf8_lossy(&o.stdout)
+                    .trim()
+                    .eq_ignore_ascii_case("dark")
+        })
+        .unwrap_or(false)
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
 fn system_prefers_dark() -> bool {
     false
 }
@@ -476,6 +501,22 @@ fn main() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![api::api_call, boot_ready])
-        .run(tauri::generate_context!())
-        .expect("Tauri 应用启动失败");
+        .build(tauri::generate_context!())
+        .expect("Tauri 应用启动失败")
+        .run(|app, event| {
+            // macOS：关闭到托盘（或隐藏）后点 Dock 图标重新激活应用时，若没有可见窗口就把主窗口拉出来。
+            // 不处理的话点 Dock 图标没有任何反应，只能从托盘菜单恢复。
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Reopen {
+                has_visible_windows,
+                ..
+            } = event
+            {
+                if !has_visible_windows {
+                    tray::show_main(app);
+                }
+            }
+            #[cfg(not(target_os = "macos"))]
+            let _ = (app, event);
+        });
 }

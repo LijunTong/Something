@@ -66,6 +66,9 @@ async function toggleTheme() {
 
 /* ---------- 自绘标题栏：窗口按钮与最大化状态 ---------- */
 
+/** macOS：窗口由系统提供原生红绿灯（Overlay 标题栏），不再渲染右侧自绘窗口按钮 */
+const isMac = computed(() => store.runtime?.platform === 'darwin')
+
 const maximized = ref(false)
 let offMaximized: (() => void) | null = null
 let offNavigate: (() => void) | null = null
@@ -89,8 +92,11 @@ function closeWindow() {
 let lastTopbarDown = 0
 function onTopbarDown(e: MouseEvent) {
   if (e.button !== 0) return
-  // 顶栏右侧按钮区与每日一言不参与，避免连点、双击复制被误判成双击标题栏
-  if ((e.target as HTMLElement | null)?.closest('.top-actions, .top-saying-bar')) return
+  // 顶栏右侧按钮区、每日一言以及可点击元素不参与，避免连点、双击复制被误判成双击标题栏
+  if ((e.target as HTMLElement | null)?.closest('.top-actions, .top-saying-bar, a, button, input, select, textarea, [role="button"]')) return
+  // macOS：Tauri 内建脚本对 data-tauri-drag-region 的直接点击在 mouseup 做双击缩放
+  // （internal_toggle_maximize），这里再判一次会同一次双击触发两回、互相抵消，所以交给内建脚本。
+  if (isMac.value) return
   const now = Date.now()
   if (now - lastTopbarDown < 380) {
     lastTopbarDown = 0
@@ -159,7 +165,7 @@ onBeforeUnmount(() => {
   <Icons />
   <!-- 应用内通知浮层：订阅主进程 notify:event -->
   <NotifyHost />
-  <div class="app-shell" :class="{ 'shell-immersive': immersive, 'shell-bare': bare, 'shell-dark-page': isDark && bare && (route.path === '/' || route.path === '/schedule' || route.path === '/todo' || route.path === '/projects' || route.path === '/pomodoro' || route.path === '/reports' || route.path === '/feed' || route.path === '/mail' || route.path === '/notice' || route.path === '/weather' || route.path === '/settings') }">
+  <div class="app-shell" :class="{ 'shell-immersive': immersive, 'shell-bare': bare, 'shell-macos': isMac, 'shell-dark-page': isDark && bare && (route.path === '/' || route.path === '/schedule' || route.path === '/todo' || route.path === '/projects' || route.path === '/pomodoro' || route.path === '/reports' || route.path === '/feed' || route.path === '/mail' || route.path === '/notice' || route.path === '/weather' || route.path === '/settings') }">
 
     <div class="workspace">
       <!-- data-tauri-drag-region：Tauri/WebView2 下靠该属性拖动无边框窗口；
@@ -198,7 +204,8 @@ onBeforeUnmount(() => {
           <n-button class="win-btn" size="tiny" quaternary :aria-label="themeTitle" :title="themeTitle" @click="toggleTheme">
             <template #icon><svg viewBox="0 0 24 24"><use :href="themeIcon" /></svg></template>
           </n-button>
-          <div class="win-controls">
+          <!-- macOS 用系统原生红绿灯（左上角），这里只保留 Windows 的自绘窗口按钮 -->
+          <div v-if="!isMac" class="win-controls">
             <n-button class="win-btn" size="tiny" quaternary aria-label="最小化" title="最小化" @click="minimizeWindow">
               <template #icon><svg viewBox="0 0 24 24"><use href="#i-win-min" /></svg></template>
             </n-button>

@@ -1,2 +1,4 @@
 [toolchain]
-channel = "stable-x86_64-pc-windows-msvc"
+# 按宿主平台解析 stable（Windows 上是 stable-x86_64-pc-windows-msvc，macOS 上是 stable-x86_64-apple-darwin）。
+# 之前写死 Windows 三发行版，macOS 上 rustup 会直接找不到工具链。
+channel = "stable"

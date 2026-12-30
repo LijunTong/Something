@@ -49,6 +49,10 @@ input, textarea { caret-color: var(--primary); }
 /* 导航也要排除拖动区：drag 区域内系统强制箭头光标，CSS cursor 不生效（手指显示不出来的根因） */
 .topbar .top-nav,
 .topbar .top-nav a { -webkit-app-region: no-drag; }
+/* macOS：Overlay 标题栏下原生红绿灯叠在左上角，顶栏内容右移让出位置（红绿灯 x=14、总宽约 54） */
+.shell-macos .topbar { padding-left: 80px; }
+/* macOS 全屏专注没有顶栏：给原生红绿灯留出顶部安全区，避免压住页面左上角内容 */
+.shell-macos.shell-immersive .content-inner { padding-top: 44px; }
 .top-actions { display: flex; align-items: center; gap: 6px; margin-left: auto; }
 .win-controls { display: flex; align-items: center; gap: 2px; }
 /* 角标定位盒：与按钮同尺寸，角标以按钮右上角为锚点 */

@@ -15,15 +15,7 @@ tauri-build = { version = "2", features = [] }
 custom-protocol = ["tauri/custom-protocol"]
 
 [dependencies]
-[target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.59", features = ["Win32_UI_HiDpi", "Win32_Foundation", "Win32_System_Registry", "Win32_System_SystemInformation", "Win32_UI_WindowsAndMessaging", "Win32_UI_Shell"] }
-# 系统代理：读 HKCU\...\Internet Settings 的 ProxyEnable / ProxyServer（见 net.rs 的 read_system_proxy）
-winreg = "0.56"
-# 关掉 WebView2 原生右键菜单（见 webview.rs）：Tauri 2.13 没暴露这个开关，只能自己拿 WebView2 接口
-webview2-com = "0.39"
-# 与 webview2-com 同版本的 COM 接口 trait（Interface::cast）
-windows-core = "0.62"
-tauri = { version = "2", features = ["tray-icon", "image-png"] }
+tauri = { version = "2", features = ["macos-private-api", "tray-icon", "image-png"] }
 tauri-plugin-single-instance = "2"
 tauri-plugin-notification = "2.8.1"
 serde = { version = "1", features = ["derive"] }
@@ -39,6 +31,21 @@ aes-gcm = "0.10"
 pbkdf2 = "0.12"
 sha2 = "0.10"
 rand = "0.8"
+
+# macOS：桌面挂件窗口用了 transparent(true)，透明窗口需要 Tauri 的 macos-private-api 特性，
+# 同时 tauri.conf.json 里 app.macOSPrivateApi 要设为 true（仅本地分发，不上 App Store）。
+[target.'cfg(target_os = "macos")'.dependencies]
+tauri = { version = "2", features = ["macos-private-api"] }
+
+# Windows 专用：DPI 感知、注册表（系统代理 / 开机启动 / 深色主题）、WebView2 右键菜单拦截
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = ["Win32_UI_HiDpi", "Win32_Foundation", "Win32_System_Registry", "Win32_System_SystemInformation", "Win32_UI_WindowsAndMessaging", "Win32_UI_Shell"] }
+# 系统代理：读 HKCU\...\Internet Settings 的 ProxyEnable / ProxyServer（见 net.rs 的 read_system_proxy）
+winreg = "0.56"
+# 关掉 WebView2 原生右键菜单（见 webview.rs）：Tauri 2.13 没暴露这个开关，只能自己拿 WebView2 接口
+webview2-com = "0.39"
+# 与 webview2-com 同版本的 COM 接口 trait（Interface::cast）
+windows-core = "0.62"
 
 # 开发构建关闭调试信息：cl 14.4x 在 /Z7 下编 sqlite3.c 会报 D8050（无法执行 c1.dll），
 # 关掉 debuginfo 后 cc-rs 不再传 -Z7，`npm run dev` 才能一次编译通过。
